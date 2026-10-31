@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🦖 공룡 상하이 마작 (이미지 버전)</title>
+<style>
+/* =========================================================
+   기본 설정
+========================================================= */
+:root{
+    --tile-w: 64px;
+    --tile-h: 76px;
+    --layer-offset: 12px;
+}
+
+*{
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html, body{
+    height: 100%;
+    overflow: hidden;
+    font-family: 'Trebuchet MS', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+}
+
+body{
+    position: relative;
+    background: linear-gradient(to bottom, #bdeaff 0%, #bdeaff 55%, #8fd6a6 55%, #6cbf8a 100%);
+    color: #33402f;
+}
+
+.hidden{
+    display: none !important;
+}
+
+button{
+    font-family: inherit;
+}
+
+/* =========================================================
+   배경 장식 (공룡 테마)
+========================================================= */
+.bg-decor{
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+}
+
+.bg-decor .decor{
+    position: absolute;
+    font-size: 48px;
+    opacity: 0.55;
+    animation: floatDecor 6s ease-in-out infinite;
+}
+
+.bg-decor .d1{ top: 8%;  left: 6%;  font-size: 60px; animation-delay: 0s; }
+.bg-decor .d2{ top: 5%;  right: 8%; font-size: 70px; animation-delay: 1s; }
+.bg-decor .d3{ bottom: 18%; left: 10%; font-size: 56px; animation-delay: 2s; }
+.bg-decor .d4{ bottom: 10%; right: 12%; font-size: 50px; animation-delay: 1.5s; }
+.bg-decor .d5{ top: 35%; left: 45%; font-size: 40px; opacity: 0.35; animation-delay: 0.5s; }
+
+@keyframes floatDecor{
+    0%, 100% { transform: translateY(0px); }
+    50%      { transform: translateY(-14px); }
+}
+
+/* =========================================================
+   시작 화면
+========================================================= */
+#screen-start{
+    position: relative;
+    z-index: 2;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 20px;
+}
+
+#screen-start h1{
+    font-size: clamp(28px, 7vw, 48px);
+    text-shadow: 2px 2px 0 #ffffffaa;
+    margin-bottom: 8px;
+}
+
+#screen-start .subtitle{
+    font-size: clamp(14px, 2.5vw, 18px);
+    margin-bottom: 24px;
+    color: #2f4f33;
+}
+
+.difficulty-list{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    justify-content: center;
+}
+
+.difficulty-card{
+    background: #fff8e1;
+    border: 3px solid #8d6e63;
+    border-radius: 18px;
+    padding: 18px 26px;
+    min-width: 150px;
+    cursor: pointer;
+    transition: transform .15s, box-shadow .15s;
+}
+
+.difficulty-card:hover{
+    transform: translateY(-6px) scale(1.04);
+    box-shadow: 0 10px 18px rgba(0,0,0,.25);
+}
+
+.difficulty-card .emoji{
+    font-size: 42px;
+}
+
+.difficulty-card h3{
+    margin: 8px 0 4px;
+    font-size: 20px;
+}
+
+.difficulty-card .tile-count{
+    font-size: 13px;
+    color: #5d4037;
+}
+
+.difficulty-card .record{
+    margin-top: 10px;
+    font-size: 12px;
+    color: #795548;
+    border-top: 1px dashed #c9a063;
+    padding-top: 6px;
+    line-height: 1.5;
+}
+
+#screen-start .rules{
+    margin-top: 26px;
+    font-size: 13px;
+    max-width: 480px;
+    color: #2f4f33;
+    line-height: 1.6;
+}
+
+/* =========================================================
+   게임 화면
+========================================================= */
+#screen-game{
+    position: relative;
+    z-index: 2;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+#topbar{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    background: rgba(255,255,255,.85);
+    box-shadow: 0 2px 6px rgba(0,0,0,.15);
+    z-index: 5;
+}
+
+.stats{
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.stat-item{
+    background: #fff;
+    border: 2px solid #8d6e63;
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 13px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.controls{
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.controls button{
+    border: none;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: bold;
+    color: #fff;
+    cursor: pointer;
+    background: #4caf7d;
+    transition: transform .1s, background .15s;
+}
+
+.controls button:hover{
+    transform: translateY(-2px);
+    background: #3d9468;
+}
+
+.controls button.secondary{ background: #ff9800; }
+.controls button.secondary:hover{ background: #e68900; }
+
+.controls button.danger{ background: #e57373; }
+.controls button.danger:hover{ background: #d05050; }
+
+/* =========================================================
+   게임판 (3D 계단 구조)
+========================================================= */
+#board-wrapper{
+    flex: 1;
+    position: relative;
+    overflow: auto;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 24px 12px;
+}
+
+#board{
+    position: relative;
+    transform-origin: top center;
+}
+
+/* 타일 기본 스타일 */
+.tile{
+    position: absolute;
+    width: var(--tile-w);
+    height: var(--tile-h);
+    border-radius: 10px;
+    background: linear-gradient(160deg, #fffaf0 0%, #ffe3b0 100%);
+    border: 2px solid #c9a063;
+    box-shadow:
+        0 5px 0 rgba(120,90,40,.55),
+        0 7px 10px rgba(0,0,0,.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: calc(var(--tile-w) * 0.56);
+    cursor: pointer;
+    user-select: none;
+    transition: box-shadow .15s, filter .2s, transform .12s;
+    overflow: hidden;
+}
+
+/* 타일에 표시되는 이미지 (images/dino1.png ~ dino18.png) */
+.tile-img{
+    width: 84%;
+    height: 84%;
+    object-fit: contain;
+    pointer-events: none;
+}
+
+/* 선택 가능한 타일 (강조) */
+.tile.selectable{
+    box-shadow:
+        0 5px 0 rgba(120,90,40,.55),
+        0 0 0 3px #ffd54f,
+        0 8px 14px rgba(255,213,79,.55);
+}
+
+/* 선택 불가능한 타일 (어둡게) */
+.tile.blocked{
+    filter: grayscale(55%) brightness(.6);
+    cursor: not-allowed;
+}
+
+/* 현재 선택된 타일 */
+.tile.selected{
+    transform: translateY(-10px);
+    box-shadow:
+        0 14px 0 rgba(120,90,40,.55),
+        0 0 0 3px #ff5252,
+        0 18px 18px rgba(0,0,0,.3);
+}
+
+/* 힌트 표시 애니메이션 */
+.tile.hint{
+    animation: hintPulse .6s ease-in-out infinite alternate;
+}
+
+@keyframes hintPulse{
+    from{ box-shadow: 0 5px 0 rgba(120,90,40,.55), 0 0 0 3px #4caf50; }
+    to  { box-shadow: 0 5px 0 rgba(120,90,40,.55), 0 0 0 9px rgba(76,175,80,.25); }
+}
+
+/* 제거 애니메이션 */
+.tile.removing{
+    animation: tileRemove .35s ease forwards;
+    pointer-events: none;
+}
+
+@keyframes tileRemove{
+    to{ transform: scale(0.2) rotate(25deg); opacity: 0; }
+}
+
+/* 잘못된 선택 흔들림 */
+.tile.shake{
+    animation: tileShake .28s;
+}
+
+@keyframes tileShake{
+    25%{ transform: translateX(-5px); }
+    75%{ transform: translateX(5px); }
+}
+
+/* =========================================================
+   모달 (클리어 / 진행 불가)
+========================================================= */
+.modal-overlay{
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+}
+
+.modal-box{
+    background: #fff8e1;
+    border: 3px solid #8d6e63;
+    border-radius: 18px;
+    padding: 26px 34px;
+    text-align: center;
+    max-width: 90vw;
+}
+
+.modal-box h2{
+    margin-bottom: 12px;
+}
+
+.modal-box p{
+    margin-bottom: 16px;
+    line-height: 1.6;
+    font-size: 14px;
+}
+
+.modal-buttons{
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.modal-buttons button{
+    border: none;
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-size: 14px;
+    font-weight: bold;
+    color: #fff;
+    cursor: pointer;
+    background: #4caf7d;
+    transition: transform .1s, background .15s;
+}
+
+.modal-buttons button:hover{
+    transform: translateY(-2px);
+}
+
+.modal-buttons button.secondary{ background: #ff9800; }
+.modal-buttons button.danger{ background: #e57373; }
+
+/* =========================================================
+   반응형
+========================================================= */
+@media (max-width: 600px){
+    :root{
+        --tile-w: 46px;
+        --tile-h: 56px;
+        --layer-offset: 8px;
+    }
+    .controls button{
+        padding: 6px 9px;
+        font-size: 12px;
+    }
+    .stat-item{
+        font-size: 11px;
+        padding: 3px 7px;
+    }
+}
+</style>
+</head>
+<body>
+
+<!-- 배경 장식 -->
+<div class="bg-decor" aria-hidden="true">
+    <span class="decor d1">🌴</span>
+    <span class="decor d2">☀️</span>
+    <span class="decor d3">🌿</span>
+    <span class="decor d4">🦴</span>
+    <span class="decor d5">☁️</span>
+</div>
+
+<!-- ============ 시작 화면 ============ -->
+<div id="screen-start">
+    <h1>🦖 공룡 상하이 마작</h1>
+    <p class="subtitle">같은 공룡 타일 두 개를 찾아 모두 제거해 보세요!</p>
+
+    <div class="difficulty-list">
+        <div class="difficulty-card" data-level="easy">
+            <div class="emoji">🥚</div>
+            <h3>쉬움</h3>
+            <div class="tile-count">48개 타일 · 2단</div>
+            <div class="record" id="record-easy">최고 기록: -</div>
+        </div>
+        <div class="difficulty-card" data-level="normal">
+            <div class="emoji">🦕</div>
+            <h3>보통</h3>
+            <div class="tile-count">72개 타일 · 3단</div>
+            <div class="record" id="record-normal">최고 기록: -</div>
+        </div>
+        <div class="difficulty-card" data-level="hard">
+            <div class="emoji">🦖</div>
+            <h3>어려움</h3>
+            <div class="tile-count">144개 타일 · 터틀 구조</div>
+            <div class="record" id="record-hard">최고 기록: -</div>
+        </div>
+    </div>
+
+    <p class="rules">
+        규칙: 같은 그림의 타일 2개를 선택하면 제거됩니다.<br>
+        타일 위에 다른 타일이 있거나, 좌우가 모두 막혀 있으면 선택할 수 없어요.<br>
+        선택 가능한 타일은 노란색으로 빛나고, 선택할 수 없는 타일은 어둡게 표시됩니다.
+    </p>
+    <p class="rules">
+        🖼 이 버전은 "images" 폴더의 dino1.png ~ dino18.png 이미지를 타일 그림으로 사용합니다.<br>
+        이미지가 없는 번호는 기본 공룡 이모지로 자동 대체됩니다. (자세한 안내는 images/README.txt 참고)
+    </p>
+</div>
+
+<!-- ============ 게임 화면 ============ -->
+<div id="screen-game" class="hidden">
+    <div id="topbar">
+        <div class="stats">
+            <div class="stat-item">🦴 남은 타일: <span id="stat-remaining">0</span></div>
+            <div class="stat-item">⭐ 점수: <span id="stat-score">0</span></div>
+            <div class="stat-item">⏱ 시간: <span id="stat-time">00:00</span></div>
+        </div>
+        <div class="controls">
+            <button id="btn-hint">💡 힌트</button>
+            <button id="btn-shuffle" class="secondary">🔀 셔플</button>
+            <button id="btn-restart" class="secondary">🔁 재시작</button>
+            <button id="btn-menu" class="danger">🏠 난이도 선택</button>
+        </div>
+    </div>
+
+    <div id="board-wrapper">
+        <div id="board"></div>
+    </div>
+</div>
+
+<!-- ============ 클리어 모달 ============ -->
+<div id="modal-win" class="modal-overlay hidden">
+    <div class="modal-box">
+        <h2>🎉 게임 클리어!</h2>
+        <p id="win-summary"></p>
+        <div class="modal-buttons">
+            <button id="win-restart">🔁 다시 시작</button>
+            <button id="win-menu" class="secondary">🏠 난이도 선택</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============ 진행 불가 모달 ============ -->
+<div id="modal-deadlock" class="modal-overlay hidden">
+    <div class="modal-box">
+        <h2>😢 더 이상 움직일 수 없어요</h2>
+        <p>섞기를 눌러 남은 타일을 다시 섞거나, 재시작 해보세요.</p>
+        <div class="modal-buttons">
+            <button id="deadlock-shuffle">🔀 섞기</button>
+            <button id="deadlock-restart" class="secondary">🔁 재시작</button>
+            <button id="deadlock-menu" class="danger">🏠 난이도 선택</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/* =========================================================
+   PART 1: 설정값 & 레이아웃 정의
+========================================================= */
+
+// 타일에 사용할 공룡/공룡 관련 이모지 목록 (난이도별로 필요한 만큼 순환 사용)
+const DINO_SYMBOLS = [
+    '🦖', '🦕', '🥚', '🦴', '🌋', '🍃',
+    '🦎', '🐊', '🐢', '🌴', '🍖', '🪨',
+    '🦷', '🔥', '🐍', '🌿', '🦏', '🐉'
+];
+
+// CSS 변수(:root)에서 타일 크기/계단 간격 값을 읽어온다.
+// 미디어 쿼리(모바일)에 따라 값이 달라지므로 매번 다시 계산한다.
+function getMetrics(){
+    const root = document.documentElement;
+    const style = getComputedStyle(root);
+    return {
+        tileW: parseFloat(style.getPropertyValue('--tile-w')),
+        tileH: parseFloat(style.getPropertyValue('--tile-h')),
+        layerOffset: parseFloat(style.getPropertyValue('--layer-offset'))
+    };
+}
+
+/*
+ * 난이도별 타일 배치(좌표) 정의
+ * x, y : 같은 층(z)에서의 격자 좌표 (좌우/상하 인접 판정에 사용)
+ * z    : 층(층이 높을수록 위에 쌓여있음 → 더 위층 타일이 덮고 있으면 선택 불가)
+ *
+ * - 쉬움(48): 2단 계단 구조
+ * - 보통(72): 3단 계단 구조
+ * - 어려움(144): 거북이(Turtle) 형태와 유사한 5단 구조 (머리/꼬리 돌출부 포함)
+ */
+function buildLayout(level){
+    const positions = [];
+
+    if(level === 'easy'){
+        // 1층: 8 x 4 = 32
+        for(let y = 0; y < 4; y++){
+            for(let x = 0; x < 8; x++){
+                positions.push({ x, y, z: 0 });
+            }
+        }
+        // 2층: 가운데에 4 x 4 = 16 (계단처럼 위에 얹힘)
+        for(let y = 0; y < 4; y++){
+            for(let x = 2; x < 6; x++){
+                positions.push({ x, y, z: 1 });
+            }
+        }
+        // 총 48개
+    }
+    else if(level === 'normal'){
+        // 1층: 10 x 5 = 50
+        for(let y = 0; y < 5; y++){
+            for(let x = 0; x < 10; x++){
+                positions.push({ x, y, z: 0 });
+            }
+        }
+        // 2층: 8 x 2 = 16
+        for(let y = 1; y < 3; y++){
+            for(let x = 1; x < 9; x++){
+                positions.push({ x, y, z: 1 });
+            }
+        }
+        // 3층: 3 x 2 = 6
+        for(let y = 1; y < 3; y++){
+            for(let x = 3; x < 6; x++){
+                positions.push({ x, y, z: 2 });
+            }
+        }
+        // 총 72개
+    }
+    else{ // hard - 거북이(Turtle) 형태
+        // 1층(등껍질 본체): 12 x 8 = 96
+        for(let y = 0; y < 8; y++){
+            for(let x = 0; x < 12; x++){
+                positions.push({ x, y, z: 0 });
+            }
+        }
+        // 1층 꼬리(좌측 돌출부) 2개
+        positions.push({ x: -1, y: 3, z: 0 });
+        positions.push({ x: -1, y: 4, z: 0 });
+        // 1층 머리(우측 돌출부) 2개
+        positions.push({ x: 12, y: 3, z: 0 });
+        positions.push({ x: 12, y: 4, z: 0 });
+        // → 1층 합계 100
+
+        // 2층(등 위 봉우리): 10 x 4 = 40
+        for(let y = 2; y < 6; y++){
+            for(let x = 1; x < 11; x++){
+                positions.push({ x, y, z: 1 });
+            }
+        }
+        // 3층(꼭대기): 2 x 2 = 4
+        for(let y = 3; y < 5; y++){
+            for(let x = 5; x < 7; x++){
+                positions.push({ x, y, z: 2 });
+            }
+        }
+        // 총 100 + 40 + 4 = 144개
+    }
+
+    return positions;
+}
+
+/* =========================================================
+   PART 2: 게임 상태 & 보드 생성
+========================================================= */
+
+// 게임 전체 상태를 담는 객체
+const state = {
+    level: null,        // 'easy' | 'normal' | 'hard'
+    tiles: [],          // 각 타일 정보 {id, x, y, z, symbol, imgIndex, removed, el}
+    bounds: null,        // 보드 좌표 범위 {minX, maxX, minY, maxY, maxZ}
+    selected: null,     // 현재 선택된 타일
+    remaining: 0,       // 남은 타일 수
+    score: 0,           // 현재 점수
+    elapsedSeconds: 0,  // 경과 시간(초)
+    timerId: null,      // setInterval id
+    locked: false       // 애니메이션 중 클릭 잠금
+};
+
+// 배열을 무작위로 섞는 함수 (Fisher-Yates shuffle)
+function shuffleArray(array){
+    for(let i = array.length - 1; i > 0; i--){
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+}
+
+// 타일 좌표 배열에 짝이 맞는 공룡 심볼(+이미지 인덱스)을 무작위로 배정한다.
+function assignSymbols(positions){
+    const pairCount = positions.length / 2;
+    const items = [];
+
+    for(let i = 0; i < pairCount; i++){
+        const imgIndex = i % DINO_SYMBOLS.length;
+        const symbol = DINO_SYMBOLS[imgIndex];
+        // symbol: 이미지가 없을 때 대체 표시용 이모지
+        // imgIndex: images/dino{n}.png 파일을 찾기 위한 인덱스 (0부터 시작)
+        items.push({ symbol, imgIndex }, { symbol, imgIndex });
+    }
+
+    shuffleArray(items);
+
+    return positions.map((pos, index) => ({
+        id: index,
+        x: pos.x,
+        y: pos.y,
+        z: pos.z,
+        symbol: items[index].symbol,
+        imgIndex: items[index].imgIndex,
+        removed: false,
+        el: null
+    }));
+}
+
+// 타일 좌표들의 최소/최대 범위를 계산 (보드 크기 & 픽셀 위치 계산에 사용)
+function computeBounds(tiles){
+    let minX = Infinity, maxX = -Infinity;
+    let minY = Infinity, maxY = -Infinity;
+    let maxZ = 0;
+
+    tiles.forEach(t => {
+        if(t.x < minX) minX = t.x;
+        if(t.x > maxX) maxX = t.x;
+        if(t.y < minY) minY = t.y;
+        if(t.y > maxY) maxY = t.y;
+        if(t.z > maxZ) maxZ = t.z;
+    });
+
+    return { minX, maxX, minY, maxY, maxZ };
+}
+
+// 새 게임 시작: 난이도를 받아 타일을 생성하고 화면을 구성한다.
+function startGame(level){
+    state.level = level;
+
+    const positions = buildLayout(level);
+    state.tiles = assignSymbols(positions);
+    state.bounds = computeBounds(state.tiles);
+
+    state.selected = null;
+    state.remaining = state.tiles.length;
+    state.score = 0;
+    state.elapsedSeconds = 0;
+    state.locked = false;
+
+    hideModal('modal-win');
+    hideModal('modal-deadlock');
+
+    showScreen('game');
+
+    renderBoard();
+    updateTileStates();
+    updateStats();
+    fitBoardToScreen();
+
+    startTimer();
+}
+
+/* =========================================================
+   PART 3: 보드 렌더링 & 타일 상태(선택 가능 여부) 갱신
+========================================================= */
+
+// 좌표(x, y, z)로 살아있는(제거되지 않은) 타일을 찾는다.
+function findTileAt(x, y, z){
+    return state.tiles.find(t => !t.removed && t.x === x && t.y === y && t.z === z);
+}
+
+// 해당 타일 위(더 높은 층, 같은 x,y)에 다른 타일이 있으면 true (덮여있어 선택 불가)
+function isCovered(tile){
+    return state.tiles.some(t =>
+        !t.removed &&
+        t.x === tile.x &&
+        t.y === tile.y &&
+        t.z > tile.z
+    );
+}
+
+// 같은 층에서 좌/우(x-1, x+1) 양쪽 모두 타일이 있으면 true (좌우가 막혀 선택 불가)
+function isBlockedBothSides(tile){
+    const leftBlocked  = !!findTileAt(tile.x - 1, tile.y, tile.z);
+    const rightBlocked = !!findTileAt(tile.x + 1, tile.y, tile.z);
+    return leftBlocked && rightBlocked;
+}
+
+// 타일을 선택할 수 있는지 여부 (제거되지 않았고, 덮여있지 않고, 좌우 중 한쪽은 열려있음)
+function isSelectable(tile){
+    if(tile.removed) return false;
+    if(isCovered(tile)) return false;
+    if(isBlockedBothSides(tile)) return false;
+    return true;
+}
+
+// 타일의 화면상 픽셀 위치(left, top)와 쌓임 순서(z-index)를 계산한다.
+function tilePixelPosition(tile, metrics){
+    const { tileW, tileH, layerOffset } = metrics;
+    const { minX, minY, maxZ } = state.bounds;
+
+    // 층(z)이 높을수록 오른쪽/위쪽으로 살짝 이동 → 3D 계단 느낌
+    const left = (tile.x - minX) * tileW + tile.z * layerOffset;
+    const top  = (tile.y - minY) * tileH + (maxZ - tile.z) * layerOffset;
+
+    // z-index는 층이 높을수록 위에 그려지도록 큰 값을 가진다.
+    const zIndex = tile.z * 1000 + tile.y * 10 + (tile.x + 100);
+
+    return { left, top, zIndex };
+}
+
+// 보드 전체를 새로 그린다 (게임 시작/재시작 시 호출)
+function renderBoard(){
+    const board = document.getElementById('board');
+    board.innerHTML = '';
+
+    const metrics = getMetrics();
+    const { minX, maxX, minY, maxY, maxZ } = state.bounds;
+
+    const boardWidth  = (maxX - minX + 1) * metrics.tileW + maxZ * metrics.layerOffset;
+    const boardHeight = (maxY - minY + 1) * metrics.tileH + maxZ * metrics.layerOffset;
+
+    board.style.width  = boardWidth + 'px';
+    board.style.height = boardHeight + 'px';
+
+    state.tiles.forEach(tile => {
+        const el = document.createElement('div');
+        el.className = 'tile';
+
+        const { left, top, zIndex } = tilePixelPosition(tile, metrics);
+        el.style.left = left + 'px';
+        el.style.top = top + 'px';
+        el.style.zIndex = zIndex;
+
+        el.addEventListener('click', () => onTileClick(tile));
+
+        tile.el = el;
+        board.appendChild(el);
+
+        setTileContent(tile);
+    });
+}
+
+// 타일의 그림을 채운다. images/dino{n}.png 이미지가 있으면 이미지를 사용하고,
+// 이미지가 없거나 로드에 실패하면 기존 공룡 이모지로 대체 표시한다.
+function setTileContent(tile){
+    const el = tile.el;
+    if(!el) return;
+
+    el.innerHTML = '';
+    el.classList.remove('emoji-fallback');
+
+    const img = document.createElement('img');
+    img.className = 'tile-img';
+    img.draggable = false;
+    img.alt = tile.symbol;
+    img.src = `images/dino${tile.imgIndex + 1}.png`;
+
+    img.addEventListener('error', () => {
+        // 이미지 파일이 없으면 이모지로 대체
+        el.innerHTML = '';
+        el.classList.add('emoji-fallback');
+        el.textContent = tile.symbol;
+    });
+
+    el.appendChild(img);
+}
+
+// 모든(제거되지 않은) 타일에 대해 선택 가능 여부를 다시 계산하고 클래스를 갱신한다.
+function updateTileStates(){
+    state.tiles.forEach(tile => {
+        if(tile.removed || !tile.el) return;
+
+        const selectable = isSelectable(tile);
+
+        tile.el.classList.toggle('selectable', selectable && tile !== state.selected);
+        tile.el.classList.toggle('blocked', !selectable);
+    });
+}
+
+// 보드를 화면 크기에 맞춰 축소/확대한다 (반응형 대응)
+function fitBoardToScreen(){
+    const wrapper = document.getElementById('board-wrapper');
+    const board = document.getElementById('board');
+
+    // 스케일 계산 전, 원본 크기를 알기 위해 transform을 초기화
+    board.style.transform = 'scale(1)';
+
+    const boardWidth = board.offsetWidth;
+    const boardHeight = board.offsetHeight;
+
+    const availableWidth = wrapper.clientWidth - 24;   // 좌우 여백
+    const availableHeight = wrapper.clientHeight - 24; // 상하 여백
+
+    let scale = Math.min(
+        availableWidth / boardWidth,
+        availableHeight / boardHeight,
+        1
+    );
+
+    if(!isFinite(scale) || scale <= 0) scale = 1;
+
+    board.style.transform = `scale(${scale})`;
+    board.style.marginBottom = `${-(boardHeight * (1 - scale))}px`;
+}
+
+/* =========================================================
+   PART 4: 타일 클릭 & 매칭 로직
+========================================================= */
+
+// 타일 클릭 처리
+function onTileClick(tile){
+    if(state.locked) return;
+    if(tile.removed) return;
+
+    // 선택할 수 없는(덮여있거나 좌우가 막힌) 타일을 클릭하면 흔들림 효과만 보여준다.
+    if(!isSelectable(tile)){
+        shakeTile(tile);
+        return;
+    }
+
+    // 같은 타일을 다시 클릭하면 선택 취소
+    if(state.selected === tile){
+        tile.el.classList.remove('selected');
+        state.selected = null;
+        updateTileStates();
+        return;
+    }
+
+    // 첫 번째 타일 선택
+    if(state.selected === null){
+        state.selected = tile;
+        tile.el.classList.add('selected');
+        tile.el.classList.remove('selectable');
+        return;
+    }
+
+    // 두 번째 타일 선택 → 같은 그림인지 확인
+    const first = state.selected;
+
+    if(first.symbol === tile.symbol){
+        removeTilePair(first, tile);
+    }
+    else{
+        // 그림이 다르면 흔들고, 새로 클릭한 타일을 선택 상태로 전환
+        first.el.classList.remove('selected');
+        shakeTile(first);
+        shakeTile(tile);
+
+        state.selected = tile;
+        tile.el.classList.add('selected');
+
+        updateTileStates();
+    }
+}
+
+// 잘못된 선택 시 타일을 짧게 흔든다.
+function shakeTile(tile){
+    if(!tile.el) return;
+    tile.el.classList.remove('shake');
+    // 리플로우를 강제해 애니메이션을 재시작시킨다.
+    void tile.el.offsetWidth;
+    tile.el.classList.add('shake');
+    setTimeout(() => {
+        if(tile.el) tile.el.classList.remove('shake');
+    }, 300);
+}
+
+// 짝이 맞는 두 타일을 제거한다.
+function removeTilePair(first, second){
+    state.locked = true;
+    state.selected = null;
+
+    first.el.classList.remove('selected');
+    first.el.classList.add('removing');
+    second.el.classList.add('removing');
+
+    setTimeout(() => {
+        first.removed = true;
+        second.removed = true;
+
+        if(first.el){ first.el.remove(); first.el = null; }
+        if(second.el){ second.el.remove(); second.el = null; }
+
+        state.remaining -= 2;
+        state.score += 10;
+        updateStats();
+
+        state.locked = false;
+
+        if(state.remaining === 0){
+            handleWin();
+            return;
+        }
+
+        updateTileStates();
+        checkDeadlock();
+    }, 350);
+}
+
+/* =========================================================
+   PART 5: 힌트 / 셔플 / 진행 불가 감지
+========================================================= */
+
+// 현재 선택 가능한(살아있고, 덮여있지 않고, 좌우 중 한쪽이 열린) 타일 목록
+function getSelectableTiles(){
+    return state.tiles.filter(t => !t.removed && isSelectable(t));
+}
+
+// 선택 가능한 타일들 중 같은 그림을 가진 한 쌍을 찾는다. 없으면 null.
+function findMatchingPair(){
+    const selectable = getSelectableTiles();
+
+    for(let i = 0; i < selectable.length; i++){
+        for(let j = i + 1; j < selectable.length; j++){
+            if(selectable[i].symbol === selectable[j].symbol){
+                return [selectable[i], selectable[j]];
+            }
+        }
+    }
+    return null;
+}
+
+// 힌트 버튼: 매칭 가능한 쌍을 찾아 잠시 강조한다.
+function showHint(){
+    if(state.locked) return;
+
+    const pair = findMatchingPair();
+
+    if(!pair){
+        checkDeadlock();
+        return;
+    }
+
+    pair.forEach(tile => tile.el && tile.el.classList.add('hint'));
+
+    setTimeout(() => {
+        pair.forEach(tile => tile.el && tile.el.classList.remove('hint'));
+    }, 1200);
+
+    // 힌트 사용 시 점수 약간 차감 (0 이하로는 내려가지 않음)
+    state.score = Math.max(0, state.score - 5);
+    updateStats();
+}
+
+// 셔플 버튼: 남은 타일들의 위치(좌표)는 그대로 두고 그림만 무작위로 다시 배치한다.
+function shuffleRemaining(){
+    if(state.locked) return;
+
+    const remainingTiles = state.tiles.filter(t => !t.removed);
+    if(remainingTiles.length === 0) return;
+
+    const items = remainingTiles.map(t => ({ symbol: t.symbol, imgIndex: t.imgIndex }));
+
+    // 진행 불가 상태가 되지 않도록 최대 200번까지 다시 섞어본다.
+    let attempts = 0;
+    do{
+        shuffleArray(items);
+        attempts++;
+    } while(attempts < 200 && !hasMatchAfterShuffle(remainingTiles, items.map(it => it.symbol)));
+
+    remainingTiles.forEach((tile, i) => {
+        tile.symbol = items[i].symbol;
+        tile.imgIndex = items[i].imgIndex;
+        setTileContent(tile);
+    });
+
+    // 셔플 사용 시 점수 차감 (0 이하로는 내려가지 않음)
+    state.score = Math.max(0, state.score - 10);
+    updateStats();
+
+    updateTileStates();
+    hideModal('modal-deadlock');
+}
+
+// 셔플 후보 배치가 최소 한 쌍 이상 즉시 진행 가능한지 검사한다.
+function hasMatchAfterShuffle(tiles, symbols){
+    const symbolCount = {};
+
+    tiles.forEach((tile, i) => {
+        if(isSelectable(tile)){
+            const s = symbols[i];
+            symbolCount[s] = (symbolCount[s] || 0) + 1;
+        }
+    });
+
+    return Object.values(symbolCount).some(count => count >= 2);
+}
+
+// 더 이상 선택 가능한 쌍이 없으면 "진행 불가" 모달을 띄운다.
+function checkDeadlock(){
+    if(state.remaining > 0 && !findMatchingPair()){
+        showModal('modal-deadlock');
+    }
+}
+
+/* =========================================================
+   PART 6: 타이머 / 점수 / 클리어 / 최고 기록
+========================================================= */
+
+const RECORDS_KEY = 'dinoMahjongRecords_img';
+
+// 초 단위 시간을 "mm:ss" 형식 문자열로 변환
+function formatTime(totalSeconds){
+    const m = Math.floor(totalSeconds / 60);
+    const s = totalSeconds % 60;
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}
+
+// 타이머 시작 (1초마다 경과 시간 갱신)
+function startTimer(){
+    stopTimer();
+    state.timerId = setInterval(() => {
+        state.elapsedSeconds++;
+        updateStats();
+    }, 1000);
+}
+
+// 타이머 정지
+function stopTimer(){
+    if(state.timerId){
+        clearInterval(state.timerId);
+        state.timerId = null;
+    }
+}
+
+// 상단 정보 표시(남은 타일 수 / 점수 / 시간) 갱신
+function updateStats(){
+    document.getElementById('stat-remaining').textContent = state.remaining;
+    document.getElementById('stat-score').textContent = state.score;
+    document.getElementById('stat-time').textContent = formatTime(state.elapsedSeconds);
+}
+
+// 게임 클리어 처리
+function handleWin(){
+    stopTimer();
+
+    // 빠르게 깰수록 추가 점수를 받는다 (남은 시간 보너스).
+    const timeBonus = Math.max(0, 300 - state.elapsedSeconds) * 2;
+    state.score += timeBonus;
+    updateStats();
+
+    const isBest = saveRecordIfBest(state.level, state.score, state.elapsedSeconds);
+
+    document.getElementById('win-summary').innerHTML =
+        `점수 <b>${state.score}</b>점 (시간 보너스 +${timeBonus})<br>` +
+        `걸린 시간 <b>${formatTime(state.elapsedSeconds)}</b>` +
+        (isBest ? '<br>🏆 새로운 최고 기록입니다!' : '');
+
+    showModal('modal-win');
+    displayRecords();
+}
+
+// localStorage에서 난이도별 최고 기록을 불러온다.
+function loadRecords(){
+    try{
+        const raw = localStorage.getItem(RECORDS_KEY);
+        if(!raw) return {};
+        return JSON.parse(raw);
+    }catch(e){
+        return {};
+    }
+}
+
+// 난이도별 최고 기록을 localStorage에 저장한다.
+function saveRecords(records){
+    localStorage.setItem(RECORDS_KEY, JSON.stringify(records));
+}
+
+// 새 점수/시간이 기존 최고 기록보다 좋으면 갱신한다. 갱신되었으면 true 반환.
+function saveRecordIfBest(level, score, timeSeconds){
+    const records = loadRecords();
+    const prev = records[level] || { bestScore: 0, bestTime: null };
+
+    let updated = false;
+
+    if(score > prev.bestScore){
+        prev.bestScore = score;
+        updated = true;
+    }
+    if(prev.bestTime === null || timeSeconds < prev.bestTime){
+        prev.bestTime = timeSeconds;
+        updated = true;
+    }
+
+    records[level] = prev;
+    saveRecords(records);
+
+    return updated;
+}
+
+// 시작 화면의 난이도별 최고 기록 표시를 갱신한다.
+function displayRecords(){
+    const records = loadRecords();
+    const labels = { easy: 'record-easy', normal: 'record-normal', hard: 'record-hard' };
+
+    Object.keys(labels).forEach(level => {
+        const el = document.getElementById(labels[level]);
+        const rec = records[level];
+
+        if(!rec){
+            el.textContent = '최고 기록: -';
+        }else{
+            el.innerHTML = `최고 점수: ${rec.bestScore}점<br>최단 시간: ${formatTime(rec.bestTime)}`;
+        }
+    });
+}
+
+/* =========================================================
+   PART 7: 화면 전환 / 버튼 이벤트 / 초기화
+========================================================= */
+
+// 시작 화면 ↔ 게임 화면 전환
+function showScreen(name){
+    document.getElementById('screen-start').classList.toggle('hidden', name !== 'start');
+    document.getElementById('screen-game').classList.toggle('hidden', name !== 'game');
+}
+
+// 모달 표시 / 숨김
+function showModal(id){
+    document.getElementById(id).classList.remove('hidden');
+}
+function hideModal(id){
+    document.getElementById(id).classList.add('hidden');
+}
+
+// 게임 화면에서 시작 화면(난이도 선택)으로 돌아간다.
+function backToMenu(){
+    stopTimer();
+    hideModal('modal-win');
+    hideModal('modal-deadlock');
+    showScreen('start');
+    displayRecords();
+}
+
+// 창 크기 변경 시 보드 크기를 다시 맞춘다 (디바운스 적용)
+let resizeTimer = null;
+function onWindowResize(){
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+        if(state.tiles.length > 0){
+            renderBoard();
+            updateTileStates();
+            fitBoardToScreen();
+        }
+    }, 200);
+}
+
+// 모든 이벤트 리스너와 초기 화면을 설정한다.
+function init(){
+    // 난이도 선택 카드
+    document.querySelectorAll('.difficulty-card').forEach(card => {
+        card.addEventListener('click', () => {
+            startGame(card.dataset.level);
+        });
+    });
+
+    // 상단 컨트롤 버튼
+    document.getElementById('btn-hint').addEventListener('click', showHint);
+    document.getElementById('btn-shuffle').addEventListener('click', shuffleRemaining);
+    document.getElementById('btn-restart').addEventListener('click', () => startGame(state.level));
+    document.getElementById('btn-menu').addEventListener('click', backToMenu);
+
+    // 클리어 모달 버튼
+    document.getElementById('win-restart').addEventListener('click', () => {
+        hideModal('modal-win');
+        startGame(state.level);
+    });
+    document.getElementById('win-menu').addEventListener('click', () => {
+        hideModal('modal-win');
+        backToMenu();
+    });
+
+    // 진행 불가 모달 버튼
+    document.getElementById('deadlock-shuffle').addEventListener('click', shuffleRemaining);
+    document.getElementById('deadlock-restart').addEventListener('click', () => {
+        hideModal('modal-deadlock');
+        startGame(state.level);
+    });
+    document.getElementById('deadlock-menu').addEventListener('click', () => {
+        hideModal('modal-deadlock');
+        backToMenu();
+    });
+
+    window.addEventListener('resize', onWindowResize);
+
+    displayRecords();
+    showScreen('start');
+}
+
+init();
+</script>
+</body>
+</html>

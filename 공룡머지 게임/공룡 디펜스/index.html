@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>이안이 다이노 머지 디펜스</title>
+<style>
+/* ============================================================
+   기본 스타일
+   ============================================================ */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+    --bg: #0d1117;
+    --panel: rgba(255,255,255,0.05);
+    --border: rgba(255,255,255,0.1);
+    --gold: #f1c40f;
+    --red: #e74c3c;
+    --green: #27ae60;
+    --cell: 68px;
+}
+
+body {
+    background: var(--bg);
+    color: #fff;
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+    overflow-x: hidden;
+    touch-action: manipulation;
+}
+
+/* ============================================================
+   헤더
+   ============================================================ */
+#header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 10px;
+    background: rgba(0,0,0,0.5);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    gap: 5px;
+    position: sticky; top: 0; z-index: 100;
+}
+
+#game-title {
+    font-size: 1em;
+    font-weight: 900;
+    background: linear-gradient(135deg, #f1c40f, #e67e22, #e74c3c);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    white-space: nowrap;
+}
+
+#stats-row {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.stat-chip {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 3px 9px;
+    font-size: 0.78em;
+    white-space: nowrap;
+}
+
+#wall-hp-wrap {
+    width: 90px; height: 8px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 4px; overflow: hidden;
+    display: inline-block;
+}
+
+#wall-hp-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #27ae60, #2ecc71);
+    border-radius: 4px;
+    transition: width 0.3s, background 0.3s;
+}
+
+#wave-btn {
+    background: linear-gradient(135deg, #27ae60, #2ecc71);
+    border: none; color: white;
+    padding: 6px 14px; border-radius: 20px;
+    font-size: 0.82em; font-weight: bold;
+    cursor: pointer; transition: all 0.2s;
+    white-space: nowrap;
+}
+#wave-btn:hover:not(:disabled) { transform: scale(1.05); filter: brightness(1.1); }
+#wave-btn:disabled { background: #444; cursor: not-allowed; }
+
+/* ============================================================
+   캔버스 (전투 화면)
+   ============================================================ */
+#canvas-wrap {
+    width: 100%;
+    background: #050a0f;
+    display: flex;
+    justify-content: center;
+    border-bottom: 2px solid #1a2a3a;
+}
+#canvas {
+    display: block;
+    width: 100%;
+    max-width: 840px;
+    image-rendering: auto;
+}
+
+/* ============================================================
+   하단: 그리드 + 사이드
+   ============================================================ */
+#bottom {
+    display: flex;
+    gap: 8px;
+    padding: 8px;
+    max-width: 840px;
+    margin: 0 auto;
+    width: 100%;
+}
+
+#grid-wrap { flex: 1; min-width: 0; }
+
+.section-label {
+    font-size: 0.68em;
+    color: #7f8c8d;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+}
+
+/* ============================================================
+   공룡 배치판
+   ============================================================ */
+#dino-grid {
+    display: grid;
+    grid-template-columns: repeat(7, var(--cell));
+    gap: 3px;
+}
+
+.gc {
+    width: var(--cell); height: var(--cell);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    cursor: pointer; position: relative;
+    transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    overflow: hidden;
+    -webkit-user-select: none; user-select: none;
+}
+.gc.has-dino { cursor: grab; }
+.gc.has-dino:active { cursor: grabbing; transform: scale(0.95); }
+.gc.has-dino:hover { border-color: rgba(255,255,255,0.25); }
+.gc.selected {
+    border-color: #f1c40f !important;
+    box-shadow: 0 0 10px rgba(241,196,15,0.6);
+    background: rgba(241,196,15,0.1) !important;
+}
+.gc.drop-target {
+    border-color: #2ecc71 !important;
+    background: rgba(46,204,113,0.12) !important;
+}
+.gc .g-emoji { font-size: 1.75em; line-height: 1; pointer-events: none; }
+.gc .g-lv {
+    position: absolute; top: 2px; right: 4px;
+    font-size: 0.5em; color: rgba(255,255,255,0.75); font-weight: bold;
+    pointer-events: none;
+}
+.gc .g-hpbar {
+    position: absolute; bottom: 3px; left: 4px; right: 4px;
+    height: 3px; background: rgba(255,255,255,0.1); border-radius: 2px;
+    pointer-events: none;
+}
+.gc .g-hpfill {
+    height: 100%; border-radius: 2px; background: #27ae60;
+    transition: width 0.3s;
+}
+/* 머지 팝 애니메이션 */
+@keyframes cell-pop {
+    0% { transform: scale(0.5) rotate(-10deg); }
+    60% { transform: scale(1.2) rotate(4deg); }
+    100% { transform: scale(1) rotate(0); }
+}
+.gc.merge-pop { animation: cell-pop 0.35s cubic-bezier(0.34,1.56,0.64,1); }
+
+/* ============================================================
+   사이드 패널
+   ============================================================ */
+#side-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 145px;
+    max-width: 160px;
+}
+
+.buy-btn {
+    background: linear-gradient(135deg, #8e44ad, #9b59b6);
+    border: none; color: white;
+    padding: 9px 10px; border-radius: 10px;
+    font-size: 0.8em; font-weight: bold;
+    cursor: pointer; transition: all 0.2s; text-align: left;
+    width: 100%;
+}
+.buy-btn:hover:not(:disabled) { filter: brightness(1.15); }
+.buy-btn:disabled { background: #444; cursor: not-allowed; }
+
+.upg-btn {
+    background: rgba(0,0,0,0.35);
+    border: 1px solid var(--border);
+    color: white; padding: 5px 8px;
+    border-radius: 8px; font-size: 0.72em;
+    cursor: pointer; text-align: left;
+    transition: all 0.15s; width: 100%;
+    display: flex; justify-content: space-between; align-items: center;
+}
+.upg-btn:hover:not(:disabled) { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.25); }
+.upg-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.upg-lbl { color: #95a5a6; }
+.upg-lv { color: #f1c40f; font-weight: bold; font-size: 1.1em; }
+.upg-cost { color: #bdc3c7; }
+
+/* ============================================================
+   툴팁
+   ============================================================ */
+#tip {
+    position: fixed; pointer-events: none;
+    background: rgba(5,10,20,0.95);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 8px; padding: 8px 12px;
+    font-size: 0.76em; line-height: 1.65;
+    z-index: 999; display: none; max-width: 190px;
+}
+#tip b { color: #f1c40f; }
+
+/* ============================================================
+   웨이브 배너
+   ============================================================ */
+#wave-banner {
+    position: fixed; top: 18%; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.88);
+    border: 2px solid #f1c40f; border-radius: 14px;
+    padding: 10px 28px; font-size: 1.2em; font-weight: bold;
+    color: #f1c40f; z-index: 600; pointer-events: none;
+    opacity: 0; transition: opacity 0.4s;
+    white-space: nowrap;
+}
+
+/* ============================================================
+   오버레이 (게임오버 / 승리)
+   ============================================================ */
+.ov {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.9);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 800;
+}
+.ov.hidden { display: none; }
+
+.ov-box {
+    background: linear-gradient(135deg, #12122a, #1a0f2e);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 22px; padding: 44px 56px; text-align: center;
+    animation: ov-pop 0.55s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes ov-pop {
+    from { transform: scale(0.4); opacity: 0; }
+    to   { transform: scale(1);   opacity: 1; }
+}
+.ov-title { font-size: 2.6em; font-weight: 900; margin-bottom: 12px; }
+.ov-sub   { font-size: 1em;   color: #bdc3c7; margin-bottom: 6px; }
+.ov-score { font-size: 1.15em; color: #f1c40f; margin-bottom: 26px; }
+
+.big-btn {
+    border: none; color: white;
+    padding: 12px 30px; border-radius: 24px;
+    font-size: 1em; font-weight: bold; cursor: pointer;
+    transition: all 0.2s; margin: 0 5px;
+}
+.big-btn.red   { background: linear-gradient(135deg, #e74c3c, #c0392b); }
+.big-btn.green { background: linear-gradient(135deg, #27ae60, #2ecc71); }
+.big-btn:hover { transform: scale(1.07); }
+
+/* 모바일 반응형 */
+@media (max-width: 560px) {
+    :root { --cell: 54px; }
+    #side-panel { max-width: unset; flex-direction: row; flex-wrap: wrap; min-width: unset; }
+    .buy-btn, .upg-btn { flex: 1 1 45%; }
+    #bottom { flex-direction: column; }
+}
+</style>
+</head>
+<body>
+
+<!-- ======================================================
+     헤더
+     ====================================================== -->
+<div id="header">
+    <div id="game-title">🦕 이안이 다이노 머지 디펜스</div>
+    <div id="stats-row">
+        <div class="stat-chip">💰 <strong id="gold-txt">100</strong></div>
+        <div class="stat-chip">⚔️ 웨이브 <strong id="wave-txt">0</strong>/50</div>
+        <div class="stat-chip">🏆 <strong id="score-txt">0</strong></div>
+        <div class="stat-chip">
+            🏯
+            <div id="wall-hp-wrap"><div id="wall-hp-fill"></div></div>
+            <span id="wall-hp-txt">2000</span>
+        </div>
+        <button id="wave-btn" onclick="startWave()">▶ 웨이브 시작</button>
+    </div>
+</div>
+
+<!-- ======================================================
+     전투 캔버스
+     ====================================================== -->
+<div id="canvas-wrap">
+    <canvas id="canvas" width="840" height="300"></canvas>
+</div>
+
+<!-- ======================================================
+     하단: 공룡 배치판 + 사이드
+     ====================================================== -->
+<div id="bottom">
+    <div id="grid-wrap">
+        <div class="section-label">🦕 공룡 배치판 — 같은 레벨 공룡을 합쳐서 진화시키세요!</div>
+        <div id="dino-grid"></div>
+    </div>
+    <div id="side-panel">
+        <!-- 알 구매 -->
+        <button class="buy-btn" id="buy-btn" onclick="buyEgg()">
+            🥚 알 구매<br>
+            <small>💰 <span id="egg-cost-txt">10</span></small>
+        </button>
+        <div class="section-label" style="margin-top:3px;">⬆️ 업그레이드</div>
+        <!-- 업그레이드 버튼 4개 -->
+        <button class="upg-btn" id="u-atk" onclick="doUpgrade('atk')">
+            <span class="upg-lbl">⚔️ 공격력</span>
+            <span><span class="upg-lv" id="u-atk-lv">0</span> <span class="upg-cost">💰<span id="u-atk-c">50</span></span></span>
+        </button>
+        <button class="upg-btn" id="u-spd" onclick="doUpgrade('spd')">
+            <span class="upg-lbl">⚡ 공격속도</span>
+            <span><span class="upg-lv" id="u-spd-lv">0</span> <span class="upg-cost">💰<span id="u-spd-c">60</span></span></span>
+        </button>
+        <button class="upg-btn" id="u-crit" onclick="doUpgrade('crit')">
+            <span class="upg-lbl">💥 치명타</span>
+            <span><span class="upg-lv" id="u-crit-lv">0</span> <span class="upg-cost">💰<span id="u-crit-c">80</span></span></span>
+        </button>
+        <button class="upg-btn" id="u-gold" onclick="doUpgrade('gold')">
+            <span class="upg-lbl">💰 골드 획득</span>
+            <span><span class="upg-lv" id="u-gold-lv">0</span> <span class="upg-cost">💰<span id="u-gold-c">40</span></span></span>
+        </button>
+    </div>
+</div>
+
+<!-- 툴팁 -->
+<div id="tip"></div>
+<!-- 웨이브 배너 -->
+<div id="wave-banner"></div>
+
+<!-- 게임오버 -->
+<div id="ov-gameover" class="ov hidden">
+    <div class="ov-box">
+        <div class="ov-title" style="color:#e74c3c">💀 게임 오버</div>
+        <div class="ov-sub">성벽이 무너졌습니다...</div>
+        <div class="ov-score" id="go-score"></div>
+        <button class="big-btn red" onclick="restartGame()">🔄 다시 시작</button>
+    </div>
+</div>
+
+<!-- 승리 -->
+<div id="ov-victory" class="ov hidden">
+    <div class="ov-box">
+        <div class="ov-title" style="color:#f1c40f">🏆 승리!</div>
+        <div class="ov-sub">50 웨이브를 모두 클리어했습니다!</div>
+        <div class="ov-score" id="vc-score"></div>
+        <button class="big-btn green" onclick="restartGame()">🔄 다시 하기</button>
+    </div>
+</div>
+
+<script>
+/* ============================================================
+   이안이 다이노 머지 디펜스
+   HTML + CSS + JavaScript 단일 파일
+   ============================================================ */
+
+/* ============================================================
+   섹션 1: 공룡 데이터 (50단계)
+   - 각 공룡의 이름, 이모지, 색상 정의
+   - 능력치는 레벨로 자동 계산 (섹션 3 참고)
+   ============================================================ */
+const DINO_LIST = [
+    /* Lv  1 */ {name:"아기 벨로키랍토르",   emoji:"🐣",  color:"#4caf50"},
+    /* Lv  2 */ {name:"프로토케라톱스",       emoji:"🦴",  color:"#66bb6a"},
+    /* Lv  3 */ {name:"힙실로포돈",           emoji:"🦎",  color:"#80cbc4"},
+    /* Lv  4 */ {name:"드리오사우루스",       emoji:"🌿",  color:"#a5d6a7"},
+    /* Lv  5 */ {name:"오르니토미무스",       emoji:"🐦",  color:"#81c784"},
+    /* Lv  6 */ {name:"이구아노돈",           emoji:"🌱",  color:"#388e3c"},
+    /* Lv  7 */ {name:"하드로사우루스",       emoji:"🎺",  color:"#2e7d32"},
+    /* Lv  8 */ {name:"파키케팔로사우루스",   emoji:"💪",  color:"#f9a825"},
+    /* Lv  9 */ {name:"스티기몰로크",         emoji:"💥",  color:"#ff8f00"},
+    /* Lv 10 */ {name:"케라토사우루스",       emoji:"🔴",  color:"#e53935"},
+    /* Lv 11 */ {name:"딜로포사우루스",       emoji:"💦",  color:"#1e88e5"},
+    /* Lv 12 */ {name:"알로사우루스",         emoji:"🟠",  color:"#f57c00"},
+    /* Lv 13 */ {name:"토르보사우루스",       emoji:"🔥",  color:"#d84315"},
+    /* Lv 14 */ {name:"바리오닉스",           emoji:"🐟",  color:"#0288d1"},
+    /* Lv 15 */ {name:"수코미무스",           emoji:"🐊",  color:"#00897b"},
+    /* Lv 16 */ {name:"스피노사우루스",       emoji:"🌊",  color:"#0097a7"},
+    /* Lv 17 */ {name:"카르노타우루스",       emoji:"🐂",  color:"#c62828"},
+    /* Lv 18 */ {name:"마준가사우루스",       emoji:"🌴",  color:"#558b2f"},
+    /* Lv 19 */ {name:"아벨리사우루스",       emoji:"⚡",  color:"#fbc02d"},
+    /* Lv 20 */ {name:"아크로칸토사우루스",   emoji:"⚙️",  color:"#607d8b"},
+    /* Lv 21 */ {name:"트리케라톱스",         emoji:"🛡️",  color:"#1976d2"},
+    /* Lv 22 */ {name:"스티라코사우루스",     emoji:"⭐",  color:"#7b1fa2"},
+    /* Lv 23 */ {name:"센트로사우루스",       emoji:"🦌",  color:"#ad1457"},
+    /* Lv 24 */ {name:"앙킬로사우루스",       emoji:"🪨",  color:"#5d4037"},
+    /* Lv 25 */ {name:"유오플로케팔루스",     emoji:"🔮",  color:"#6a1b9a"},
+    /* Lv 26 */ {name:"스테고사우루스",       emoji:"⚔️",  color:"#2e7d32"},
+    /* Lv 27 */ {name:"켄트로사우루스",       emoji:"💎",  color:"#00838f"},
+    /* Lv 28 */ {name:"브라키오사우루스",     emoji:"🏔️",  color:"#558b2f"},
+    /* Lv 29 */ {name:"아파토사우루스",       emoji:"🌍",  color:"#33691e"},
+    /* Lv 30 */ {name:"디플로도쿠스",         emoji:"🏛️",  color:"#827717"},
+    /* Lv 31 */ {name:"아르젠티노사우루스",   emoji:"🌋",  color:"#bf360c"},
+    /* Lv 32 */ {name:"파타고티탄",           emoji:"🏋️",  color:"#4a148c"},
+    /* Lv 33 */ {name:"기가노토사우루스",     emoji:"👹",  color:"#b71c1c"},
+    /* Lv 34 */ {name:"카르카로돈토사우루스", emoji:"🦈",  color:"#006064"},
+    /* Lv 35 */ {name:"마푸사우루스",         emoji:"🌑",  color:"#37474f"},
+    /* Lv 36 */ {name:"티라노사우루스 렉스",  emoji:"👑",  color:"#e65100"},
+    /* Lv 37 */ {name:"나노티라누스",         emoji:"🎯",  color:"#c62828"},
+    /* Lv 38 */ {name:"타르보사우루스",       emoji:"🏹",  color:"#6d4c41"},
+    /* Lv 39 */ {name:"다스플레토사우루스",   emoji:"🔱",  color:"#4a148c"},
+    /* Lv 40 */ {name:"알베르토사우루스",     emoji:"⚜️",  color:"#e65100"},
+    /* Lv 41 */ {name:"테리지노사우루스",     emoji:"🌿",  color:"#1b5e20"},
+    /* Lv 42 */ {name:"오비랍토르",           emoji:"💫",  color:"#7b1fa2"},
+    /* Lv 43 */ {name:"다이노체이루스",       emoji:"🦅",  color:"#1565c0"},
+    /* Lv 44 */ {name:"세이스모사우루스",     emoji:"⚡",  color:"#f57f17"},
+    /* Lv 45 */ {name:"인도미누스 렉스",      emoji:"🌟",  color:"#9e9e9e"},
+    /* Lv 46 */ {name:"인도랍토르",           emoji:"🌑",  color:"#424242"},
+    /* Lv 47 */ {name:"모사사우루스",         emoji:"🌊",  color:"#01579b"},
+    /* Lv 48 */ {name:"크로노사우루스",       emoji:"💀",  color:"#1a237e"},
+    /* Lv 49 */ {name:"네메그토사우루스",     emoji:"🌈",  color:"#880e4f"},
+    /* Lv 50 */ {name:"용왕 공룡",            emoji:"🐲",  color:"#b71c1c"},
+];
+
+/* ============================================================
+   섹션 2: 몬스터 타입 정의
+   ============================================================ */
+const MTYPE = {
+    /* 일반 몬스터: 기본 적 */
+    normal: {label:"일반",   emoji:"👾", color:"#e53935", r:13, spd:55,  hpM:1.0,  dmg:10,  reward:10},
+    /* 빠른 몬스터: 속도는 빠르지만 HP가 낮음 */
+    fast:   {label:"빠른",   emoji:"💨", color:"#ff9800", r:10, spd:115, hpM:0.55, dmg:8,   reward:15},
+    /* 탱커 몬스터: 느리지만 HP가 매우 높음 */
+    tank:   {label:"탱커",   emoji:"🛡️", color:"#455a64", r:19, spd:30,  hpM:4.0,  dmg:30,  reward:30},
+    /* 원거리 몬스터: 중간 속도, 성벽 도달 시 큰 피해 */
+    ranged: {label:"원거리", emoji:"🏹", color:"#9c27b0", r:12, spd:50,  hpM:0.75, dmg:20,  reward:20},
+    /* 보스 몬스터: 10웨이브마다 등장, 매우 강함 */
+    boss:   {label:"보스",   emoji:"💀", color:"#b71c1c", r:26, spd:35,  hpM:12.0, dmg:80,  reward:120},
+};
+
+/* ============================================================
+   섹션 3: 캔버스 상수 및 공룡 능력치 계산
+   ============================================================ */
+/* 캔버스 고정 해상도 (CSS로 반응형 스케일) */
+const CW = 840;          /* 캔버스 너비 */
+const CH = 300;          /* 캔버스 높이 */
+const WALL_X = 88;       /* 성벽 X 위치 */
+const PATH_Y = 155;      /* 경로 중심 Y */
+const PATH_H = 90;       /* 경로 높이 */
+const GRID_R = 4;        /* 그리드 행 수 */
+const GRID_C = 7;        /* 그리드 열 수 */
+const MAX_WAVE = 50;     /* 최대 웨이브 */
+const WALL_MAX = 2000;   /* 성벽 최대 HP */
+
+/**
+ * 레벨(lv)로 공룡 능력치를 계산합니다.
+ * 업그레이드 보너스도 적용됩니다.
+ */
+function calcStats(lv) {
+    const atkBonus  = 1 + G.upg.atk  * 0.12;
+    const spdBonus  = 1 + G.upg.spd  * 0.08;
+    const critChance = G.upg.crit * 0.04;
+    return {
+        maxHp:    Math.round(60 * Math.pow(2, lv - 1)),
+        atk:      Math.round(10 * Math.pow(2, lv - 1) * atkBonus),
+        atkSpd:   Math.min(0.55 + 0.09 * (lv - 1), 4.5) * spdBonus,
+        range:    165 + lv * 13,
+        sell:     Math.max(3, lv * 3),
+        critChance,
+    };
+}
+
+/* 업그레이드 설정 */
+const UPG_CFG = {
+    atk:  {base: 50,  max: 10},
+    spd:  {base: 60,  max: 10},
+    crit: {base: 80,  max: 10},
+    gold: {base: 40,  max: 10},
+};
+
+/* ============================================================
+   섹션 4: 게임 상태 (G 객체)
+   - 모든 게임 데이터를 G 오브젝트 하나에 관리
+   ============================================================ */
+let G = makeState();
+
+function makeState() {
+    return {
+        gold:     100,        /* 현재 골드 */
+        wave:     0,          /* 현재 웨이브 */
+        wallHp:   WALL_MAX,   /* 성벽 현재 HP */
+        eggCost:  10,         /* 알 구매 가격 */
+        score:    0,          /* 점수 */
+        upg:      {atk:0, spd:0, crit:0, gold:0}, /* 업그레이드 레벨 */
+        /* 4×7 공룡 배치 그리드 */
+        grid:     Array(GRID_R).fill(null).map(() => Array(GRID_C).fill(null)),
+        /* 전투 데이터 */
+        monsters:    [],      /* 활성 몬스터 목록 */
+        projectiles: [],      /* 활성 투사체 목록 */
+        waveOn:      false,   /* 웨이브 진행 중 여부 */
+        mQueue:      [],      /* 소환 대기 몬스터 큐 */
+        spawnTick:   0,       /* 다음 소환까지 남은 시간 */
+        mid:         0,       /* 몬스터 고유 ID 카운터 */
+        over:        false,   /* 게임오버 여부 */
+        win:         false,   /* 승리 여부 */
+    };
+}
+
+/* ============================================================
+   섹션 5: 캔버스 렌더링
+   ============================================================ */
+const canvas = document.getElementById('canvas');
+const ctx    = canvas.getContext('2d');
+
+/* 떠다니는 텍스트 효과 (골드 획득 등) */
+const floats = [];
+
+/** 메인 렌더링 함수 - 매 프레임 호출 */
+function render(dt) {
+    ctx.clearRect(0, 0, CW, CH);
+    drawBG();
+    drawWall();
+    drawDefenders();
+    G.monsters.forEach(drawMonster);
+    G.projectiles.forEach(drawProjectile);
+    drawFloats(dt);
+    drawHUD();
+}
+
+/** 배경 + 경로 그리기 */
+function drawBG() {
+    /* 하늘 */
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, PATH_Y - PATH_H/2);
+    skyGrad.addColorStop(0, '#080f1a');
+    skyGrad.addColorStop(1, '#0d1f35');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, CW, PATH_Y - PATH_H/2);
+
+    /* 땅 아래 */
+    ctx.fillStyle = '#060c10';
+    ctx.fillRect(0, PATH_Y + PATH_H/2, CW, CH - PATH_Y - PATH_H/2);
+
+    /* 경로 */
+    const pathTop = PATH_Y - PATH_H/2;
+    const pathGrad = ctx.createLinearGradient(0, pathTop, 0, pathTop + PATH_H);
+    pathGrad.addColorStop(0, '#1a2d1a');
+    pathGrad.addColorStop(0.5, '#162514');
+    pathGrad.addColorStop(1, '#1a2d1a');
+    ctx.fillStyle = pathGrad;
+    ctx.fillRect(WALL_X, pathTop, CW - WALL_X, PATH_H);
+
+    /* 경로 테두리 */
+    ctx.strokeStyle = '#2a4a2a';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(WALL_X, pathTop, CW - WALL_X, PATH_H);
+
+    /* 경로 중앙 점선 */
+    ctx.setLineDash([10, 8]);
+    ctx.strokeStyle = 'rgba(60,120,60,0.25)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(WALL_X, PATH_Y);
+    ctx.lineTo(CW, PATH_Y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+}
+
+/** 성벽 그리기 */
+function drawWall() {
+    const pct = G.wallHp / WALL_MAX;
+    const wallTop = PATH_Y - PATH_H/2 - 5;
+    const wallH = PATH_H + 10;
+
+    /* 성벽 색상 (HP에 따라 변화) */
+    const wc = pct > 0.6 ? '#4a6572' : pct > 0.3 ? '#8d6e63' : '#c62828';
+    ctx.fillStyle = wc;
+    ctx.fillRect(2, wallTop, WALL_X - 4, wallH);
+
+    /* 성벽 벽돌 무늬 */
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+    ctx.lineWidth = 1;
+    for (let y = wallTop; y < wallTop + wallH; y += 14) {
+        ctx.beginPath(); ctx.moveTo(2, y); ctx.lineTo(WALL_X - 4, y); ctx.stroke();
+    }
+
+    /* 성벽 HP 바 */
+    const bw = WALL_X - 4;
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.fillRect(2, wallTop - 14, bw, 8);
+    ctx.fillStyle = pct > 0.5 ? '#27ae60' : pct > 0.25 ? '#f39c12' : '#e74c3c';
+    ctx.fillRect(2, wallTop - 14, bw * pct, 8);
+
+    /* HP 숫자 */
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 9px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(G.wallHp, WALL_X / 2, wallTop - 6);
+    ctx.textAlign = 'left';
+}
+
+/** 성벽 옆에 강한 공룡을 시각적으로 표시 */
+function drawDefenders() {
+    /* 배치된 공룡 중 레벨 높은 순 최대 6마리 추출 */
+    const dinos = [];
+    for (let r = 0; r < GRID_R; r++)
+        for (let c = 0; c < GRID_C; c++)
+            if (G.grid[r][c]) dinos.push(G.grid[r][c]);
+    dinos.sort((a, b) => b.lv - a.lv);
+
+    const top6 = dinos.slice(0, 6);
+    const spacing = PATH_H / (top6.length + 1);
+    ctx.font = '20px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    top6.forEach((d, i) => {
+        const y = PATH_Y - PATH_H/2 + spacing * (i + 1);
+        ctx.fillText(DINO_LIST[d.lv - 1].emoji, WALL_X + 14, y);
+    });
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+}
+
+/** 몬스터 하나 그리기 */
+function drawMonster(m) {
+    if (!m.alive) return;
+
+    /* 그림자 */
+    ctx.beginPath();
+    ctx.ellipse(m.x, PATH_Y + PATH_H/2 - 4, m.r * 0.75, 4, 0, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fill();
+
+    /* 몸체 원 */
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, m.r, 0, Math.PI*2);
+    ctx.fillStyle = m.color;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    /* 이모지 */
+    ctx.font = `${m.r * 1.3}px serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(m.emoji, m.x, m.y);
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+
+    /* HP 바 */
+    const bw = m.r * 2.4;
+    const bx = m.x - bw/2;
+    const by = m.y - m.r - 11;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(bx, by, bw, 5);
+    const pct = m.hp / m.maxHp;
+    ctx.fillStyle = pct > 0.5 ? '#27ae60' : pct > 0.25 ? '#f39c12' : '#e74c3c';
+    ctx.fillRect(bx, by, bw * pct, 5);
+
+    /* 보스 이름 표시 */
+    if (m.type === 'boss') {
+        ctx.fillStyle = '#f1c40f';
+        ctx.font = 'bold 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('BOSS', m.x, by - 2);
+        ctx.textAlign = 'left';
+    }
+}
+
+/** 투사체 그리기 */
+function drawProjectile(p) {
+    ctx.save();
+    if (p.crit) {
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 14;
+    }
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.crit ? 6 : 4, 0, Math.PI*2);
+    ctx.fillStyle = p.color;
+    ctx.fill();
+    ctx.restore();
+}
+
+/** 부유 텍스트 (골드 획득 등) 그리기 */
+function drawFloats(dt) {
+    for (let i = floats.length - 1; i >= 0; i--) {
+        const f = floats[i];
+        f.y  -= 1.2;
+        f.life -= dt * 1.3;
+        if (f.life <= 0) { floats.splice(i, 1); continue; }
+        ctx.globalAlpha = Math.max(0, f.life);
+        ctx.fillStyle = f.color;
+        ctx.font = 'bold 13px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'left';
+}
+
+/** 캔버스 HUD 정보 */
+function drawHUD() {
+    if (G.waveOn) {
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.fillRect(CW - 120, 6, 114, 22);
+        ctx.fillStyle = '#bdc3c7';
+        ctx.font = '11px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(`남은 적: ${G.monsters.filter(m=>m.alive).length + G.mQueue.length}`, CW - 10, 21);
+        ctx.textAlign = 'left';
+    }
+}
+
+/* ============================================================
+   섹션 6: 게임 루프 및 업데이트 함수
+   ============================================================ */
+let lastTs = 0;
+let rafId  = null;
+
+/** requestAnimationFrame 메인 루프 */
+function gameLoop(ts) {
+    if (G.over || G.win) return;
+    rafId = requestAnimationFrame(gameLoop);
+
+    const dt = Math.min((ts - lastTs) / 1000, 0.12);
+    lastTs = ts;
+
+    if (G.waveOn) {
+        updateSpawn(dt);
+        updateMonsters(dt);
+        updateDinos(dt);
+        updateProjectiles(dt);
+        checkWaveEnd();
+    }
+
+    render(dt);
+}
+
+/** 몬스터 소환 처리 */
+function updateSpawn(dt) {
+    if (!G.mQueue.length) return;
+    G.spawnTick -= dt;
+    if (G.spawnTick > 0) return;
+
+    const next = G.mQueue.shift();
+    G.spawnTick = next.gap;
+
+    const t = MTYPE[next.type];
+    const hp = Math.round(t.hpM * next.hpBase);
+    G.monsters.push({
+        id:    ++G.mid,
+        type:  next.type,
+        x:     CW + 20 + Math.random() * 40,
+        y:     PATH_Y + (Math.random() - 0.5) * 28,
+        hp,
+        maxHp: hp,
+        spd:   t.spd * (0.85 + Math.random() * 0.3),
+        r:     t.r,
+        color: t.color,
+        emoji: t.emoji,
+        dmg:   t.dmg,
+        reward:t.reward,
+        alive: true,
+    });
+}
+
+/** 몬스터 이동 및 성벽 충돌 */
+function updateMonsters(dt) {
+    for (const m of G.monsters) {
+        if (!m.alive) continue;
+        m.x -= m.spd * dt;
+        /* 성벽에 도달하면 피해 */
+        if (m.x - m.r <= WALL_X) {
+            G.wallHp = Math.max(0, G.wallHp - m.dmg);
+            m.alive = false;
+            updateWallUI();
+            if (G.wallHp <= 0) { doGameOver(); return; }
+        }
+    }
+    G.monsters = G.monsters.filter(m => m.alive);
+}
+
+/** 공룡 공격 처리 */
+function updateDinos(dt) {
+    for (let r = 0; r < GRID_R; r++) {
+        for (let c = 0; c < GRID_C; c++) {
+            const cell = G.grid[r][c];
+            if (!cell) continue;
+
+            const st = calcStats(cell.lv);
+            cell.atkTimer -= dt;
+            if (cell.atkTimer > 0) continue;
+
+            /* 사거리 내 가장 가까운 몬스터 찾기 */
+            const target = G.monsters
+                .filter(m => m.alive && (m.x - WALL_X) <= st.range)
+                .sort((a, b) => a.x - b.x)[0];
+
+            if (!target) continue;
+
+            cell.atkTimer = 1 / st.atkSpd;
+
+            /* 치명타 여부 결정 */
+            const isCrit = Math.random() < st.critChance;
+            const dmg = isCrit ? st.atk * 2 : st.atk;
+
+            /* 투사체 생성 */
+            G.projectiles.push({
+                id:       ++G.mid,
+                x:        WALL_X + 22,
+                y:        PATH_Y - PATH_H/2 + 12 + r * (PATH_H / GRID_R),
+                targetId: target.id,
+                spd:      400,
+                dmg,
+                crit:     isCrit,
+                color:    DINO_LIST[cell.lv - 1].color,
+                alive:    true,
+            });
+        }
+    }
+}
+
+/** 투사체 이동 및 피해 처리 */
+function updateProjectiles(dt) {
+    for (const p of G.projectiles) {
+        if (!p.alive) continue;
+
+        const target = G.monsters.find(m => m.id === p.targetId && m.alive);
+        if (!target) { p.alive = false; continue; }
+
+        const dx = target.x - p.x;
+        const dy = target.y - p.y;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        const step = p.spd * dt;
+
+        if (dist <= step + target.r) {
+            /* 명중 */
+            target.hp -= p.dmg;
+            p.alive = false;
+
+            if (target.hp <= 0) {
+                target.alive = false;
+                const goldMult = 1 + G.upg.gold * 0.12;
+                const earn = Math.round(target.reward * goldMult);
+                G.gold += earn;
+                G.score += target.reward * 3;
+                floats.push({x: target.x, y: target.y, text: `+${earn}💰`, color: '#f1c40f', life: 1.0});
+                updateUI();
+            }
+        } else {
+            p.x += (dx / dist) * step;
+            p.y += (dy / dist) * step;
+        }
+    }
+    G.projectiles = G.projectiles.filter(p => p.alive);
+}
+
+/** 웨이브 종료 확인 */
+function checkWaveEnd() {
+    if (G.mQueue.length > 0) return;
+    if (G.monsters.some(m => m.alive)) return;
+    if (G.projectiles.some(p => p.alive)) return;
+
+    G.waveOn = false;
+    G.score += G.wave * 100;
+    saveGame();
+    updateUI();
+
+    if (G.wave >= MAX_WAVE) {
+        doVictory();
+    } else {
+        showBanner(`✅ 웨이브 ${G.wave} 클리어!`, 2200);
+        document.getElementById('wave-btn').disabled = false;
+    }
+}
+
+/* ============================================================
+   섹션 7: 웨이브 생성 및 시작
+   ============================================================ */
+
+/** 다음 웨이브 시작 */
+function startWave() {
+    if (G.waveOn || G.over || G.win) return;
+    if (G.wave >= MAX_WAVE) return;
+
+    G.wave++;
+    G.waveOn = true;
+    G.mQueue = buildQueue(G.wave);
+    G.spawnTick = 0;
+
+    document.getElementById('wave-btn').disabled = true;
+
+    const isBoss = G.wave % 10 === 0;
+    if (isBoss) {
+        showBanner(`💀 BOSS 웨이브 ${G.wave}!`, 2500);
+    } else {
+        showBanner(`⚔️ 웨이브 ${G.wave} 시작!`, 1600);
+    }
+    updateUI();
+}
+
+/**
+ * 웨이브 큐 생성
+ * 웨이브 번호에 따라 몬스터 종류와 수 결정
+ */
+function buildQueue(waveNum) {
+    const count   = 6 + waveNum * 2;
+    const hpBase  = 60 * (1 + (waveNum - 1) * 0.38);
+    const isBoss  = waveNum % 10 === 0;
+    const queue   = [];
+
+    /* 웨이브 진행에 따라 몬스터 종류 추가 */
+    const pool = ['normal'];
+    if (waveNum >= 3)  pool.push('fast');
+    if (waveNum >= 8)  pool.push('tank');
+    if (waveNum >= 15) pool.push('ranged');
+
+    /* 소환 간격 (웨이브가 높을수록 빠르게) */
+    const gap = Math.max(0.45, 1.4 - waveNum * 0.018);
+
+    for (let i = 0; i < count; i++) {
+        const type = pool[Math.floor(Math.random() * pool.length)];
+        queue.push({type, hpBase, gap: i === 0 ? 0.2 : gap});
+    }
+
+    /* 보스 추가 */
+    if (isBoss) {
+        queue.push({type: 'boss', hpBase: hpBase * 2.5, gap: gap * 2});
+    }
+
+    return queue;
+}
+
+/* ============================================================
+   섹션 8: 공룡 배치판 UI (그리드)
+   ============================================================ */
+let selCell   = null;  /* 현재 선택된 셀 {r,c} */
+let dragSrc   = null;  /* 드래그 시작 셀 {r,c} */
+let touchSrc  = null;  /* 터치 시작 셀 {r,c} */
+
+/** 배치판 DOM 생성 */
+function buildGridUI() {
+    const container = document.getElementById('dino-grid');
+    container.innerHTML = '';
+
+    for (let r = 0; r < GRID_R; r++) {
+        for (let c = 0; c < GRID_C; c++) {
+            const el = document.createElement('div');
+            el.className = 'gc';
+            el.id = `gc-${r}-${c}`;
+            el.dataset.r = r;
+            el.dataset.c = c;
+
+            /* 마우스 이벤트 */
+            el.addEventListener('click',       onGcClick);
+            el.addEventListener('mouseenter',  onGcEnter);
+            el.addEventListener('mouseleave',  onGcLeave);
+            el.addEventListener('contextmenu', onGcRightClick);  /* 우클릭 = 판매 */
+
+            /* 드래그 앤 드롭 */
+            el.addEventListener('dragstart', onDragStart);
+            el.addEventListener('dragend',   onDragEnd);
+            el.addEventListener('dragover',  onDragOver);
+            el.addEventListener('dragleave', onDragLeave);
+            el.addEventListener('drop',      onDrop);
+
+            /* 터치 지원 (모바일) */
+            el.addEventListener('touchstart', onTouchStart, {passive:false});
+            el.addEventListener('touchend',   onTouchEnd,   {passive:false});
+
+            container.appendChild(el);
+        }
+    }
+    refreshGrid();
+}
+
+/** 배치판 전체 다시 그리기 */
+function refreshGrid() {
+    for (let r = 0; r < GRID_R; r++)
+        for (let c = 0; c < GRID_C; c++)
+            renderCell(r, c);
+}
+
+/** 특정 셀 DOM 업데이트 */
+function renderCell(r, c) {
+    const el = document.getElementById(`gc-${r}-${c}`);
+    if (!el) return;
+    const cell = G.grid[r][c];
+
+    if (!cell) {
+        el.innerHTML = '';
+        el.className = 'gc';
+        el.draggable = false;
+        el.style.background = '';
+        el.style.borderColor = '';
+    } else {
+        const d = DINO_LIST[cell.lv - 1];
+        const hpPct = Math.max(0, cell.hp / cell.maxHp * 100);
+        el.innerHTML =
+            `<span class="g-lv">Lv.${cell.lv}</span>` +
+            `<span class="g-emoji">${d.emoji}</span>` +
+            `<div class="g-hpbar"><div class="g-hpfill" style="width:${hpPct}%"></div></div>`;
+        el.className = 'gc has-dino';
+        el.draggable = true;
+        el.style.background = hexRgba(d.color, 0.22);
+        el.style.borderColor = hexRgba(d.color, 0.5);
+    }
+
+    /* 선택 표시 복원 */
+    if (selCell && selCell.r === r && selCell.c === c && cell) {
+        el.classList.add('selected');
+    }
+}
+
+/* ============================================================
+   섹션 9: 셀 이벤트 핸들러
+   ============================================================ */
+
+/** 클릭: 선택 → 같은 레벨 클릭 시 머지 */
+function onGcClick(e) {
+    const r = +e.currentTarget.dataset.r;
+    const c = +e.currentTarget.dataset.c;
+
+    if (!selCell) {
+        if (!G.grid[r][c]) return;
+        selCell = {r, c};
+        e.currentTarget.classList.add('selected');
+        return;
+    }
+
+    /* 같은 셀: 선택 해제 */
+    if (selCell.r === r && selCell.c === c) {
+        clearSel();
+        return;
+    }
+
+    const src = G.grid[selCell.r][selCell.c];
+    const dst = G.grid[r][c];
+
+    if (src && dst && src.lv === dst.lv && src.lv < 50) {
+        /* 같은 레벨 → 머지! */
+        doMerge(selCell.r, selCell.c, r, c);
+    } else {
+        /* 다른 경우 → 위치 교환 */
+        swapCells(selCell.r, selCell.c, r, c);
+    }
+    clearSel();
+}
+
+/** 우클릭: 공룡 판매 */
+function onGcRightClick(e) {
+    e.preventDefault();
+    const r = +e.currentTarget.dataset.r;
+    const c = +e.currentTarget.dataset.c;
+    if (!G.grid[r][c]) return;
+    const st = calcStats(G.grid[r][c].lv);
+    G.gold += st.sell;
+    G.grid[r][c] = null;
+    renderCell(r, c);
+    updateUI();
+    saveGame();
+}
+
+/** 마우스 오버: 툴팁 표시 */
+function onGcEnter(e) {
+    const r = +e.currentTarget.dataset.r;
+    const c = +e.currentTarget.dataset.c;
+    const cell = G.grid[r][c];
+    if (!cell) return;
+    const d  = DINO_LIST[cell.lv - 1];
+    const st = calcStats(cell.lv);
+    const tip = document.getElementById('tip');
+    tip.innerHTML =
+        `<b>${d.emoji} ${d.name}</b><br>` +
+        `레벨: ${cell.lv}<br>` +
+        `HP: ${cell.hp}/${cell.maxHp}<br>` +
+        `공격력: ${st.atk}${st.critChance > 0 ? ` (치명타 ${Math.round(st.critChance*100)}%)` : ''}<br>` +
+        `공속: ${st.atkSpd.toFixed(1)}/초<br>` +
+        `사거리: ${st.range}px<br>` +
+        `<span style="color:#f1c40f">우클릭 → 판매 ${st.sell}💰</span>`;
+    const rect = e.currentTarget.getBoundingClientRect();
+    tip.style.left = (rect.right + 6) + 'px';
+    tip.style.top  = Math.min(rect.top, window.innerHeight - 160) + 'px';
+    tip.style.display = 'block';
+}
+
+function onGcLeave() {
+    document.getElementById('tip').style.display = 'none';
+}
+
+/* --- 드래그 앤 드롭 --- */
+function onDragStart(e) {
+    const r = +e.currentTarget.dataset.r;
+    const c = +e.currentTarget.dataset.c;
+    if (!G.grid[r][c]) { e.preventDefault(); return; }
+    dragSrc = {r, c};
+    e.dataTransfer.effectAllowed = 'move';
+    setTimeout(() => e.currentTarget.style.opacity = '0.4', 0);
+}
+
+function onDragEnd(e) {
+    e.currentTarget.style.opacity = '1';
+    dragSrc = null;
+    document.querySelectorAll('.drop-target').forEach(el => el.classList.remove('drop-target'));
+}
+
+function onDragOver(e) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    e.currentTarget.classList.add('drop-target');
+}
+
+function onDragLeave(e) {
+    e.currentTarget.classList.remove('drop-target');
+}
+
+function onDrop(e) {
+    e.preventDefault();
+    e.currentTarget.classList.remove('drop-target');
+    if (!dragSrc) return;
+    const r = +e.currentTarget.dataset.r;
+    const c = +e.currentTarget.dataset.c;
+    if (r === dragSrc.r && c === dragSrc.c) return;
+
+    const src = G.grid[dragSrc.r][dragSrc.c];
+    const dst = G.grid[r][c];
+    if (src && dst && src.lv === dst.lv && src.lv < 50) {
+        doMerge(dragSrc.r, dragSrc.c, r, c);
+    } else {
+        swapCells(dragSrc.r, dragSrc.c, r, c);
+    }
+    dragSrc = null;
+}
+
+/* --- 터치 드래그 (모바일) --- */
+function onTouchStart(e) {
+    e.preventDefault();
+    const r = +e.currentTarget.dataset.r;
+    const c = +e.currentTarget.dataset.c;
+    touchSrc = G.grid[r][c] ? {r, c} : null;
+}
+
+function onTouchEnd(e) {
+    e.preventDefault();
+    if (!touchSrc) return;
+    const t = e.changedTouches[0];
+    const el = document.elementFromPoint(t.clientX, t.clientY);
+
+    if (!el || el.dataset.r === undefined) { touchSrc = null; return; }
+
+    const r = +el.dataset.r;
+    const c = +el.dataset.c;
+
+    /* 같은 셀 탭 → 클릭처럼 처리 */
+    if (r === touchSrc.r && c === touchSrc.c) {
+        onGcClick({currentTarget: el});
+        touchSrc = null;
+        return;
+    }
+
+    const src = G.grid[touchSrc.r][touchSrc.c];
+    const dst = G.grid[r][c];
+    if (src && dst && src.lv === dst.lv && src.lv < 50) {
+        doMerge(touchSrc.r, touchSrc.c, r, c);
+    } else {
+        swapCells(touchSrc.r, touchSrc.c, r, c);
+    }
+    touchSrc = null;
+}
+
+/* ============================================================
+   섹션 10: 머지 / 스왑 / 선택 해제
+   ============================================================ */
+
+/**
+ * 두 셀의 공룡을 합칩니다.
+ * 같은 레벨 두 공룡 → 다음 레벨 한 공룡
+ */
+function doMerge(r1, c1, r2, c2) {
+    const newLv = G.grid[r1][c1].lv + 1;
+    const st = calcStats(newLv);
+    G.grid[r1][c1] = null;
+    G.grid[r2][c2] = {lv: newLv, hp: st.maxHp, maxHp: st.maxHp, atkTimer: 0};
+    renderCell(r1, c1);
+    renderCell(r2, c2);
+    G.score += newLv * 10;
+    /* 팝 애니메이션 */
+    const el = document.getElementById(`gc-${r2}-${c2}`);
+    el.classList.remove('merge-pop');
+    void el.offsetWidth;
+    el.classList.add('merge-pop');
+    el.addEventListener('animationend', () => el.classList.remove('merge-pop'), {once:true});
+    updateUI();
+    saveGame();
+}
+
+/** 두 셀의 위치를 교환합니다. */
+function swapCells(r1, c1, r2, c2) {
+    const tmp = G.grid[r1][c1];
+    G.grid[r1][c1] = G.grid[r2][c2];
+    G.grid[r2][c2] = tmp;
+    renderCell(r1, c1);
+    renderCell(r2, c2);
+}
+
+/** 선택 해제 */
+function clearSel() {
+    if (selCell) {
+        const el = document.getElementById(`gc-${selCell.r}-${selCell.c}`);
+        if (el) el.classList.remove('selected');
+        selCell = null;
+    }
+}
+
+/* ============================================================
+   섹션 11: 상점 - 알 구매
+   ============================================================ */
+
+/** 공룡 알을 구매하여 랜덤 빈 칸에 Lv.1 공룡 배치 */
+function buyEgg() {
+    if (G.gold < G.eggCost) return;
+
+    /* 빈 칸 목록 */
+    const empty = [];
+    for (let r = 0; r < GRID_R; r++)
+        for (let c = 0; c < GRID_C; c++)
+            if (!G.grid[r][c]) empty.push({r, c});
+
+    if (!empty.length) {
+        showBanner('❌ 배치판이 가득 찼습니다!', 1500);
+        return;
+    }
+
+    /* 랜덤 빈 칸에 Lv.1 공룡 배치 */
+    const {r, c} = empty[Math.floor(Math.random() * empty.length)];
+    const st = calcStats(1);
+    G.grid[r][c] = {lv: 1, hp: st.maxHp, maxHp: st.maxHp, atkTimer: Math.random() * 2};
+
+    G.gold -= G.eggCost;
+    G.eggCost = Math.min(Math.round(G.eggCost * 2), 10240);  /* 최대 10240까지 증가 */
+
+    renderCell(r, c);
+    const el = document.getElementById(`gc-${r}-${c}`);
+    el.classList.add('merge-pop');
+    el.addEventListener('animationend', () => el.classList.remove('merge-pop'), {once:true});
+    updateUI();
+    saveGame();
+}
+
+/* ============================================================
+   섹션 12: 업그레이드 시스템
+   ============================================================ */
+
+/** 업그레이드 비용 계산 */
+function upgCost(type) {
+    return Math.round(UPG_CFG[type].base * Math.pow(1.9, G.upg[type]));
+}
+
+/** 업그레이드 실행 */
+function doUpgrade(type) {
+    const cost = upgCost(type);
+    if (G.gold < cost || G.upg[type] >= UPG_CFG[type].max) return;
+    G.gold -= cost;
+    G.upg[type]++;
+    /* 공격력 업그레이드 시 배치된 공룡들의 능력치 재계산 */
+    if (type === 'atk') {
+        for (let r = 0; r < GRID_R; r++)
+            for (let c = 0; c < GRID_C; c++)
+                if (G.grid[r][c]) {
+                    const st = calcStats(G.grid[r][c].lv);
+                    G.grid[r][c].maxHp = st.maxHp;
+                }
+    }
+    updateUI();
+    saveGame();
+}
+
+/* ============================================================
+   섹션 13: UI 업데이트 함수
+   ============================================================ */
+
+/** 헤더 및 버튼 UI 갱신 */
+function updateUI() {
+    document.getElementById('gold-txt').textContent  = G.gold.toLocaleString();
+    document.getElementById('wave-txt').textContent  = G.wave;
+    document.getElementById('score-txt').textContent = G.score.toLocaleString();
+    document.getElementById('egg-cost-txt').textContent = G.eggCost.toLocaleString();
+
+    document.getElementById('buy-btn').disabled = G.gold < G.eggCost;
+
+    /* 업그레이드 버튼 갱신 */
+    const types = ['atk', 'spd', 'crit', 'gold'];
+    for (const t of types) {
+        const lv   = G.upg[t];
+        const cost = upgCost(t);
+        const max  = UPG_CFG[t].max;
+        document.getElementById(`u-${t}-lv`).textContent = lv;
+        document.getElementById(`u-${t}-c`).textContent  = lv >= max ? 'MAX' : cost.toLocaleString();
+        document.getElementById(`u-${t}`).disabled = G.gold < cost || lv >= max;
+    }
+}
+
+/** 성벽 HP 바 갱신 */
+function updateWallUI() {
+    const pct = Math.max(0, G.wallHp / WALL_MAX * 100);
+    document.getElementById('wall-hp-fill').style.width = pct + '%';
+    document.getElementById('wall-hp-txt').textContent  = G.wallHp;
+
+    const bar = document.getElementById('wall-hp-fill');
+    bar.style.background = pct > 50 ? 'linear-gradient(90deg,#27ae60,#2ecc71)'
+                         : pct > 25 ? 'linear-gradient(90deg,#f39c12,#e67e22)'
+                         :            'linear-gradient(90deg,#e74c3c,#c0392b)';
+}
+
+/** 배너 메시지 표시 */
+function showBanner(text, ms) {
+    const b = document.getElementById('wave-banner');
+    b.textContent = text;
+    b.style.opacity = '1';
+    clearTimeout(b._tmr);
+    b._tmr = setTimeout(() => b.style.opacity = '0', ms - 500);
+}
+
+/* ============================================================
+   섹션 14: 게임 오버 / 승리
+   ============================================================ */
+function doGameOver() {
+    G.over = true;
+    document.getElementById('go-score').textContent = `최종 점수: ${G.score.toLocaleString()}점`;
+    document.getElementById('ov-gameover').classList.remove('hidden');
+    localStorage.removeItem('dino_defense_save');
+}
+
+function doVictory() {
+    G.win = true;
+    document.getElementById('vc-score').textContent = `최종 점수: ${G.score.toLocaleString()}점`;
+    document.getElementById('ov-victory').classList.remove('hidden');
+    localStorage.removeItem('dino_defense_save');
+}
+
+function restartGame() {
+    document.getElementById('ov-gameover').classList.add('hidden');
+    document.getElementById('ov-victory').classList.add('hidden');
+    cancelAnimationFrame(rafId);
+    G = makeState();
+    buildGridUI();
+    updateUI();
+    updateWallUI();
+    document.getElementById('wave-btn').disabled = false;
+    requestAnimationFrame(ts => { lastTs = ts; gameLoop(ts); });
+}
+
+/* ============================================================
+   섹션 15: 저장 / 불러오기 (LocalStorage)
+   ============================================================ */
+const SAVE_KEY = 'dino_defense_save';
+
+/** 현재 게임 상태를 LocalStorage에 저장 */
+function saveGame() {
+    if (G.over || G.win) return;
+    try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
+            gold:    G.gold,
+            wave:    G.wave,
+            wallHp:  G.wallHp,
+            eggCost: G.eggCost,
+            score:   G.score,
+            upg:     G.upg,
+            grid:    G.grid.map(row => row.map(cell =>
+                        cell ? {lv: cell.lv, hp: cell.hp} : null)),
+            savedAt: Date.now(),
+        }));
+    } catch(e) { /* 저장 실패 시 무시 */ }
+}
+
+/** LocalStorage에서 게임 상태 복원 */
+function loadGame() {
+    try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return;
+        const d = JSON.parse(raw);
+
+        G.gold    = d.gold    ?? 100;
+        G.wave    = d.wave    ?? 0;
+        G.wallHp  = d.wallHp  ?? WALL_MAX;
+        G.eggCost = d.eggCost ?? 10;
+        G.score   = d.score   ?? 0;
+        G.upg     = d.upg     ?? {atk:0, spd:0, crit:0, gold:0};
+
+        /* 그리드 복원 */
+        if (d.grid) {
+            for (let r = 0; r < GRID_R; r++) {
+                for (let c = 0; c < GRID_C; c++) {
+                    const cell = d.grid[r]?.[c];
+                    if (cell && cell.lv >= 1 && cell.lv <= 50) {
+                        const st = calcStats(cell.lv);
+                        G.grid[r][c] = {
+                            lv: cell.lv,
+                            hp: Math.min(cell.hp ?? st.maxHp, st.maxHp),
+                            maxHp: st.maxHp,
+                            atkTimer: Math.random() * 2,
+                        };
+                    }
+                }
+            }
+        }
+
+        /* 오프라인 보상 (10분 이상 오프라인 시) */
+        if (d.savedAt) {
+            const offSec = (Date.now() - d.savedAt) / 1000;
+            if (offSec > 600) {
+                const bonus = Math.min(Math.round(offSec * 0.8), 8000);
+                G.gold += bonus;
+                setTimeout(() => showBanner(`⏰ 오프라인 보상: +${bonus.toLocaleString()}💰`, 3500), 500);
+            }
+        }
+
+        /* 이미 클리어한 웨이브면 버튼 상태 복원 */
+        if (G.wave >= MAX_WAVE) {
+            document.getElementById('wave-btn').disabled = true;
+        }
+
+        refreshGrid();
+        updateUI();
+        updateWallUI();
+    } catch(e) { /* 불러오기 실패 시 초기 상태 유지 */ }
+}
+
+/* ============================================================
+   섹션 16: 유틸리티
+   ============================================================ */
+
+/** hex 색상 → rgba 문자열 변환 */
+function hexRgba(hex, a) {
+    hex = hex.replace('#', '');
+    if (hex.length === 3) hex = hex.split('').map(x => x+x).join('');
+    const r = parseInt(hex.slice(0,2), 16);
+    const g = parseInt(hex.slice(2,4), 16);
+    const b = parseInt(hex.slice(4,6), 16);
+    return `rgba(${r},${g},${b},${a})`;
+}
+
+/* ============================================================
+   섹션 17: 게임 초기화 및 시작
+   ============================================================ */
+
+/** 게임 시작 */
+function init() {
+    buildGridUI();     /* 배치판 DOM 생성 */
+    loadGame();        /* 저장 데이터 불러오기 */
+    updateUI();
+    updateWallUI();
+
+    /* 자동 저장: 30초마다 */
+    setInterval(saveGame, 30000);
+
+    /* 게임 루프 시작 */
+    requestAnimationFrame(ts => { lastTs = ts; gameLoop(ts); });
+}
+
+/* 페이지 로드 완료 후 시작 */
+window.addEventListener('load', init);
+</script>
+</body>
+</html>
