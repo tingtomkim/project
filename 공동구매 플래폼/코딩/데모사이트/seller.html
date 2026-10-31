@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>판매자 대시보드 — 모여봐요(가칭)</title>
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem('theme'); if(t) document.documentElement.setAttribute('data-theme', t);}catch(e){}</script>
+</head>
+<body id="sellerRoot">
+
+<header class="navbar">
+  <div class="container inner">
+    <a href="index.html" class="logo"><span class="mark">모</span>모여봐요</a>
+    <nav class="navlinks">
+      <a href="index.html">홈</a>
+      <a href="seller.html" class="active">판매자 입점</a>
+      <a href="partner.html">MD 제휴</a>
+      <a href="admin.html">관리자</a>
+    </nav>
+    <div style="flex:1;"></div>
+    <div class="navactions"><button class="icon-btn" id="themeToggleBtn">☀️</button></div>
+  </div>
+</header>
+
+<div class="dash-shell">
+  <aside class="side">
+    <span class="role-tag">SELLER · 판매자</span>
+    <nav>
+      <a href="#overview" class="active">📊 대시보드</a>
+      <a href="#register">📦 상품 등록</a>
+      <a href="#campaigns">🛒 공동구매 현황</a>
+      <a href="#settlement">💰 정산 관리</a>
+      <a href="partner.html">🎬 MD 서비스 신청</a>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <h1 class="page-title">완도바다영농조합 님, 안녕하세요 👋</h1>
+    <p class="page-sub">사업자 인증 상태: <span class="pill-status st-good">인증 완료</span> · 판매자 수수료: 거래액의 5% (관리자 설정)</p>
+
+    <div class="callout" id="overview">
+      <b>왜 공동구매로 파시나요?</b> 기존 월 100개 판매(개당 이익 2,000원) 대비, 공동구매는 대량 판매로 전체 이익이 커질 수 있지만 <b>개당 마진은 줄어듭니다</b>(사업계획서 14-1 분석). 아래 정산 내역에서 실제 순이익을 확인하세요.
+    </div>
+
+    <div class="stat-row">
+      <div class="stat-tile"><div class="lbl">등록 상품</div><div class="val">7개</div><div class="delta up">+2 (이번 달)</div></div>
+      <div class="stat-tile accent-brand"><div class="lbl">진행 중 캠페인</div><div class="val">3건</div><div class="delta">모집중 2 · 결제진행 1</div></div>
+      <div class="stat-tile accent-accent"><div class="lbl">이번 달 거래액(GMV)</div><div class="val">612만원</div><div class="delta up">+18%</div></div>
+      <div class="stat-tile"><div class="lbl">정산 예정액</div><div class="val">538만원</div><div class="delta">구매확정 +3영업일 지급</div></div>
+    </div>
+
+    <div class="panel">
+      <h3>내 공동구매 캠페인</h3>
+      <p class="hint">목표 인원·진행률·현재 거래액을 한눈에 확인합니다.</p>
+      <table>
+        <thead><tr><th>캠페인명</th><th>공동구매가</th><th>모집 현황</th><th>상태</th><th class="tright">현재 거래액</th></tr></thead>
+        <tbody id="sellerCampaignTbody"></tbody>
+      </table>
+    </div>
+
+    <div class="panel" id="register">
+      <h3>📦 신규 상품 등록</h3>
+      <p class="hint">등록 후 플랫폼 MD가 생산 CAPA·품질·법규 적합성을 심사합니다 (사업계획서 11장 입점 심사 기준).</p>
+      <form id="productForm">
+        <div class="form-grid">
+          <div class="field"><label>상품명</label><input required placeholder="예: 완도 자연산 돌미역 선물세트"></div>
+          <div class="field"><label>카테고리</label>
+            <select><option>지역특산품</option><option>베이커리</option><option>반려동물</option><option>생활용품</option><option>수공예</option></select>
+          </div>
+          <div class="field"><label>기존 판매 가격(원)</label><input type="number" required placeholder="18000"></div>
+          <div class="field"><label>공동구매 희망 가격(원)</label><input type="number" required placeholder="13900"></div>
+          <div class="field"><label>공급가(원가, 원)</label><input type="number" required placeholder="8000"></div>
+          <div class="field"><label>월 최대 생산 가능 수량(CAPA)</label><input type="number" required placeholder="500">
+            <span class="fhint">⚠️ 목표 인원은 이 수량을 초과할 수 없습니다.</span>
+          </div>
+          <div class="field"><label>목표 모집 인원</label>
+            <select>
+              <option>100명 (권장 — 신규 판매자)</option>
+              <option>150명</option>
+              <option>300명</option>
+              <option>1,000명 (CAPA 검증 완료 상품만 가능)</option>
+            </select>
+          </div>
+          <div class="field"><label>배송비(원)</label><input type="number" placeholder="3000"></div>
+          <div class="field full"><label>상품 설명</label><textarea placeholder="원산지, 생산 방식, 유통기한 등을 포함해 작성해 주세요."></textarea></div>
+          <div class="field full"><label>상품 이미지</label><input type="file" multiple></div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="margin-top:16px;">상품 등록 신청</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h3>MD 검수 대기 상품</h3>
+      <table>
+        <thead><tr><th>상품명</th><th>상태</th><th>MD 코멘트</th></tr></thead>
+        <tbody id="sellerPendingTbody"></tbody>
+      </table>
+    </div>
+
+    <div class="panel" id="settlement">
+      <h3>💰 정산 내역 상세 (예시: 루시파이 유사 캠페인)</h3>
+      <p class="hint">GMV(거래액) · 정산 지급액 · 판매자 순이익 · 플랫폼 매출을 각각 분리해서 보여줍니다 — 사업계획서가 가장 강조한 원칙입니다.</p>
+      <div id="settlementBreakdown"></div>
+    </div>
+  </main>
+</div>
+
+<script src="assets/app.js"></script>
+</body>
+</html>

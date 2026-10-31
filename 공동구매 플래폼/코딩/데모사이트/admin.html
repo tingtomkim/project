@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>관리자 대시보드 — 모여봐요(가칭)</title>
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem('theme'); if(t) document.documentElement.setAttribute('data-theme', t);}catch(e){}</script>
+</head>
+<body id="adminRoot">
+
+<header class="navbar">
+  <div class="container inner">
+    <a href="index.html" class="logo"><span class="mark">모</span>모여봐요</a>
+    <nav class="navlinks">
+      <a href="index.html">홈</a>
+      <a href="seller.html">판매자 입점</a>
+      <a href="partner.html">MD 제휴</a>
+      <a href="admin.html" class="active">관리자</a>
+    </nav>
+    <div style="flex:1;"></div>
+    <div class="navactions"><button class="icon-btn" id="themeToggleBtn">☀️</button></div>
+  </div>
+</header>
+
+<div class="dash-shell">
+  <aside class="side">
+    <span class="role-tag">ADMIN · 운영자</span>
+    <nav>
+      <a href="#dashboard" class="active">📊 통합 대시보드</a>
+      <a href="#approval">✅ 상품 승인</a>
+      <a href="#campaign">🛒 캠페인 관리</a>
+      <a href="#policy">⚙️ 수수료·정책 설정</a>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <h1 class="page-title" id="dashboard">통합 대시보드</h1>
+    <p class="page-sub">GMV(거래액)와 플랫폼 매출은 반드시 분리 표시합니다 — 개발 프롬프트 14장 핵심 요구사항.</p>
+
+    <div class="stat-row" id="adminStatRow"></div>
+
+    <div class="panel">
+      <h3>월별 추이</h3>
+      <p class="hint">두 지표는 규모가 10배 이상 차이 나므로 하나의 그래프(이중 축)로 합치지 않고, 각자의 축으로 분리해 보여줍니다.</p>
+      <div class="chart-row">
+        <div>
+          <div class="barchart" id="gmvChart"></div>
+          <div class="chart-cap"><span>월 거래액(GMV)</span><b>단위: 만원</b></div>
+        </div>
+        <div>
+          <div class="barchart" id="feeChart"></div>
+          <div class="chart-cap"><span>플랫폼 수수료 매출(5%)</span><b>단위: 만원</b></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="approval">
+      <h3>✅ 상품 승인 대기열</h3>
+      <p class="hint">상품명, 가격, 설명, 법적 판매 제한 여부 등을 MD가 검토 후 승인/반려합니다 (개발 프롬프트 9장).</p>
+      <table>
+        <thead><tr><th>상품</th><th>판매자</th><th class="tright">판매가</th><th>상태</th><th class="tright">처리</th></tr></thead>
+        <tbody id="approvalTbody"></tbody>
+      </table>
+    </div>
+
+    <div class="panel" id="campaign">
+      <h3>🛒 전체 공동구매 캠페인 관리</h3>
+      <table>
+        <thead><tr><th>캠페인명</th><th>판매자</th><th>모집 현황</th><th>상태</th><th class="tright">현재 거래액</th></tr></thead>
+        <tbody id="adminCampaignTbody"></tbody>
+      </table>
+    </div>
+
+    <div class="panel" id="policy">
+      <h3>⚙️ 플랫폼 수수료 시뮬레이터</h3>
+      <p class="hint">사업계획서 15-2장 손익분기 분석과 동일한 로직입니다. 월 GMV 3,000만원(예시) 기준으로 수수료율을 조정해보세요.</p>
+      <div class="sim-row">
+        <span>3%</span>
+        <input type="range" id="feeSlider" min="3" max="10" step="1" value="5">
+        <span>10%</span>
+        <span class="sim-badge" id="feeSliderVal">5%</span>
+      </div>
+      <div class="sim-result">
+        <div class="box"><div class="k">예상 수수료 매출</div><div class="v tabular" id="simRevenue"></div></div>
+        <div class="box"><div class="k">월 고정비(가정)</div><div class="v tabular" id="simFixed"></div></div>
+        <div class="box"><div class="k">영업손익</div><div class="v tabular" id="simResult"></div></div>
+      </div>
+      <div class="callout" style="margin-top:16px;">
+        경쟁사 올웨이즈는 3.5% 수수료로 운영 중입니다(2025년 흑자 전환, 공개 자료 기준). 5%는 다소 높은 편이므로, 초기에는 3~5% 구간에서 판매자 반응을 테스트하는 것을 권장합니다.
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>⚙️ 결제 시점 정책 (A안 / B안)</h3>
+      <p class="hint">개발 프롬프트 22장이 "구현 전 반드시 확인"하도록 요구한 정책입니다. 여기서 바꾸면 상품 상세 페이지의 참여 버튼 문구와 결제 흐름이 즉시 바뀝니다.</p>
+      <div class="chips-row" id="policySwitch">
+        <button class="chip-opt" data-policy="A">A안 — 모집 완료 후 결제</button>
+        <button class="chip-opt" data-policy="B">B안 — 사전 결제 + 에스크로 (사업계획서 권장)</button>
+      </div>
+      <div class="callout info" style="margin-top:14px;">
+        <b>A안</b>: 결제 리스크가 낮지만 전환율이 낮을 수 있음. <b>B안</b>: 전환율은 높지만 에스크로(결제대금예치) 없이는 위메프·티몬과 같은 정산 리스크가 생길 수 있어 반드시 PG사 에스크로와 결합해야 합니다 (사업계획서 9-3, 16-3장).
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="assets/app.js"></script>
+</body>
+</html>

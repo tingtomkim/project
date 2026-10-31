@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>상품 상세 — 모여봐요(가칭)</title>
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem('theme'); if(t) document.documentElement.setAttribute('data-theme', t);}catch(e){}</script>
+</head>
+<body>
+
+<header class="navbar">
+  <div class="container inner">
+    <a href="index.html" class="logo"><span class="mark">모</span>모여봐요</a>
+    <nav class="navlinks">
+      <a href="index.html">홈</a>
+      <a href="seller.html">판매자 입점</a>
+      <a href="partner.html">MD 제휴</a>
+      <a href="admin.html">관리자</a>
+    </nav>
+    <div style="flex:1;"></div>
+    <div class="navactions">
+      <button class="icon-btn" title="관심상품">♡</button>
+      <button class="icon-btn" title="마이페이지">👤</button>
+      <button class="icon-btn" id="themeToggleBtn" title="다크모드 전환">☀️</button>
+    </div>
+  </div>
+</header>
+
+<div class="container" id="pdRoot"></div>
+
+<footer class="footer">
+  <div class="container">
+    <div class="col legal">
+      본 플랫폼은 전자상거래 등에서의 소비자보호에 관한 법률상 <b>통신판매중개자</b>이며 거래 당사자가 아닙니다. 상품 품질·배송·교환/환불에 대한 책임은 각 판매자(통신판매업자)에게 있습니다.
+    </div>
+  </div>
+</footer>
+
+<script src="assets/app.js"></script>
+</body>
+</html>
