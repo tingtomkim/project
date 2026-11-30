@@ -1,0 +1,60 @@
+/* 디자인 토큰 (ui-spec 2절). 모든 화면은 이 변수만 쓴다. */
+:root {
+  --bg: #FFF8EE;
+  --primary: #7CC6A4;
+  --primary-dark: #4E9C79;
+  --secondary: #FFB5A7;
+  --secondary-dark: #D98473;
+  --accent: #FFD86B;
+  --accent-dark: #D9AE36;
+  --sky: #A8D8F0;
+  --lilac: #CDB4DB;
+  --lilac-dark: #9C7FB0;
+  --text: #4A3F35;
+  --muted: #A39B92;
+  --danger: #E5534B;
+  --white: #FFFFFF;
+  --tile: #FFFDF7;
+  --tile-border: #E8D9C4;
+  --tile-side: #E9D8BE;
+  --overlay: rgba(74, 63, 53, 0.45);
+
+  --bg-forest: linear-gradient(180deg, #DFF5E1, #BFE6C6);
+  --bg-lake: linear-gradient(180deg, #DDF1FA, #B5DDF0);
+  --bg-volcano: linear-gradient(180deg, #FFE3D3, #FFC2A8);
+  --bg-ice: linear-gradient(180deg, #EEF6FF, #D3E6FA);
+  --bg-cave: linear-gradient(180deg, #EDE3F5, #D2C2E3);
+
+  --font: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --fs-title: 28px;
+  --fs-button: 18px;
+  --fs-hud: 16px;
+  --fs-body: 16px;
+  --fs-small: 13px;
+  --fw-bold: 700;
+  --fw-medium: 500;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --radius-button: 16px;
+  --radius-card: 20px;
+  --radius-tile: 12px;
+  --radius-pill: 999px;
+
+  --shadow-button: 0 4px 0 rgba(74, 63, 53, 0.18), 0 6px 14px rgba(74, 63, 53, 0.10);
+  --shadow-card: 0 4px 0 rgba(74, 63, 53, 0.10), 0 10px 24px rgba(74, 63, 53, 0.10);
+
+  --touch-min: 44px;
+  --touch-kid: 64px;
+  --dur-fast: 150ms;
+  --dur-screen: 200ms;
+}
+
+@media (min-width: 1024px) {
+  :root { --fs-title: 36px; }
+}

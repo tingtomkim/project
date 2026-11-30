@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice">
+<path d="M120 300 L180 180 Q200 168 220 180 L280 300Z" fill="#F0A688" opacity=".6"/>
+<path d="M182 180 Q200 196 218 180 L210 200 Q200 192 190 200Z" fill="#FF8A5C" opacity=".7"/>
+<path d="M0 300 L40 230 L80 300Z M300 300 L350 220 L400 280 V300Z" fill="#F4B79C" opacity=".55"/>
+<g fill="#fff" opacity=".55"><circle cx="196" cy="150" r="12"/><circle cx="210" cy="128" r="16"/><circle cx="190" cy="104" r="20"/></g>
+</svg>

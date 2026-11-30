@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice">
+<g fill="#9FD3A8" opacity=".55">
+<path d="M0 300 V250 Q100 220 200 245 T400 235 V300Z"/>
+</g>
+<g fill="#8CC99A" opacity=".6">
+<path d="M30 260 L55 190 L80 260Z M45 215 L55 170 L65 215Z"/><rect x="51" y="258" width="8" height="14"/>
+<path d="M300 255 L335 160 L370 255Z M318 200 L335 135 L352 200Z"/><rect x="330" y="253" width="10" height="18"/>
+<circle cx="150" cy="235" r="26"/><rect x="146" y="250" width="8" height="22"/>
+<circle cx="240" cy="242" r="18"/><rect x="237" y="252" width="6" height="18"/>
+</g>
+<g fill="#fff" opacity=".6"><ellipse cx="90" cy="60" rx="34" ry="12"/><ellipse cx="300" cy="40" rx="28" ry="10"/></g>
+</svg>

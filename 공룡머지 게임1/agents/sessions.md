@@ -5,6 +5,6 @@
 
 | 역할 | 세션 이름 | 권장 모델 |
 |---|---|---|
-| PM | aicc-terraform-58 | opus |
-| ENGINE | aicc-terraform-e6 | sonnet |
-| UI | aicc-terraform-6b | sonnet |
+| PM | 1-5e | opus |
+| ENGINE | 1-d2 | sonnet |
+| UI | 1-8b | sonnet |
