@@ -1,0 +1,98 @@
+/* Ian's Kitchen 디자인 토큰 — 모든 화면은 이 변수만 사용한다 */
+:root {
+  /* 색 */
+  --c-bg: #FBF7EF;
+  --c-bg-deep: #F4EDE0;
+  --c-surface: #FFFFFF;
+  --c-surface-2: #FDFAF4;
+  --c-line: #E8DFD0;
+  --c-text: #3B3631;
+  --c-text-2: #6E665D;
+  --c-text-3: #9A9187;
+  --c-primary: #4F7A5A;
+  --c-primary-dark: #3D6147;
+  --c-primary-soft: #E3EDE4;
+  --c-terracotta: #C8694A;
+  --c-terracotta-soft: #F6E2D9;
+  --c-mustard: #D9A43A;
+  --c-mustard-soft: #F8EDD2;
+  --c-danger: #B5483A;
+  --c-danger-soft: #F7DFDA;
+  --c-weekend-sat: #4A6FA5;
+  --c-weekend-sun: #C0504D;
+  --c-overlay: rgba(40, 34, 28, 0.45);
+  --c-white: #FFFFFF;
+
+  /* 상태 점 */
+  --c-st-planned: #B9AE9F;
+  --c-st-locked: #D9A43A;
+  --c-st-done: #4F7A5A;
+  --c-st-feedback: #C8694A;
+
+  /* 영양 막대 */
+  --c-nu-carbs: #E2B65C;
+  --c-nu-protein: #C8694A;
+  --c-nu-fat: #8FA97A;
+
+  /* 카테고리 일러스트 그라데이션 (D4) */
+  --cat-soup-a: #F7D9B5;  --cat-soup-b: #E9A86F;
+  --cat-meat-a: #F4C9B8;  --cat-meat-b: #D9826A;
+  --cat-fish-a: #CFE3EE;  --cat-fish-b: #86B3CC;
+  --cat-egg-a: #FBEDB5;   --cat-egg-b: #EEC95A;
+  --cat-tofu-a: #F3EEE2;  --cat-tofu-b: #D9CDB4;
+  --cat-vegetable-a: #DCEBCF; --cat-vegetable-b: #93BC80;
+  --cat-stir_fry-a: #F6DEC2; --cat-stir_fry-b: #DDA067;
+  --cat-braise-a: #EBD4C2; --cat-braise-b: #B98466;
+  --cat-grill-a: #F2D2BF;  --cat-grill-b: #C98A62;
+  --cat-noodle-a: #F7E8C8; --cat-noodle-b: #DEBB7A;
+  --cat-rice-a: #F5F0E4;   --cat-rice-b: #DCCFB2;
+  --cat-snack-a: #F9E2C9;  --cat-snack-b: #E5AE73;
+  --cat-fruit-a: #FADADB;  --cat-fruit-b: #E99398;
+
+  /* 폰트 */
+  --font: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 15px;
+  --fs-lg: 17px;
+  --fs-xl: 20px;
+  --fs-2xl: 24px;
+  --fs-3xl: 30px;
+  --fs-cook: 19px;
+  --fw-normal: 400;
+  --fw-medium: 500;
+  --fw-bold: 700;
+
+  /* 간격 */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+
+  /* 크기 */
+  --touch: 44px;
+  --touch-cook: 48px;
+  --topbar-h: 56px;
+  --tabbar-h: 64px;
+  --sidebar-w: 232px;
+  --content-max: 1200px;
+
+  /* 모서리 */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-pill: 999px;
+
+  /* 그림자 */
+  --sh-1: 0 1px 2px rgba(59, 54, 49, 0.06), 0 1px 1px rgba(59, 54, 49, 0.04);
+  --sh-2: 0 4px 14px rgba(59, 54, 49, 0.08), 0 1px 3px rgba(59, 54, 49, 0.05);
+  --sh-3: 0 12px 32px rgba(59, 54, 49, 0.18);
+
+  /* 움직임 */
+  --t-fast: 120ms;
+  --t-med: 220ms;
+}

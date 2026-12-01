@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FBF7EF">
+  <title>Ian's Kitchen</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="src/ui/styles/tokens.css">
+  <link rel="stylesheet" href="src/ui/styles/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="#/" aria-label="Ian's Kitchen 홈"><img src="assets/logo.svg" alt=""><span>Ian's <em>Kitchen</em></span></a>
+    <span class="topbar-date" id="topbar-date"></span>
+  </header>
+  <div class="app">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="view" id="view" tabindex="-1"><p class="muted">불러오는 중…</p></main>
+  </div>
+  <nav class="tabbar" id="tabbar" aria-label="주요 메뉴"></nav>
+  <div class="float-timers" id="float-timers" aria-live="polite"></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div id="modal-root"></div>
+  <noscript>이 사이트는 JavaScript가 필요해요.</noscript>
+
+  <!-- 엔진 (interface.md 1절 순서) -->
+  <script src="src/engine/data/allergens.js"></script>
+  <script src="src/engine/data/ingredients.js"></script>
+  <script src="src/engine/data/foods.js"></script>
+  <script src="src/engine/data/recipes.js"></script>
+  <script src="src/engine/data/seasons.js"></script>
+  <script src="src/engine/data/daycare.js"></script>
+  <script src="src/engine/kitchen.js"></script>
+  <!-- UI -->
+  <script src="src/ui/core.js"></script>
+  <script src="src/ui/timers.js"></script>
+  <script src="src/ui/screen-dashboard.js"></script>
+  <script src="src/ui/screen-calendar.js"></script>
+  <script src="src/ui/screen-day.js"></script>
+  <script src="src/ui/screen-week.js"></script>
+  <script src="src/ui/screen-recipe.js"></script>
+  <script src="src/ui/screen-preferences.js"></script>
+  <script src="src/ui/screen-shopping.js"></script>
+  <script src="src/ui/screen-fridge.js"></script>
+  <script src="src/ui/screen-records.js"></script>
+  <script src="src/ui/screen-settings.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>
