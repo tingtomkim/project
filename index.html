@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#12303a">
+<title>공룡 놀이터</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦕</text></svg>">
+<style>
+@font-face{font-family:Jua;font-display:swap;src:url(portal/jua.woff2) format("woff2");unicode-range:U+AC00-D7A3,U+3130-318F,U+3000-303F}
+@font-face{font-family:Jua;font-display:swap;src:url(portal/jua-latin.woff2) format("woff2");unicode-range:U+0-FF,U+2000-206F}
+:root{--ink:#12303a;--paper:#fff9ea;--lava:#ff6b35;--gold:#ffce3a;--panel:#1b4552}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--ink);color:var(--paper);font-family:Jua,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;word-break:keep-all}
+button,input{font:inherit;color:inherit}
+h1,h2,h3,p{margin:0;font-weight:400}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.btn{border:0;cursor:pointer;background:var(--lava);color:#fff;font-size:22px;padding:13px 30px;border-radius:16px;box-shadow:0 5px 0 #b83f12;text-shadow:0 2px 0 rgba(120,30,0,.45)}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #b83f12}
+
+#login{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:20px;background:linear-gradient(rgba(8,36,44,.55),rgba(8,36,44,.75)),url(portal/monster.jpg) 60% 50%/cover}
+#login form{width:min(440px,100%);background:var(--ink);border-radius:28px;padding:32px 28px;display:grid;gap:20px}
+#login h1{font-size:46px;line-height:1.1;text-align:center}
+fieldset{border:0;margin:0;padding:0}
+legend,label{font-size:18px;padding:0;margin-bottom:8px;display:block}
+.faces{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.faces label{margin:0;position:relative;cursor:pointer}
+.faces input{position:absolute;opacity:0;inset:0}
+.faces span{display:grid;place-items:center;font-size:36px;height:64px;border-radius:16px;background:var(--panel)}
+.faces input:checked+span{background:var(--gold)}
+.faces input:focus-visible+span{outline:3px solid #fff;outline-offset:2px}
+#name{width:100%;font-size:22px;padding:12px 16px;border:0;border-radius:14px;background:var(--paper);color:var(--ink);user-select:text}
+.note{font-size:15px;line-height:1.5;color:#bcd3d6;text-align:center}
+
+main{width:min(1120px,100%);margin:auto;padding:20px 20px 60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:20px}
+header h1{font-size:28px}
+.me{display:flex;align-items:center;gap:10px;font-size:18px}
+.me i{font-style:normal;font-size:28px}
+.out{border:0;background:var(--panel);border-radius:12px;padding:9px 14px;font-size:15px;cursor:pointer;white-space:nowrap}
+a{color:inherit;text-decoration:none}
+.hero{position:relative;display:flex;align-items:flex-end;min-height:min(420px,62vw);border-radius:28px;overflow:hidden;background:#2a5a3a url(portal/monster.jpg) 50% 60%/cover}
+.hero>div{width:100%;padding:90px 28px 26px;background:linear-gradient(transparent,rgba(8,30,38,.92) 60%);display:flex;justify-content:space-between;align-items:flex-end;gap:20px}
+.hero h2{font-size:clamp(32px,5vw,50px);line-height:1.1}
+.hero p{font-size:18px;margin-top:6px}
+main>h2{font-size:26px;margin:36px 0 14px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.grid.two{grid-template-columns:repeat(2,1fr)}
+.card{background:var(--panel);border-radius:22px;overflow:hidden;display:block;transition:transform .15s}
+.card:hover{transform:translateY(-5px)}
+.card img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top}
+.card div{padding:14px 16px 18px}
+.card h3{font-size:21px}
+.card p{font-size:16px;line-height:1.45;color:#cfe0e0;margin-top:4px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){main{padding:14px 14px 40px}.grid,.grid.two{grid-template-columns:1fr 1fr;gap:12px}.card div{padding:10px 12px 14px}.card h3{font-size:18px}.card p{font-size:14px}.hero{min-height:360px}.hero>div{flex-direction:column;align-items:stretch;padding:80px 18px 22px;text-align:left}.hero .btn{text-align:center}header h1{font-size:22px}.me{font-size:16px}}
+@media(prefers-reduced-motion:reduce){.card{transition:none}}
+</style>
+</head>
+<body>
+<section id="login" hidden>
+  <form>
+    <h1>공룡 놀이터</h1>
+    <fieldset><legend>내 친구 고르기</legend><div class="faces" id="faces"></div></fieldset>
+    <div><label for="name">이름</label><input id="name" maxlength="10" required autocomplete="nickname" placeholder="별명을 적어요"></div>
+    <button class="btn">로그인</button>
+    <p class="note">비밀번호는 필요 없어요. 이름은 이 기기에만 저장돼요.</p>
+  </form>
+</section>
+
+<main id="home" hidden>
+  <header><h1>공룡 놀이터</h1><div class="me"><i id="face"></i><span id="hello"></span><button class="out" id="out">로그아웃</button></div></header>
+  <a class="hero" href="공룡빌드/dist/"><div><span><h2>몬스터 에볼루션</h2><p>아기 공룡을 키워 도시까지 부수는 3D 액션</p></span><span class="btn">게임 시작</span></div></a>
+  <h2>게임</h2>
+  <div class="grid" id="games"></div>
+  <h2>다른 프로젝트</h2>
+  <div class="grid two" id="others"></div>
+</main>
+
+<script>
+// 카드 추가: 아래 목록에 [폴더 주소, 그림(portal 폴더), 제목, 설명] 한 줄만 넣으면 됩니다.
+const GAMES = [
+  ['공룡머지 게임1/', 'mahjongworld.jpg', '다이노 마작 월드', '같은 공룡 타일을 찾는 귀여운 마작'],
+  ['공룡머지 게임/공룡 디펜스/', 'defense.jpg', '다이노 머지 디펜스', '공룡을 합쳐서 적을 막아요'],
+  ['공룡머지 게임/공룡 마작 게임-1/', 'shanghai.jpg', '공룡 상하이 마작', '세 가지 난이도의 짝 맞추기'],
+  ['공룡머지 게임/공룡 마작 게임/', 'battle.jpg', '공룡 머지 배틀', '공룡을 합쳐 컴퓨터와 대결'],
+];
+const OTHERS = [
+  ['cooking/', 'kitchen.jpg', "Ian's Kitchen", '아이 맞춤 저녁 식단'],
+  ['공동구매 플래폼/코딩/데모사이트/', 'market.jpg', '모여봐요', '소상공인 공동구매 데모'],
+];
+const FACES = ['🦖', '🦕', '🐉', '🐊', '🐢', '🦍', '🐯', '🐺'];
+const KEY = 'dino-portal-user', $ = id => document.getElementById(id);
+
+// 저장이 막힌 브라우저(시크릿 모드 등)에서도 동작하도록 메모리에도 보관
+let user = null;
+try { const u = JSON.parse(localStorage.getItem(KEY)); if (u && typeof u.name === 'string' && FACES.includes(u.face)) user = u; } catch {}
+function store() { try { user ? localStorage.setItem(KEY, JSON.stringify(user)) : localStorage.removeItem(KEY); } catch {} }
+
+function cards(id, list) {
+  for (const [href, img, title, desc] of list) {
+    const a = document.createElement('a'); a.className = 'card'; a.href = href.split('/').map(encodeURIComponent).join('/');
+    a.innerHTML = '<img loading="lazy" alt=""><div><h3></h3><p></p></div>';
+    a.querySelector('img').src = 'portal/' + img; a.querySelector('h3').textContent = title; a.querySelector('p').textContent = desc;
+    $(id).append(a);
+  }
+}
+cards('games', GAMES); cards('others', OTHERS);
+$('faces').innerHTML = FACES.map((f, i) => `<label><input type="radio" name="face" value="${f}" aria-label="${f}"${i ? '' : ' checked'}><span>${f}</span></label>`).join('');
+
+function show() {
+  $('login').hidden = !!user; $('home').hidden = !user;
+  if (user) { $('face').textContent = user.face; $('hello').textContent = user.name + ', 안녕!'; }
+}
+document.querySelector('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('name').value.trim(); if (!name) { $('name').value = ''; $('name').reportValidity(); return; }
+  user = { name, face: new FormData(e.target).get('face') }; store(); show(); scrollTo(0, 0);
+});
+$('out').addEventListener('click', () => { user = null; store(); $('name').value = ''; show(); });
+show();
+</script>
+</body>
+</html>
