@@ -95,9 +95,9 @@ export class Player {
       if (o.state !== 0) return;
       const top = o.d.h * o.s; let stomp = false;
       if (this.y > top * .9) { if (this.vy < 0 && this.y < top + this.H * .25 && !o.d.decor) stomp = true; else return; }
-      const ov = W.overlap(o, this.x, this.z, this.r * (o.d.animal ? 1.35 : 1)); if (!ov) return;
+      const ov = W.overlap(o, this.x, this.z, this.r * (o.d.animal || o.d.decor ? 1.8 : 1) + (o.d.animal ? .15 : 0)); if (!ov) return;
       const res = W.hit(o, dmg * (stomp ? 1.6 : 1), -ov.nx + this.vx * .05, -ov.nz + this.vz * .05, this.dash ? CFG.abilityLevelBonus : 0);
-      if (res === 'destroyed') { if (!o.d.decor) { this.bash = Math.max(this.bash, .8); const k = this.dash ? 1 : 1 - .18 / this.def.impact; this.vx *= k; this.vz *= k; } if (stomp) this.vy = 7 + this.H * .5; return; }
+      if (res === 'destroyed') { if (!o.d.decor) { this.bash = Math.max(this.bash, .8); const k = this.dash || o.d.animal || o.d.h < this.H * 1.6 ? 1 : 1 - .18 / this.def.impact; this.vx *= k; this.vz *= k; } if (stomp) this.vy = 7 + this.H * .5; return; }
       if (o.d.animal || o.d.decor) return;
       if (stomp) { this.vy = 6 + this.H * .6; return; }
       // 밀어내기 + 반동

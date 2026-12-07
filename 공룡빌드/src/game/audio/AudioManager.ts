@@ -1,6 +1,6 @@
 import type { MapDef } from '../../data/maps';
 
-export type Sfx = 'hit' | 'clang' | 'rustle' | 'wood' | 'smash' | 'crash' | 'collapse' | 'animal' | 'jump' | 'land' | 'step' | 'roar' | 'howl' | 'whoosh' | 'breath' | 'thunder' | 'level' | 'evolve' | 'hurt' | 'shoot' | 'alarm' | 'click' | 'faint';
+export type Sfx = 'hit' | 'clang' | 'rustle' | 'wood' | 'smash' | 'crash' | 'collapse' | 'animal' | 'jump' | 'land' | 'step' | 'roar' | 'howl' | 'whoosh' | 'breath' | 'thunder' | 'level' | 'evolve' | 'hurt' | 'shoot' | 'alarm' | 'click' | 'faint' | 'combo';
 
 /** 모든 소리를 WebAudio 로 합성한다 (음원 파일 없음 = 라이선스 문제 없음) */
 export class AudioManager {
@@ -53,6 +53,7 @@ export class AudioManager {
       case 'hurt': this.tone('sawtooth', 280, 90, .2, .3); break;
       case 'shoot': this.tone('square', 700 * v, 180, .14, .1); break;
       case 'alarm': for (let i = 0; i < 4; i++) this.tone('square', i % 2 ? 440 : 620, i % 2 ? 440 : 620, .2, .16, i * .22); break;
+      case 'combo': { const n = Math.min(14, k), f = 523 * 2 ** (([0, 2, 4, 7, 9][n % 5] + 12 * Math.floor(n / 5)) / 12); this.tone('triangle', f, f, .16, .16); break; }
       case 'click': this.tone('triangle', 600, 900, .07, .2); break;
       case 'faint': [392, 330, 262, 196].forEach((f, i) => this.tone('triangle', f, f * .95, .35, .25, i * .18)); break;
     }

@@ -60,6 +60,10 @@ def('rock', '바위', 25, 60, 10, 1, 1.4, 'shatter', [0x9a9a94, 0x77776f], b => 
 def('boulder', '거대 바위', 45, 170, 20, 2, 3, 'shatter', [0x8f8a80, 0x6f6a62], b => b.ico(2.1, 0x928c80, 0, 1.2, 0, { s: [1.05, .95, 1] }).ico(1, 0x7d776c, 1.5, .6, .8).box(1.3, .25, 1.1, 0x6fae4a, -.1, 3, 0, { r: [.1, .5, .05] }));
 def('bone', '화석 뼈', 18, 46, 8, 1, 1.6, 'shatter', [0xf3ead2], b => { for (let i = 0; i < 4; i++) b.tor(.8 - i * .1, .09, 0xf0e6cc, 0, .1, i * .5 - .7, {}, 14); b.cyl(.09, .09, 2, 0xe4d8b8, 0, .9, 0, { r: [Math.PI / 2, 0, 0] }, 6); });
 
+const sapling = (b: GeoBuilder, c: number[], glow = false) => b.cyl(.07, .1, .7, 0x8a5a34, 0, .35, 0, {}, 5).cone(.48, .8, c[0], 0, .85, 0, {}, 7).cone(.36, .7, c[1], 0, 1.3, 0, { glow }, 7);
+def('sapling', '꼬마 나무', 5, 9, 1, .38, 1.6, 'topple', [0x5fbf45, 0x8a5a34], b => sapling(b, [0x4aa84a, 0x66c95a]), { tints: [0xffffff, 0xf4ffc8, 0xffdcb0, 0xffd0e0] });
+def('xsapling', '꼬마 외계 나무', 5, 9, 1, .38, 1.6, 'topple', [0xb05aff, 0x5ef0ff], b => sapling(b, [0x8f3fd8, 0x5ee0d0], true));
+
 // ---------- 동물 ----------
 const critter = (b: GeoBuilder, c: number, belly: number, s: number, o: { ear?: number; horn?: boolean; leg?: number; neck?: number; trunk?: boolean; wool?: boolean }) => {
   const L = (o.leg ?? .35) * s;
@@ -77,13 +81,15 @@ const critter = (b: GeoBuilder, c: number, belly: number, s: number, o: { ear?: 
   if (o.trunk) b.cyl(.08 * s, .13 * s, .6 * s, c, 0, hy - .33 * s, hz + .3 * s, { r: [-.25, 0, 0] }, 7);
 };
 const ani = (speed: number) => ({ animal: { speed } });
-def('rabbit', '토끼', 10, 6, 1, .4, .8, 'launch', [0xffffff], b => critter(b, 0xf6efe8, 0xffc9cf, .65, { ear: .28, leg: .2 }), ani(5.2));
-def('babydino', '꼬마 공룡', 12, 10, 2, .45, 1, 'launch', [0x9be070], b => { critter(b, 0x8bd05a, 0xf4efb0, .75, { leg: .3, neck: .2 }); b.cone(.2, .9, 0x8bd05a, 0, .42, -.65, { r: [-1.5, 0, 0] }); }, ani(5));
-def('sheep', '양', 14, 16, 4, .6, 1.1, 'launch', [0xffffff], b => critter(b, 0xfffaf0, 0x5a524c, .95, { ear: .08, leg: .35, wool: true }), ani(4.6));
-def('deer', '사슴', 24, 55, 10, .7, 1.9, 'launch', [0xb98552], b => critter(b, 0xb97f4c, 0xf3e0c4, 1.2, { ear: .12, horn: true, leg: .6, neck: .25 }), ani(8.5));
-def('cow', '소', 28, 70, 12, .9, 1.7, 'launch', [0xffffff, 0x333333], b => { critter(b, 0xfaf6f0, 0xffb9b9, 1.45, { ear: .08, horn: true, leg: .42 }); b.ico(.36, 0x3a3230, .36, 1.05, .15).ico(.3, 0x3a3230, -.38, 1.15, -.35); }, ani(5));
-def('elephant', '코끼리', 80, 240, 20, 1.7, 3.4, 'launch', [0x9aa4b0], b => critter(b, 0x93a0ae, 0xb4bfca, 3, { leg: .4, trunk: true }), ani(6));
-def('slime', '우주 슬라임', 10, 8, 1, .45, .8, 'launch', [0x5dffb0], b => b.ell(.45, .36, .45, 0x3fe0a0, 0, .33, 0, {}, 10).sph(.09, 0x10202a, -.15, .42, .36, {}, 6).sph(.09, 0x10202a, .15, .42, .36, {}, 6).cyl(.02, .02, .4, 0x3fe0a0, 0, .8, 0, {}, 4).ico(.09, 0xb7ffe0, 0, 1, 0, { glow: true }), ani(5.5));
+def('rabbit', '토끼', 10, 6, 1, .4, .8, 'launch', [0xffffff], b => critter(b, 0xf6efe8, 0xffc9cf, .65, { ear: .28, leg: .2 }), ani(3.6));
+def('babydino', '꼬마 공룡', 12, 10, 2, .45, 1, 'launch', [0x9be070], b => { critter(b, 0x8bd05a, 0xf4efb0, .75, { leg: .3, neck: .2 }); b.cone(.2, .9, 0x8bd05a, 0, .42, -.65, { r: [-1.5, 0, 0] }); }, ani(3.5));
+def('pig', '돼지', 12, 9, 1, .55, .9, 'launch', [0xffb0bd], b => { critter(b, 0xffa9b8, 0xff8299, .9, { ear: .1, leg: .22 }); b.tor(.1, .03, 0xff8299, 0, .5, -.58, {}, 8); }, ani(3.2));
+def('goat', '염소', 13, 9, 1, .5, 1.2, 'launch', [0xf0e6d8, 0x8a7a66], b => { critter(b, 0xe9ddc9, 0xd2c0a6, .9, { ear: .08, horn: true, leg: .42, neck: .08 }); b.cone(.07, .25, 0xfff8ea, 0, .58, .72, { r: [Math.PI, 0, 0] }, 5); }, ani(3.6));
+def('sheep', '양', 14, 9, 1, .6, 1.1, 'launch', [0xffffff], b => critter(b, 0xfffaf0, 0x5a524c, .95, { ear: .08, leg: .35, wool: true }), ani(3.1));
+def('deer', '사슴', 24, 22, 10, .7, 1.9, 'launch', [0xb98552], b => critter(b, 0xb97f4c, 0xf3e0c4, 1.2, { ear: .12, horn: true, leg: .6, neck: .25 }), ani(5.5));
+def('cow', '소', 28, 22, 10, .9, 1.7, 'launch', [0xffffff, 0x333333], b => { critter(b, 0xfaf6f0, 0xffb9b9, 1.45, { ear: .08, horn: true, leg: .42 }); b.ico(.36, 0x3a3230, .36, 1.05, .15).ico(.3, 0x3a3230, -.38, 1.15, -.35); }, ani(3.8));
+def('elephant', '코끼리', 80, 240, 20, 1.7, 3.4, 'launch', [0x9aa4b0], b => critter(b, 0x93a0ae, 0xb4bfca, 3, { leg: .4, trunk: true }), ani(4.2));
+def('slime', '우주 슬라임', 10, 8, 1, .45, .8, 'launch', [0x5dffb0], b => b.ell(.45, .36, .45, 0x3fe0a0, 0, .33, 0, {}, 10).sph(.09, 0x10202a, -.15, .42, .36, {}, 6).sph(.09, 0x10202a, .15, .42, .36, {}, 6).cyl(.02, .02, .4, 0x3fe0a0, 0, .8, 0, {}, 4).ico(.09, 0xb7ffe0, 0, 1, 0, { glow: true }), ani(3.4));
 
 // ---------- 도시 소품과 차량 ----------
 def('lamp', '가로등', 22, 60, 10, .35, 5, 'topple', [0x777777, 0xfff2a0], b => b.cyl(.1, .16, 5, 0x5a636b, 0, 2.5, 0, {}, 6).box(1.4, .12, .16, 0x5a636b, .6, 5, 0).box(.5, .14, .26, 0xfff4b8, 1.1, 4.9, 0, { glow: true }));

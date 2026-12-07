@@ -121,7 +121,8 @@ export class Game {
 
   // ---------------------------------------------------------- 게임 이벤트
   onDestroyed(o: Obj) {
-    this.prog.s.destroyed++; this.combo++; this.comboT = CFG.comboWindow;
+    this.prog.s.destroyed++; this.combo++; this.comboT = CFG.comboWindow; if (this.combo > 2) this.audio.play('combo', Math.floor(this.combo / 2));
+    if (o.d.decor) this.fx.sparks(o.x, .5, o.z, 4, .3, o.d.debris[0], 3, 1.4);
     if (!o.d.decor) this.enemies.addGauge(1);
     if (this.map.enemies) this.player.hp = Math.min(this.player.maxHp, this.player.hp + this.player.maxHp * (o.d.decor ? .001 : this.map.id === 'city' ? .012 : .006));
     this.gainXp(o.d.xp, o.x, Math.min(o.d.h + .4, this.player.H * 1.6 + 1), o.z, !!o.d.decor);

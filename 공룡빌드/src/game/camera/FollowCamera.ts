@@ -15,7 +15,7 @@ export class FollowCamera {
     this.zoom = T.MathUtils.clamp(this.zoom + inp.zoom * .08, .65, 1.6); inp.zoom = 0;
     // 손대지 않으면 이동 방향 뒤로 천천히 따라간다
     const sp = Math.hypot(p.vx, p.vz);
-    if (sp > 1 && performance.now() - inp.lastLook > 900) { const d = Math.atan2(Math.sin(p.heading - this.yaw), Math.cos(p.heading - this.yaw)); if (Math.abs(d) < 2.4) this.yaw += Math.sin(d) * dt * 1.5; }
+    if (sp > 1 && performance.now() - inp.lastLook > 900) { const d = Math.atan2(Math.sin(p.heading - this.yaw), Math.cos(p.heading - this.yaw)); if (Math.abs(d) < 2.4) this.yaw += Math.sin(d) * dt * 1.1; }
     this.H += (p.H - this.H) * (1 - Math.exp(-dt * 2.5));
     const H = this.H, portrait = this.cam.aspect < .8 ? 1.25 : 1;
     this.dist = (2.6 + H * 2.5) * this.zoom * portrait;

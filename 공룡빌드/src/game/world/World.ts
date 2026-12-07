@@ -10,7 +10,7 @@ export interface Obj {
   hp: number; state: 0 | 1 | 2; t: number; shake: number; cd: number; dx: number; dz: number; slot: number; msgCd: number;
   hx: number; hz: number;                         // 사각 충돌 절반 크기(회전 반영). 원형이면 0
   ax: number; az: number; vx: number; vz: number; // 동물: 집 위치와 속도
-  fear: number; dur: number; puff: number;
+  fear: number; dur: number; puff: number; chain: number;
 }
 export type HitResult = 'cooldown' | 'locked' | 'damaged' | 'destroyed';
 
@@ -37,7 +37,7 @@ export class World {
     const d = OBJECTS[id], s = 1 + (this.rnd() - .5) * (d.box ? .1 : d.jitter ?? .25);
     const quarter = Math.abs(Math.sin(rot)) > .7, b = d.box;
     const o: Obj = { d, x, y: 0, z, rot, s, tint: new T.Color(d.tints ? d.tints[Math.floor(this.rnd() * d.tints.length)] : 0xffffff), hp: d.hp, state: 0, t: 0, shake: 0, cd: 0, dx: 0, dz: 0, slot: -1, msgCd: 0,
-      hx: b ? (quarter ? b[1] : b[0]) * s : 0, hz: b ? (quarter ? b[0] : b[1]) * s : 0, ax: x, az: z, vx: 0, vz: 0, fear: 0, dur: 1, puff: 0 };
+      hx: b ? (quarter ? b[1] : b[0]) * s : 0, hz: b ? (quarter ? b[0] : b[1]) * s : 0, ax: x, az: z, vx: 0, vz: 0, fear: 0, dur: 1, puff: 0, chain: 0 };
     this.objs.push(o);
     if (d.animal) this.animals.push(o);
     else { const k = this.key(x, z); (this.grid.get(k) ?? this.grid.set(k, []).get(k)!).push(o); }
@@ -73,6 +73,19 @@ export class World {
         const snap = (v: number) => Math.round((v - BLOCK / 2) / BLOCK) * BLOCK + BLOCK / 2 + side * 1.9;
         if (alongZ) x = snap(x); else zz = snap(zz);
         if (Math.hypot(x, zz) > 68 && Math.hypot(x, zz) < 250 && this.free(x, zz, 3)) { this.add(id, x, zz, alongZ ? (side > 0 ? 0 : Math.PI) : (side > 0 ? Math.PI / 2 : -Math.PI / 2)); break; }
+      }
+      // 무리: 꽃밭, 숲, 동물 떼
+      for (const [id, groups, per, spread] of z.herds ?? []) {
+        const d = OBJECTS[id], lo = Math.max(14, r0 + 2);
+        for (let k = 0; k < groups; k++) {
+          let cx = 0, cz = 0;
+          for (let t = 0; t < 12; t++) { const a = this.rnd() * 6.283, r = Math.sqrt(lo * lo + this.rnd() * ((r1 - 6) ** 2 - lo * lo)); cx = Math.cos(a) * r; cz = Math.sin(a) * r; if (!this.isRoad(cx, cz) && this.free(cx, cz, spread * .4)) break; }
+          for (let i = 0; i < per; i++) for (let t = 0; t < 8; t++) {
+            const a = this.rnd() * 6.283, q = Math.sqrt(this.rnd()) * spread, x = cx + Math.cos(a) * q, zz = cz + Math.sin(a) * q;
+            if (Math.hypot(x, zz) < 9 || Math.hypot(x, zz) > 248 || this.isRoad(x, zz)) continue;
+            if (d.animal || this.free(x, zz, d.decor ? .2 : d.r)) { this.add(id, x, zz, d.box ? 0 : this.rnd() * 6.283); break; }
+          }
+        }
       }
       for (const [id, n] of z.free) {
         const d = OBJECTS[id];
@@ -196,6 +209,16 @@ export class World {
     this.destroy(o);
     return 'destroyed';
   }
+  /** 도미노: 쓰러지거나 날아가는 물체가 자기보다 크지 않은 이웃을 함께 부순다 */
+  private domino(o: Obj, x: number, z: number, r: number) {
+    if (o.chain >= CFG.chainMax) return;
+    for (const n of this.inCircle(x, z, r)) {
+      if (this.g.mode !== 'play') return;
+      if (n === o || n.d.h > o.d.h * 1.5 || n.d.minLevel > this.g.prog.level) continue;
+      n.cd = 0; n.chain = o.chain + 1; this.hit(n, this.g.player.attack, n.x - o.x + o.dx, n.z - o.z + o.dz);
+      if (n.state === 0) n.chain = 0;
+    }
+  }
   private destroy(o: Obj) {
     const g = this.g, H = o.d.h, big = Math.min(1, H / 20);
     o.hp = 0; o.state = 1; o.t = 0; o.puff = 0;                       // state 가 0 이 아니면 다시는 보상하지 않는다
@@ -222,8 +245,8 @@ export class World {
       if (o.state !== 0) continue;
       const dx = o.x - P.x, dz = o.z - P.z, d = Math.hypot(dx, dz);
       if (d > 90) continue;
-      const sp = o.d.animal!.speed;
-      if (d < 5 + P.H * 1.6 && g.mode === 'play') { if (o.fear <= 0) { g.text.add(o.x, o.d.h + .5, o.z, '❗', 'star'); o.fear = 1.6 + this.rnd() * 2; const a = Math.atan2(dx, dz) + (this.rnd() - .5); o.vx = Math.sin(a) * sp; o.vz = Math.cos(a) * sp; } }
+      const sp = o.d.animal!.speed * .7;
+      if (d < 2.5 + P.H * 1.3 && g.mode === 'play') { if (o.fear <= 0) { g.text.add(o.x, o.d.h + .5, o.z, '❗', 'star'); o.fear = 1.6 + this.rnd() * 2; const a = Math.atan2(dx, dz) + (this.rnd() - .5) * .7; o.vx = Math.sin(a) * sp; o.vz = Math.cos(a) * sp; } }
       o.fear -= dt; o.t += dt;
       if (o.fear <= 0 && this.rnd() < dt * .5) { if (this.rnd() < .5) { const back = Math.hypot(o.x - o.ax, o.z - o.az) > 14, a = back ? Math.atan2(o.ax - o.x, o.az - o.z) : this.rnd() * 6.28; o.vx = Math.sin(a) * sp * .25; o.vz = Math.cos(a) * sp * .25; } else o.vx = o.vz = 0; }
       if (o.vx || o.vz) {
@@ -237,7 +260,9 @@ export class World {
     for (const o of this.active) {
       o.cd -= dt; o.msgCd -= dt; o.shake = Math.max(0, o.shake - dt * 2.8);
       if (o.state === 1) {
-        o.t += dt;
+        const t0 = o.t / o.dur; o.t += dt; const t1 = o.t / o.dur;
+        if (o.d.fall === 'topple' && t0 < .5 && t1 >= .5) this.domino(o, o.x + o.dx * o.d.h * .55, o.z + o.dz * o.d.h * .55, o.d.h * .5);
+        if (o.d.fall === 'launch' && t1 < .6) this.domino(o, o.x, o.z, o.d.r + .25);
         if (o.d.fall === 'launch') { const v = 6 + P.H * 1.4; o.x += o.dx * v * dt; o.z += o.dz * v * dt; o.y = Math.max(0, (4 + P.H) * 2.2 * o.t - 9 * (1 + P.H * .22) * o.t * o.t); }
         if (o.d.fall === 'collapse') { o.puff -= dt; if (o.puff <= 0) { o.puff = .13; const r = o.hx || o.d.r; g.fx.puff(o.x + (Math.random() - .5) * r * 2, .5, o.z + (Math.random() - .5) * r * 2, 3, 1 + r * .35); g.fx.chunks(o.x, o.d.h * (1 - o.t / o.dur) * .6, o.z, o.d.debris, 2, .3 + r * .08, 6); g.fx.addShake(.12 + o.d.h * .006); } }
         if (o.t >= o.dur) {
@@ -253,7 +278,7 @@ export class World {
     // 재생성: 시간이 지나고 플레이어에게서 떨어져 있을 때
     for (let i = this.dead.length - 1; i >= 0; i--) {
       const o = this.dead[i]; o.t -= dt;
-      if (o.t <= 0 && Math.hypot(o.ax - P.x, o.az - P.z) > 14 + P.H * 4) { Object.assign(o, { x: o.ax, y: 0, z: o.az, hp: o.d.hp, state: 0, t: 0, shake: 0, cd: 0, vx: 0, vz: 0, fear: 0 }); this.dead.splice(i, 1); }
+      if (o.t <= 0 && Math.hypot(o.ax - P.x, o.az - P.z) > 14 + P.H * 4) { Object.assign(o, { x: o.ax, y: 0, z: o.az, hp: o.d.hp, state: 0, t: 0, shake: 0, cd: 0, chain: 0, vx: 0, vz: 0, fear: 0 }); this.dead.splice(i, 1); }
     }
     if (full) { this.refreshT = .3; this.refresh(); }
   }
