@@ -1,0 +1,75 @@
+import * as THREE from 'three';
+import { CFG } from '../config/gameConfig';
+import { angDiff, rand } from '../core/util';
+import { sfx } from '../audio/AudioManager';
+import type { GameScene } from '../scenes/GameScene';
+import type { Monster } from '../monsters/Monster';
+
+export type HitKind = 'slash' | 'smash' | 'spin' | 'special';
+export interface HitOpt { x: number; z: number; yaw: number; range: number; arc: number; mul: number; kb: number; kind: HitKind; stun?: number; set?: Set<object> }
+
+/** 피해량 = 공격력 x 배율 x 방어 감소 */
+export const calcDamage = (atk: number, mul: number, def: number, crit: boolean) => Math.max(1, Math.round(atk * mul * rand(0.9, 1.1) * (crit ? CFG.critMul : 1) * 100 / (100 + def * 4)));
+
+const inArc = (o: HitOpt, x: number, z: number, r: number) => {
+  const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz);
+  if (d > o.range + r) return false;
+  return o.arc >= 6.28 || d < r + 0.5 || Math.abs(angDiff(o.yaw, Math.atan2(dx, dz))) < o.arc / 2 + Math.min(0.6, r / Math.max(d, 0.1));
+};
+
+interface Shot { m: THREE.Object3D; x: number; y: number; z: number; vx: number; vz: number; r: number; t: number; life: number; dmg: number; mine: boolean; home: number }
+const bubbleMat = new THREE.MeshToonMaterial({ color: 0x7dff5a, transparent: true, opacity: 0.75 }), tornadoMat = new THREE.MeshToonMaterial({ color: 0xe8c27a, transparent: true, opacity: 0.7, side: THREE.DoubleSide });
+const bubbleGeo = new THREE.SphereGeometry(0.4, 12, 10), tornadoGeo = new THREE.CylinderGeometry(1.2, 0.25, 3, 10, 4, true);
+
+export class CombatSystem {
+  shots: Shot[] = [];
+  combo = 0; comboT = 0; maxCombo = 0;
+  constructor(private g: GameScene) { }
+
+  /** 플레이어의 범위 공격. 맞은 대상 수를 돌려준다 */
+  playerHit(o: HitOpt) {
+    const g = this.g, p = g.player; let n = 0;
+    for (const m of [...g.monsters]) if (m.hp > 0 && !o.set?.has(m) && inArc(o, m.pos.x, m.pos.z, m.radius)) { o.set?.add(m); this.hitMonster(m, o.mul, o.kb, o.kind, o.stun); n++; }
+    for (const c of g.critters) if (c.alive && !o.set?.has(c) && inArc(o, c.pos.x, c.pos.z, 0.6)) { o.set?.add(c); c.hit(p.pos); this.impact(c.pos.x, 0.8, c.pos.z, false, o.kind); n++; }
+    for (const q of g.map.props) if (q.alive && !o.set?.has(q) && inArc(o, q.x, q.z, q.radius)) { o.set?.add(q); g.map.hitProp(q, o.kind === 'slash' ? 1 : 2); n++; }
+    return n;
+  }
+  hitMonster(m: Monster, mul: number, kb: number, kind: HitKind, stun = 0) {
+    const g = this.g, p = g.player, crit = Math.random() < p.critRate, dmg = calcDamage(p.atkPower, mul, m.def, crit);
+    // 콤보
+    this.combo++; this.comboT = CFG.comboWindow; this.maxCombo = Math.max(this.maxCombo, this.combo);
+    g.addScore(Math.round(dmg * (1 + Math.min(this.combo, 30) * 0.1)));
+    if (this.combo % 5 === 0) { g.addScore(this.combo * 20); g.hud.combo(this.combo, true); } else g.hud.combo(this.combo, false);
+    // 타격감: 넉백 · 반짝임 · 별 · 흔들림 · 이펙트 · 소리 · 피해 숫자
+    const big = kind === 'smash' || (kind === 'special' && mul > 1.4);
+    m.hurt(dmg, p.pos, kb * p.kbPower * (crit ? 1.4 : 1), stun);
+    const y = Math.min(m.model.height * 0.6, 2.2);
+    this.impact(m.pos.x, y, m.pos.z, crit, kind);
+    g.fx.burst(m.pos.x, y, m.pos.z, p.weaponFx, big ? 10 : 6, 'chip', big ? 7 : 5, 0.18);
+    g.fx.text(m.pos.x, m.model.height + 0.5, m.pos.z, String(dmg), crit ? '#ffc42e' : '#ffffff', crit ? 40 : big ? 32 : 25, crit);
+    sfx(crit ? 'crit' : big ? 'hitBig' : kind === 'spin' ? 'hitSpin' : 'hit');
+    g.fx.shake(crit ? 0.5 : big ? 0.42 : 0.16); g.hitStop = Math.max(g.hitStop, crit || big ? 0.085 : 0.035);
+  }
+  private impact(x: number, y: number, z: number, crit: boolean, kind: HitKind) {
+    const fx = this.g.fx, gold = crit ? 0xffc42e : 0xffffff, big = crit || kind === 'smash';
+    fx.impact(x, y, z, gold, big ? 4 : 2.4); fx.burst(x, y, z, crit ? [0xffc42e, 0xfff0a0] : [0xffe566, 0xffffff], big ? 9 : 5, 'star', big ? 7 : 5, 0.16);
+    if (big) fx.ring(x, z, 3, gold);
+  }
+  shoot(x: number, z: number, yaw: number, o: { mine: boolean; dmg: number; speed: number; r: number; life: number; home?: number }) {
+    const m = new THREE.Mesh(o.mine ? bubbleGeo : tornadoGeo, o.mine ? bubbleMat : tornadoMat); if (o.mine) m.scale.setScalar(rand(0.8, 1.3));
+    this.g.scene.add(m); this.shots.push({ m, x, y: o.mine ? 1.2 : 1.5, z, vx: Math.sin(yaw) * o.speed, vz: Math.cos(yaw) * o.speed, r: o.r, t: 0, life: o.life, dmg: o.dmg, mine: o.mine, home: o.home ?? 0 });
+  }
+  update(dt: number) {
+    const g = this.g, p = g.player;
+    if (this.combo && (this.comboT -= dt) <= 0) { this.combo = 0; g.hud.combo(0, false); }
+    for (let i = this.shots.length - 1; i >= 0; i--) {
+      const s = this.shots[i]; s.t += dt;
+      if (s.home) { const a = Math.atan2(s.vx, s.vz), sp = Math.hypot(s.vx, s.vz), b = a + angDiff(a, Math.atan2(p.pos.x - s.x, p.pos.z - s.z)) * Math.min(1, s.home * dt); s.vx = Math.sin(b) * sp; s.vz = Math.cos(b) * sp; }
+      s.x += s.vx * dt; s.z += s.vz * dt; s.m.position.set(s.x, s.y + Math.sin(s.t * 6) * 0.15, s.z); s.m.rotation.y += dt * 9;
+      let end = s.t > s.life;
+      if (s.mine) { for (const m of g.monsters) if (m.hp > 0 && Math.hypot(m.pos.x - s.x, m.pos.z - s.z) < m.radius + s.r) { this.hitMonster(m, s.dmg, 4, 'special', 0.9); end = true; break; } }
+      else { if (Math.random() < 0.4) g.fx.puff(s.x, 0.4, s.z, 0xe8c27a); if (p.hp > 0 && Math.hypot(p.pos.x - s.x, p.pos.z - s.z) < p.radius + s.r) { p.hurt(s.dmg, new THREE.Vector3(s.x, 0, s.z), 12); end = true; } }
+      if (end) { if (s.mine) { g.fx.burst(s.x, s.y, s.z, [0x7dff5a, 0xd8ffc0], 6, 'chip', 4, 0.16); sfx('bubble'); } s.m.removeFromParent(); this.shots.splice(i, 1); }
+    }
+  }
+}
