@@ -49,12 +49,12 @@ export function dinoScreen(app: AppApi, dex: boolean) {
   let id = save.dino, f: Diet | 'all' = 'all';
   const card = (s: Species) => `<button class="card ${s.diet}${s.id === id ? ' on' : ''}" data-act="pick" data-v="${s.id}"><img src="${dinoThumb(s.id)}" alt=""><b>${s.name}</b><small><span class="tag ${s.diet}">${DIET_NAME[s.diet]}</span>${dex ? `사냥 ${save.hunted[s.id] ?? 0}` : `공격 ${s.atk} 방어 ${s.def} 속도 ${s.spd.toFixed(1)}`}</small><small class="spn">⭐ ${s.special.name}</small></button>`;
   const grid = () => SPECIES.filter(s => f === 'all' || s.diet === f).map(card).join('');
-  const d = mount('select', `${head(dex ? '공룡 도감' : '공룡을 골라요')}<div class="pane"><div class="tabs">${([['all', '모두'], ['carn', '육식'], ['herb', '초식']] as const).map(([v, n]) => `<button data-act="filter" data-v="${v}" class="${v === f ? 'on' : ''}">${n}</button>`).join('')}</div><div class="cards">${grid()}</div></div><aside class="detail">${dinoDetail(speciesById(id), dex)}</aside>`, {
+  const d = mount('select', `${head(dex ? '공룡 도감' : '공룡을 골라요')}<div class="sbody"><div class="pane"><div class="tabs">${([['all', '모두'], ['carn', '육식'], ['herb', '초식']] as const).map(([v, n]) => `<button data-act="filter" data-v="${v}" class="${v === f ? 'on' : ''}">${n}</button>`).join('')}</div><div class="cards">${grid()}</div></div><aside class="detail">${dinoDetail(speciesById(id), dex)}</aside></div>`, {
     back: () => app.go('menu'), demo: () => app.demo(), ok: () => app.go('maps'),
     filter: (v, e) => { f = v as Diet | 'all'; d.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === e)); d.querySelector('.cards')!.innerHTML = grid(); },
     pick: (v, e) => { id = v; if (!dex) { save.dino = v; persist(); } d.querySelectorAll('.card').forEach(x => x.classList.toggle('on', x === e)); d.querySelector('.detail')!.innerHTML = dinoDetail(speciesById(v), dex); app.preview(v); },
   });
-  app.preview(id); d.querySelector('.card.on')?.scrollIntoView({ block: 'nearest' });
+  app.preview(id); if (getComputedStyle(d.querySelector('.sbody')!).display === 'contents') d.querySelector('.card.on')?.scrollIntoView({ block: 'nearest' });
 }
 export function mapScreen(app: AppApi) {
   mount('maps', `${head('어디로 사냥을 갈까요?')}<div class="mapcards">${MAPS.map(m => `<button class="mapcard m-${m.id}" data-act="play" data-v="${m.id}"><span class="pic"><img src="${dinoThumb(m.boss)}" alt=""></span><span class="txt"><b>${m.name}</b><em>${stars(m.stars)} 난이도</em><span>${m.desc}</span><small>보스: ${m.bossName}</small><small>${save.clears[m.id] ? `${save.clears[m.id]}번 성공 · 몬스터 레벨 ${m.lv + save.clears[m.id]}` : `몬스터 레벨 ${m.lv}`}</small></span></button>`).join('')}</div>`,

@@ -37,7 +37,8 @@ h1,h2,h3,p,ul{margin:0;padding:0;font-weight:400}
 .menu nav .big{grid-column:1/-1;font-size:32px;padding:15px}
 .rec{background:var(--ink);color:var(--sand);border-radius:10px;padding:6px 14px;font-size:16px}
 /* 공룡 선택 */
-.select{display:grid;grid-template:auto 1fr/minmax(0,56fr) 44fr;gap:14px}
+.sbody{display:contents}
+.select{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,56fr) 44fr;gap:14px}
 .select .top{grid-column:1/-1}
 .pane{display:flex;flex-direction:column;gap:10px;min-height:0}
 .cards{overflow-y:auto;touch-action:pan-y;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px;padding:4px 8px 14px 4px;align-content:start;min-height:0}
@@ -48,7 +49,7 @@ h1,h2,h3,p,ul{margin:0;padding:0;font-weight:400}
 .card small{font-size:13px;color:var(--bark);display:flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:center}
 .card .tag{font-size:12px;padding:1px 6px}
 .card.on{background:var(--gold);box-shadow:0 0 0 3px var(--bone)}
-.detail{align-self:end;background:var(--bone);border:4px solid var(--ink);border-radius:20px;padding:14px 18px;display:grid;gap:5px;width:min(440px,100%);justify-self:center}
+.detail{align-self:end;max-height:100%;overflow-y:auto;touch-action:pan-y;background:var(--bone);border:4px solid var(--ink);border-radius:20px;padding:14px 18px;display:grid;gap:5px;width:min(440px,100%);justify-self:center}
 .dd-h{display:flex;align-items:center;gap:10px}
 .dd-h h3{font-size:26px}
 .sp{font-size:16px;line-height:1.4;margin-top:4px}
@@ -185,7 +186,8 @@ h1,h2,h3,p,ul{margin:0;padding:0;font-weight:400}
 }
 @media(orientation:portrait) and (max-width:760px){
  .menu{justify-content:space-between;padding:calc(28px + var(--st)) 20px calc(26px + var(--sb));align-items:center}.title{text-align:center}.title h1{font-size:clamp(50px,15.5vw,88px)}.menu nav{width:100%}.menu nav .btn:not(.big){padding:10px 2px;font-size:17px}
- .select{grid-template:auto 27vh auto minmax(0,1fr)/1fr;gap:8px;padding-left:12px;padding-right:12px}.detail{grid-row:3;gap:2px;padding:8px 14px;width:100%}.detail .meter{font-size:14px}.dd-h h3{font-size:21px}.sp{font-size:14px}.detail .btn.big{font-size:19px;padding:8px}.pane{grid-row:4}.cards{grid-template-columns:repeat(3,1fr);gap:7px}.card b{font-size:13px}.card small:not(.spn){font-size:11px}.card .spn{display:none}
+ /* 공룡(27vh)은 고정, 능력치+목록은 함께 스크롤, 버튼은 맨 아래 고정 */
+ .select{grid-template:auto 27vh minmax(0,1fr) 52px/minmax(0,1fr);gap:8px;padding-left:12px;padding-right:12px}.sbody{grid-row:3;display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;border-radius:20px}.select .pane,.select .detail,.select .cards{flex:none;max-height:none;overflow:visible}.select .detail{order:-1;align-self:stretch}.select .detail .row{position:absolute;left:12px;right:12px;bottom:calc(12px + var(--sb));margin:0}.detail{gap:2px;padding:8px 14px;width:100%}.detail .meter{font-size:14px}.dd-h h3{font-size:21px}.sp{font-size:14px}.detail .btn.big{font-size:19px;padding:8px}.cards{grid-template-columns:repeat(3,1fr);gap:7px}.card b{font-size:13px}.card small:not(.spn){font-size:11px}.card .spn{display:none}
  .mapcards{grid-template-columns:1fr;align-content:center;gap:12px}.mapcard{flex-direction:row}.mapcard .pic{width:104px;flex:none;border-bottom:0;border-right:4px solid var(--ink)}.mapcard img{width:100px}.txt{font-size:15px;padding:10px 14px}.txt b{font-size:22px}
  .wpanel{grid-template:minmax(0,1fr) minmax(0,1.1fr)/1fr}.wdetail>img{display:none}.panel{padding:14px}.panel.wide{border-radius:16px}.keys{grid-template-columns:1fr}.result .panel{gap:8px}.result h1{font-size:38px}.nums b{font-size:24px}.rw div{width:100px;font-size:13px}.rw img{width:54px}
  .h-weapon>div{display:none}.h-weapon{padding:4px}.h-me>div{width:116px}.h-top{top:calc(78px + var(--st))}.h-right{grid-template-columns:auto auto;align-items:center}.h-score{grid-column:1/-1;font-size:16px}.h-toasts{top:calc(130px + var(--st))}.h-boss{width:62vw}
