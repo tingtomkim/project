@@ -167,4 +167,5 @@ kbd{font:inherit;background:var(--cream);color:var(--ink);border-radius:6px;padd
   .foot{bottom:calc(178px + var(--sb))}.joyzone{height:45%}.banner{top:30%}
   .banner.event,.banner.shrink,.banner.win{font-size:8vw}.warning{font-size:40px}
 }
+@media(max-aspect-ratio:1/1) and (max-height:760px){.select{grid-template-rows:auto 24vh auto minmax(0,1fr);gap:8px}.select .detail p,.select .detail .meter{display:none}.select .detail{grid-template-columns:1fr auto;align-items:center}.select .detail h3{font-size:18px}.select .detail .big{font-size:17px;padding:8px 10px}.tabs button{font-size:16px;min-height:44px;padding:4px 14px}}
 @media(prefers-reduced-motion:reduce){.out .warning,.out .warnfx{animation:none}}
