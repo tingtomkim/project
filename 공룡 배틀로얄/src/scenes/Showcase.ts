@@ -18,9 +18,9 @@ export class Showcase {
     for (let i = 0; i < 14; i++) { const m = propMesh(i % 2 ? 'grass' : 'flower', i % 3 ? 1 : 0); m.position.set(rand(-9, 9), -0.3, rand(-4, 2.5)); if (Math.abs(m.position.x) < 3.6) m.position.x += 5; s.add(m); }
     for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(new Geo().cone(rand(5, 8), rand(5, 9), [0x5f9f72, 0x6fae80][i % 2], 0, 2, 0, 0, 0, 0, 6).build(), sharedMat); m.position.set(-20 + i * 10, -0.5, -25); s.add(m); }
   }
-  set(id: string, mode: 'idle' | 'win' | 'lose' = 'idle') {
-    this.mode = mode; if (id === this.id) return; this.id = id; this.model?.dispose();
-    this.model = new DinosaurModel(speciesById(id)); this.scene.add(this.model.root); this.anim = newAnim(); this.pop = 1; this.next = 1;
+  set(id: string, mode: 'idle' | 'win' | 'lose' = 'idle', tier = 0) {
+    this.mode = mode; if (id === this.id) { this.model?.setSkin(tier); return; } this.id = id; this.model?.dispose();
+    this.model = new DinosaurModel(speciesById(id)); this.model.setSkin(tier); this.scene.add(this.model.root); this.anim = newAnim(); this.pop = 1; this.next = 1;
   }
   resize(w: number, h: number) { this.w = w; this.h = h; this.camera.aspect = w / h; this.apply(); }
   apply() { this.camera.setViewOffset(this.w, this.h, -this.w * this.shift.x, this.h * this.shift.y, this.w, this.h); this.camera.updateProjectionMatrix(); }

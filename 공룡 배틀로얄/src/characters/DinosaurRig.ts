@@ -8,6 +8,7 @@ export interface Rig {
   body: THREE.BufferGeometry; head: THREE.BufferGeometry; tail: THREE.BufferGeometry; tail2: THREE.BufferGeometry;
   legs: { g: THREE.BufferGeometry; p: V3 }[]; armL?: THREE.BufferGeometry;
   headP: V3; tailP: V3; tail2P: V3; armP: V3; height: number;
+  hat: V3; hatW: number; mouth: V3; neck: V3; back: V3; // 변신 장식을 붙일 자리 (back 만 몸통, 나머지는 머리 기준)
 }
 const WHITE = 0xfffaf0, BLACK = 0x1b1410;
 
@@ -91,6 +92,7 @@ function biped(s: Species): Rig {
     body: body.build(), head: head.build(), tail: tail.build(), tail2: tail2.build(),
     legs: [{ g: lg, p: [-w * 0.4, legH, -0.05] }, { g: lg, p: [w * 0.4, legH, -0.05] }],
     armL: armL.build(), headP: [0, 1.6, 0.48], tailP: [0, 1.12, -0.6], tail2P: [0, 0, -0.72], armP: [w * 0.56, 1.3, 0.42], height: 2.7,
+    hat: [0, top + (id === 'pachy' ? 0.34 : 0), hz], hatW: hw, mouth: [0, hy - 0.08, sz + sn / 2], neck: [0, 0.05, 0.34], back: [0, 1.62, -0.2],
   };
 }
 /** 네 발 공룡 */
@@ -136,6 +138,7 @@ function quad(s: Species): Rig {
     body: body.build(), head: head.build(), tail: tail.build(), tail2: tail2.build(),
     legs: [{ g: lg, p: [-x, legH, -0.6] }, { g: lg, p: [x, legH, -0.6] }, { g: lg, p: [x, legH, 0.6] }, { g: lg, p: [-x, legH, 0.6] }],
     headP: [0, by + 0.28, 0.85], tailP: [0, by, -0.85], tail2P: [0, 0, -0.7], armP: [w * 0.56, by - 0.05, 0.75], height: id === 'stego' ? 2.4 : 2.1,
+    hat: [0, 0.12 + 0.34 * hs, hz], hatW: hw, mouth: [0, 0, hz + 0.9 * hs], neck: [0, -0.3, 0.35], back: [0, by + h * 0.5, 0],
   };
 }
 /** 목 긴 공룡 */
@@ -169,6 +172,7 @@ function sauropod(s: Species): Rig {
     body: body.build(), head: head.build(), tail: tail.build(), tail2: tail2.build(),
     legs: [{ g: lg, p: [-x, legH, -0.6] }, { g: lg, p: [x, legH, -0.6] }, { g: lg, p: [x, legH, 0.62] }, { g: lg, p: [-x, legH, 0.62] }],
     headP: [0, by + 0.3, 0.72], tailP: [0, by + 0.05, -0.85], tail2P: [0, -0.1, -0.85], armP: [w * 0.56, by, 0.75], height: by + y + 0.6,
+    hat: [0, y + 0.25, z + 0.15], hatW: 0.7, mouth: [0, y - 0.06, z + 0.77], neck: [0, 0.1, 0.35], back: [0, by + 0.56, 0],
   };
 }
 const rigs = new Map<string, Rig>();

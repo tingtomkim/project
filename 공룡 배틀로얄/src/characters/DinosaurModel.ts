@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { toon } from '../core/geo';
 import { TAU, damp, rand } from '../core/util';
 import { getRig, getStarGeo, type Rig } from './DinosaurRig';
+import { SKINS, dressUp } from './Skins';
 import type { Species } from './DinosaurData';
 
 const starMat = new THREE.MeshBasicMaterial({ color: 0xffd23a });
@@ -28,7 +29,11 @@ export class DinosaurModel {
     for (const l of r.legs) this.legs.push(mk(l.g, l.p, this.tilt));
     if (r.armL) this.arms = [mk(r.armL, r.armP, this.tilt), mk(r.armL, [-r.armP[0], r.armP[1], r.armP[2]], this.tilt, true)];
   }
-  setFlash(hex: number, v: number) { this.mat.emissive.setHex(hex); this.mat.emissiveIntensity = v; }
+  tier = 0; private deco: THREE.Object3D[] = [];
+  /** 레벨 변신: 0 기본, 1 유아, 2 형, 3 어른, 4 왕, 5 신 */
+  setSkin(tier: number) { if (tier === this.tier) return; this.tier = tier; for (const o of this.deco) o.removeFromParent(); this.deco = dressUp(tier, this.rig, this.head, this.tilt); this.setFlash(0, 0); }
+  /** 잠깐 번쩍임. 없을 때는 변신 단계의 은은한 색을 띤다 */
+  setFlash(hex: number, v: number) { const s = SKINS[this.tier]; if (v < s.power) { hex = s.glow; v = s.power; } this.mat.emissive.setHex(hex); this.mat.emissiveIntensity = v; }
 
   animate(dt: number, s: AnimState) {
     this.time += dt;

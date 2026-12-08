@@ -13,7 +13,7 @@ export class MiniMap {
     c.setTransform(this.k, 0, 0, this.k, 0, 0); c.clearRect(0, 0, S, S);
     c.save(); circle(0, 0, CFG.mapR + 2); c.clip();
     c.fillStyle = '#a8423c'; c.fillRect(0, 0, S, S); // 위험지역
-    circle(0, 0, w.zone.r); c.fillStyle = w.map.id === 'basic' ? '#6db84c' : '#86c4a6'; c.fill();
+    circle(0, 0, w.zone.r); c.fillStyle = w.kids ? '#a6e57c' : w.map.id === 'basic' ? '#6db84c' : '#86c4a6'; c.fill();
     c.fillStyle = '#4ab8ec'; for (const a of w.map.waters) { circle(a.x, a.z, a.r); c.fill(); }
     c.lineWidth = 2.5; c.strokeStyle = '#35e0ff'; circle(0, 0, w.zone.r); c.stroke();
     if (w.zone.nextR < w.zone.r - 0.5) { c.lineWidth = 1.5; c.strokeStyle = '#fff'; c.setLineDash([4, 4]); circle(0, 0, w.zone.nextR); c.stroke(); c.setLineDash([]); }

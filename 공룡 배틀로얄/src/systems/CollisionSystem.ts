@@ -13,7 +13,7 @@ export class CollisionSystem {
       const dx = b.x - a.x, dz = b.z - a.z, R = bodyR(a.level) + bodyR(b.level); if (dx * dx + dz * dz > R * R || Math.abs(a.y - b.y) > 1.6) continue;
       const key = i * 100 + j, locked = (this.lock.get(key) ?? 0) > this.w.time; // 방금 부딪힌 사이는 잠시 보호
       if (a.level !== b.level) {
-        if (locked) continue;
+        if (locked || a.safeT > 0 || b.safeT > 0) continue;
         if (a.level > b.level) this.w.eliminate(b, a, 'fight'); else this.w.eliminate(a, b, 'fight');
         if (this.w.over) return; continue;
       }

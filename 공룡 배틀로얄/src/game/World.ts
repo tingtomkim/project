@@ -1,4 +1,4 @@
-import { CFG, DIFF, type Difficulty, type MapId } from './GameConfig';
+import { CFG, DIFF, KIDS, MAP_RULE, type Difficulty, type MapId } from './GameConfig';
 import { SPECIES, speciesById } from '../characters/DinosaurData';
 import { TAU, angDiff, clamp, damp, rand } from '../core/util';
 import { newBrain, updateAI, type Personality } from '../ai/AIController';
@@ -14,15 +14,15 @@ const shuffle = <T>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const 
 /** 경기 한 판의 모든 규칙 (화면과 분리되어 있어 그대로 자동 테스트할 수 있다) */
 export class World {
   time = 0; dinos: Dino[] = []; player: Dino; alive: Dino[]; over = false; winner: Dino | null = null; final = false;
-  map: MapLayout; zone = new SafeZone(); food = new FoodSystem(this); hazards: HazardSystem; autoPlayer = false;
+  map: MapLayout; zone = new SafeZone(); food = new FoodSystem(this); hazards: HazardSystem; autoPlayer = false; kids: boolean; ai: { think: number; speed: number; hunt: number };
   private hits = new CollisionSystem(this); private queue: Ev[] = [];
-  constructor(mapId: MapId, playerSp: string, public diff: Difficulty) {
-    this.map = new MapLayout(mapId);
+  constructor(mapId: MapId, playerSp: string, diff: Difficulty) {
+    Object.assign(CFG, MAP_RULE[mapId]); this.kids = mapId === 'kids'; this.ai = this.kids ? KIDS.ai : DIFF[diff]; this.map = new MapLayout(mapId);
     const list = [speciesById(playerSp), ...shuffle(SPECIES.filter(s => s.id !== playerSp))].slice(0, CFG.total), ps: Personality[] = ['hunter', 'runner', 'explorer', 'balanced', 'sneaky'];
     const pers = shuffle(list.map((_, i) => ps[i % 5])), rot = rand(0, TAU);
     // 해바라기 배치로 서로 멀리 떨어져 시작
     const spots = shuffle(list.map((_, i) => { const r = Math.sqrt((i + 1.5) / (CFG.total + 1)) * CFG.mapR * 0.88, a = rot + i * 2.39996; return this.map.push(Math.sin(a) * r, Math.cos(a) * r, 1.5); }));
-    list.forEach((s, i) => { const d = newDino(i, s, i === 0, newBrain(pers[i]), spots[i].x, spots[i].z); if (i) d.speedMul = DIFF[diff].speed; this.dinos.push(d); });
+    list.forEach((s, i) => { const d = newDino(i, s, i === 0, newBrain(pers[i]), spots[i].x, spots[i].z); if (i) d.speedMul = this.ai.speed; else if (this.kids) { d.hearts = KIDS.hearts; d.speedMul = KIDS.speed; } this.dinos.push(d); });
     this.player = this.dinos[0]; this.alive = [...this.dinos];
     this.hazards = new HazardSystem(this, mapId === 'special'); this.zone.update(0); this.food.fill();
   }
@@ -37,7 +37,7 @@ export class World {
     this.food.update(dt); this.zoneDamage(dt);
   }
   private move(d: Dino, dt: number) {
-    d.dashCd -= dt; d.grabCd -= dt; d.stunT -= dt; d.slipT -= dt; d.trapCd -= dt; d.comboT -= dt; d.streakT -= dt;
+    d.dashCd -= dt; d.grabCd -= dt; d.stunT -= dt; d.slipT -= dt; d.trapCd -= dt; d.comboT -= dt; d.streakT -= dt; d.safeT -= dt;
     let ix = d.inX, iz = d.inZ; const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; }
     const air = d.y > 0 || d.vy > 0, stun = d.stunT > 0, mv = stun ? 0 : Math.min(1, l);
     d.running = d.run && mv > 0.1 && d.sta > 0 && !d.tired && !air;
@@ -68,6 +68,11 @@ export class World {
   /** 탈락 처리: 순위 기록 → 먹이 드롭 → 우승 판정 */
   eliminate(b: Dino, a: Dino | null, cause: Cause) {
     if (!b.alive || this.over) return;
+    if (b.hearts > 1) { // 유아용 맵: 하트를 하나 잃고 다시 도전
+      b.hearts--; b.safeT = KIDS.safe; b.hp = CFG.hp;
+      if (a) { const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1; b.kx = dx / l * 18; b.kz = dz / l * 18; } else { b.x = b.z = 0; }
+      this.emit({ t: 'heart', d: b }); return;
+    }
     b.alive = false; b.rank = this.alive.length; b.diedAt = this.time; b.killer = a; b.killerLv = a?.level ?? 0; this.alive = this.alive.filter(d => d !== b);
     if (a) { a.kills++; a.streak = a.streakT > 0 ? a.streak + 1 : 1; a.streakT = CFG.streakTime; const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1; b.kx = dx / l * 13; b.kz = dz / l * 13; }
     this.food.drop(b); this.emit({ t: 'kill', a, b, cause });

@@ -2,6 +2,7 @@ import type { Input } from '../core/input';
 import { CFG, STAGES } from '../game/GameConfig';
 import type { Dino } from '../game/GameState';
 import type { BattleScene } from '../scenes/BattleScene';
+import { SKINS, skinTier } from '../characters/Skins';
 import { dinoThumb } from './Thumbs';
 import { MiniMap } from './MiniMap';
 
@@ -16,9 +17,9 @@ export class GameHUD {
     this.el.className = 'hud';
     this.el.innerHTML = `
       <div class="warnfx"></div>
-      <div class="me"><img src="${dinoThumb(p.sp.id)}" alt=""><div><b>${p.sp.name}</b><span class="lv">LV.<i>1</i></span><p><span>먹이 <i class="ate">0</i></span><span>사냥 <i class="kills">0</i></span><span class="st">생존</span></p></div>
+      <div class="me"><img src="${dinoThumb(p.sp.id)}" alt=""><div><b class="nm">${p.sp.name}</b><span class="lv">LV.<i>1</i></span><p><span>먹이 <i class="ate">0</i></span><span>사냥 <i class="kills">0</i></span><span class="st">생존</span></p></div>
         <div class="bar hp"><i></i></div><div class="bar sta"><i></i></div></div>
-      <div class="mid"><div class="alive"><b>20</b><span>/ 20 생존</span></div><div class="clock">5:00</div><div class="stage"></div></div>
+      <div class="mid"><div class="alive"><b>${CFG.total}</b><span>/ ${CFG.total} 생존</span></div><div class="clock">5:00</div><div class="stage"></div></div>
       <div class="side"><canvas class="mini"></canvas><ol class="rank"></ol></div>
       <button class="pausebtn" aria-label="일시정지">❚❚</button>
       <div class="banner" aria-live="polite"></div><div class="combo"></div><div class="streak"></div><div class="toast"></div><div class="warning">WARNING!<small>안전구역으로 돌아가요!</small></div>
@@ -62,6 +63,7 @@ export class GameHUD {
     if ((this.tick -= dt) > 0) return; this.tick = 0.12;
     const T = (s: string, v: string | number) => { const e = this.$(s); if (e.textContent !== String(v)) { e.textContent = String(v); return true; } return false; };
     if (T('.lv i', p.level)) { const l = this.$('.lv'); l.classList.remove('up'); void l.offsetWidth; l.classList.add('up'); }
+    const sk = SKINS[skinTier(p.level)]; T('.nm', (sk.name ? sk.name + ' ' : '') + p.sp.name); if (w.kids && p.alive) T('.st', '♥'.repeat(p.hearts));
     T('.ate', p.ate); T('.kills', p.kills); (this.$('.hp i')).style.width = `${Math.max(0, p.hp) / CFG.hp * 100}%`; const s = this.$('.sta i'); s.style.width = `${p.sta}%`; s.classList.toggle('tired', p.tired);
     if (T('.alive b', w.alive.length)) { const l = this.$('.alive'); l.classList.remove('up'); void l.offsetWidth; l.classList.add('up'); }
     const z = w.zone, last = z.stage >= STAGES.length; T('.clock', mmss(z.left));

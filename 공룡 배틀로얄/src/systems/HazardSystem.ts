@@ -22,7 +22,7 @@ export class HazardSystem {
   wind = { x: 0, z: 0 };
   private next: number; private bag: EventId[] = []; private tick = 0; private boltT = 8; private goldT = 14;
   constructor(private w: World, public special: boolean) {
-    this.next = special ? 22 : 80; if (!special) return;
+    this.next = special ? 22 : w.kids ? 20 : 80; if (!special) return;
     const N: [HazardKind, number, number][] = [['pad', 7, 1.5], ['banana', 7, 2.4], ['pumpkin', 9, 0.9], ['shroom', 6, 1.5], ['log', 5, 3.2], ['mud', 6, 3.6], ['wind', 4, 5], ['box', 6, 0.9]];
     for (const [k, n, r] of N) for (let i = 0; i < n; i++) this.place(k, r);
   }
@@ -65,9 +65,10 @@ export class HazardSystem {
       if (this.tick <= 0) { if (e.id === 'rain') { this.tick = 0.4; w.food.spawn('carn', true); w.food.spawn('herb', true); } if (e.id === 'storm') { this.tick = 0.7; this.bolt(); } }
       if (e.t >= e.dur) this.stop();
     } else if ((this.next -= dt) <= 0) {
-      this.next = this.special ? rand(14, 20) : 70;
+      this.next = this.special ? rand(14, 20) : this.w.kids ? 25 : 70;
       if (!this.special) this.start('rain'); else { if (!this.bag.length) this.bag = (Object.keys(EVENTS) as EventId[]).sort(() => Math.random() - 0.5); this.start(this.bag.pop()!); }
     }
+    if (w.kids && (this.goldT -= dt) <= 0) { this.goldT = 12; w.food.gold(); }
     if (!this.special) return;
     this.updateBolts(dt);
     if ((this.boltT -= dt) <= 0) { this.boltT = rand(5, 8); this.bolt(); }

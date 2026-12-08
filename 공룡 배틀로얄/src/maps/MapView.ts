@@ -11,6 +11,7 @@ interface Theme { ground: number[]; sky: number; leaf: number; leaf2: number; ro
 const THEME: Record<string, Theme> = {
   basic: { ground: [0x62ab45, 0x78c352, 0x92d564], sky: 0xa9dcf2, leaf: 0x4fa03c, leaf2: 0x74c24f, rock: 0x9a9a94 },
   special: { ground: [0x7ab8a0, 0x93cfae, 0xb4e0b4], sky: 0xc9c2f5, leaf: 0xff8fb8, leaf2: 0xffc1d8, rock: 0x9d8fc4 },
+  kids: { ground: [0x8fd86a, 0xa6e57c, 0xc3f09a], sky: 0xbfeaff, leaf: 0xffb3d1, leaf2: 0xffd6e6, rock: 0xd8b8f0 },
 };
 const balls = (g: Geo, t: Theme, y: number, s: number) => g.ball(1.15 * s, 0.95 * s, 1.15 * s, t.leaf, 0, y, 0).ball(0.8 * s, 0.7 * s, 0.8 * s, t.leaf2, 0.6 * s, y + 0.35 * s, 0.3 * s).ball(0.75 * s, 0.65 * s, 0.75 * s, t.leaf, -0.6 * s, y + 0.25 * s, 0.1 * s).ball(0.65 * s, 0.6 * s, 0.65 * s, t.leaf2, 0, y + 0.8 * s, -0.1 * s);
 const PROP: Record<PropKind, (g: Geo, t: Theme, v: number) => void> = {
@@ -27,6 +28,7 @@ const PROP: Record<PropKind, (g: Geo, t: Theme, v: number) => void> = {
   grass: (g, t) => { for (let i = 0; i < 6; i++) { const a = i * 2.4, r = 0.1 + (i % 3) * 0.12; g.cone(0.1, 0.4 + (i % 3) * 0.14, i % 2 ? shade(t.ground[0], -0.12) : t.ground[2], Math.sin(a) * r, 0.2, Math.cos(a) * r, Math.cos(a) * 0.4, 0, -Math.sin(a) * 0.4, 4); } },
   mushroom: (g, _, v) => { for (const [x, z, s] of [[0, 0, 0.6], [0.35, 0.2, 0.4]]) g.cyl(0.12 * s, 0.16 * s, 0.6 * s, 0xfff1dc, x, 0.3 * s, z).ball(0.45 * s, 0.3 * s, 0.45 * s, v ? 0x9c7bd6 : 0xc98a5a, x, 0.6 * s, z); },
   block: (g, _, v) => { const c = v ? [0xff6f6f, 0xffd24a, 0x5fb8ff] : [0x6fd08a, 0xff9f4a, 0xb48cff]; g.box(1.5, 1.5, 1.5, c[0], 0, 0.75, 0, 0, 0.3, 0, 0.1).box(1.1, 1.1, 1.1, c[1], 0.1, 2, 0, 0, 0.9, 0, 0.1).cone(0.7, 0.9, c[2], 0.1, 3, 0); },
+  rainbow: g => [0xff6b6b, 0xffa94d, 0xffe066, 0x69db7c, 0x4dabf7, 0xb197fc].forEach((c, i) => g.add(new THREE.TorusGeometry(7 - i * 0.5, 0.27, 6, 32, Math.PI), c)),
   lolly: (g, _, v) => { const c = v ? 0xff7fb5 : 0x6fd0ff; g.cyl(0.14, 0.14, 2.6, 0xffffff, 0, 1.3).cyl(1, 1, 0.45, c, 0, 3, 0, Math.PI / 2, 0, 0, 20).cyl(0.7, 0.7, 0.5, 0xffffff, 0, 3, 0, Math.PI / 2, 0, 0, 20).cyl(0.42, 0.42, 0.55, c, 0, 3, 0, Math.PI / 2, 0, 0, 20); },
 };
 /** 바닥 셰이더에 안전구역 원 · 다음 구역 점선 · 붉은 위험지역을 그린다 */
@@ -87,7 +89,7 @@ export class MapView {
     for (let i = 0; i < 70; i++) { const a = rand(0, TAU), r = CFG.mapR + rand(6, 16); if (Math.cos(a) < 0.75) add(this.map.id === 'basic' ? pick(['tree', 'pine'] as const) : pick(['tree', 'lolly'] as const), 0, Math.sin(a) * r, Math.cos(a) * r, rand(1.2, 2), rand(0, 6), 0.8); }
     for (const { kind, v, at } of groups.values()) {
       const b = new Geo(); PROP[kind](b, th, v); const small = kind === 'grass' || kind === 'flower' || kind === 'mushroom', m = new THREE.InstancedMesh(this.keep(b.build()), mat, at.length);
-      at.forEach((p, i) => { o.position.set(p.x, p.y, p.z); o.rotation.y = kind === 'lolly' ? rand(-0.5, 0.5) : p.ry; o.scale.setScalar(p.s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
+      at.forEach((p, i) => { o.position.set(p.x, p.y, p.z); o.rotation.y = kind === 'lolly' ? Math.sin(p.x) * 0.5 : p.ry; o.scale.setScalar(p.s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
       m.castShadow = !small; m.frustumCulled = false; this.scene.add(m);
     }
   }

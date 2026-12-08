@@ -7,6 +7,8 @@ import { foodGeo } from '../items/FoodModel';
 
 const dino = new Map<string, string>(), food = new Map<string, string>();
 export const dinoThumb = (id: string) => dino.get(id) ?? '';
+const skin: string[] = [];
+export const skinThumb = (tier: number) => skin[tier] ?? '';
 export const foodThumb = (id: string) => food.get(id) ?? '';
 
 /** 시작할 때 실제 3D 모델을 한 번씩 그려 카드 그림으로 쓴다 */
@@ -19,6 +21,7 @@ export function buildThumbs(r: THREE.WebGLRenderer) {
   };
   r.setSize(220, 220, false);
   for (const sp of SPECIES) { const m = new DinosaurModel(sp, 1), a = newAnim(); for (let i = 0; i < 20; i++) m.animate(0.05, a); m.root.rotation.y = 0.65; dino.set(sp.id, shot(m.root, 1.02)); m.dispose(); }
+  for (let t = 1; t <= 5; t++) { const m = new DinosaurModel(SPECIES[0], 1), a = newAnim(); m.setSkin(t); for (let i = 0; i < 20; i++) m.animate(0.05, a); m.root.rotation.y = 0.65; skin[t] = shot(m.root, 1.02); m.dispose(); }
   r.setSize(110, 110, false);
   for (const f of FOODS) { const m = new THREE.Mesh(foodGeo(f.id), sharedMat); m.rotation.y = 0.3; food.set(f.id, shot(m, 1.15)); }
 }

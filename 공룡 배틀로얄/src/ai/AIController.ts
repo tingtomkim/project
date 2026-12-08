@@ -1,4 +1,3 @@
-import { DIFF } from '../game/GameConfig';
 import { TAU, angDiff, clamp, rand } from '../core/util';
 import type { Dino } from '../game/GameState';
 import type { World } from '../game/World';
@@ -19,13 +18,13 @@ export const newBrain = (p: Personality): Brain => ({ p, state: 'wander', timer:
 
 export function updateAI(w: World, d: Dino, dt: number) {
   const b = d.brain; b.timer -= dt; b.banT -= dt; b.wT -= dt; b.chaseT += dt;
-  if (b.timer <= 0) { b.timer = rand(0.14, 0.28) * DIFF[w.diff].think; think(w, d); }
+  if (b.timer <= 0) { b.timer = rand(0.14, 0.28) * w.ai.think; think(w, d); }
   if (b.state === 'hunt' && b.target?.alive) { const t = b.target; b.gx = t.x + t.vx * 0.2; b.gz = t.z + t.vz * 0.2; }
   steer(w, d, dt);
 }
 
 function think(w: World, d: Dino) {
-  const b = d.brain, P = PERSONA[b.p], zone = w.zone, c = Math.hypot(d.x, d.z), k = w.final ? 0.7 : 1.3, huntK = DIFF[w.diff].hunt, rage = w.time < 15 ? 0 : clamp(w.time / 300, 0.25, 1); // 처음 15초는 사냥하지 않고, 갈수록 공격적
+  const b = d.brain, P = PERSONA[b.p], zone = w.zone, c = Math.hypot(d.x, d.z), k = w.final ? 0.7 : 1.3, huntK = w.ai.hunt, rage = w.time < 15 ? 0 : clamp(w.time / 300, 0.25, 1); // 처음 15초는 사냥하지 않고, 갈수록 공격적
   let fx = 0, fz = 0, near = 1e9, prey: Dino | null = null, best = 1e9;
   for (const o of w.alive) {
     if (o === d) continue;

@@ -1,11 +1,12 @@
 import { CFG, type MapId } from '../game/GameConfig';
 import { TAU, rand } from '../core/util';
 
-export type PropKind = 'tree' | 'pine' | 'bigTree' | 'rock' | 'fossil' | 'flower' | 'grass' | 'mushroom' | 'block' | 'lolly';
+export type PropKind = 'tree' | 'pine' | 'bigTree' | 'rock' | 'fossil' | 'flower' | 'grass' | 'mushroom' | 'block' | 'lolly' | 'rainbow';
 export interface Prop { kind: PropKind; x: number; z: number; s: number; ry: number }
 interface Circle { x: number; z: number; r: number }
 export interface Hill extends Circle { h: number }
 export const MAPS: { id: MapId; name: string; desc: string; tip: string }[] = [
+  { id: 'kids', name: '아기 공룡 동산', desc: '공룡 7마리! 하트 3개로 쉽게 즐기는 유아용 맵', tip: '느리고 착한 친구들과 냠냠 놀이' },
   { id: 'basic', name: '평화로운 초원', desc: '넓은 잔디밭과 호수, 작은 숲이 있는 기본 맵', tip: '처음이라면 여기부터! 먹고, 자라고, 살아남기' },
   { id: 'special', name: '위험한 모험 놀이터', desc: '점프 발판, 폭발 호박, 번개와 깜짝 이벤트!', tip: '무슨 일이 일어날지 아무도 몰라요' },
 ];
@@ -16,7 +17,12 @@ const SOLID: Partial<Record<PropKind, number>> = { tree: 0.55, pine: 0.5, bigTre
 export class MapLayout {
   solids: Circle[] = []; props: Prop[] = []; waters: Circle[] = []; hills: Hill[] = [];
   constructor(public id: MapId) {
-    if (id === 'basic') {
+    if (id === 'kids') { // 장애물이 거의 없는 작고 알록달록한 동산
+      this.hills = [{ x: 18, z: -16, r: 9, h: 1.2 }, { x: -20, z: 14, r: 8, h: 1 }];
+      this.waters.push({ x: -17, z: -14, r: 4 });
+      this.props.push({ kind: 'rainbow', x: 6, z: -41, s: 1.4, ry: 0 }, { kind: 'rainbow', x: -36, z: -22, s: 1, ry: 0.6 });
+      this.put('lolly', 7); this.put('tree', 6); this.put('block', 4); this.put('flower', 80); this.put('grass', 50); this.put('mushroom', 24);
+    } else if (id === 'basic') {
       this.hills = [{ x: -34, z: 30, r: 11, h: 2 }, { x: 40, z: -24, r: 12, h: 2.2 }, { x: 12, z: 46, r: 9, h: 1.6 }, { x: -44, z: -24, r: 9, h: 1.5 }];
       this.waters.push({ x: 25, z: 17, r: 7 }, { x: 31, z: 20, r: 5 }, { x: -16, z: -11, r: 4.5 });
       for (let i = 0; i < 34; i++) { const u = i / 33; this.waters.push({ x: -16 + Math.sin(u * 5) * 6 - u * 14, z: -12 - u * 56, r: 2.4 + Math.sin(u * 9) * 0.4 }); } // 강

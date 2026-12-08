@@ -22,6 +22,7 @@ b,em,i{font-weight:400;font-style:normal}
 .tag{border-radius:8px;padding:2px 9px;font-size:15px;color:#fff;background:var(--herb)}
 .tag.carn{background:var(--carn)}
 
+.foodgrid.skins{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.foodgrid.skins img{width:110px}
 /* 공통 화면 */
 .screen{position:absolute;inset:0;pointer-events:auto;padding:calc(16px + var(--st)) calc(20px + var(--sr)) calc(16px + var(--sb)) calc(20px + var(--sl));display:flex;flex-direction:column;gap:14px}
 .solid{background:#16404a}
@@ -55,7 +56,7 @@ b,em,i{font-weight:400;font-style:normal}
 .meter{display:flex;align-items:center;gap:10px}.meter i{flex:1;height:13px;border-radius:7px;background:#ddd2b0;overflow:hidden}.meter b{display:block;height:100%;background:var(--zone)}
 .foods{display:grid;grid-template-columns:repeat(10,1fr)}.foods img{width:100%}
 /* 맵 */
-.mapcards{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,520px));justify-content:center;align-content:center;gap:20px}
+.mapcards{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,420px));justify-content:center;align-content:center;gap:20px}
 .mapcard{border:5px solid var(--ink);border-radius:24px;background:var(--cream);padding:0;overflow:hidden;cursor:pointer;text-align:left;display:flex;flex-direction:column;min-height:0}
 .mapcard img{width:100%;aspect-ratio:16/10;object-fit:cover;min-height:0;flex:0 1 auto}
 .mapcard div{padding:12px 18px 16px;font-size:18px}.mapcard h3{font-size:27px}.mapcard .tip{color:#5a6a66}
@@ -153,7 +154,7 @@ kbd{font:inherit;background:var(--cream);color:var(--ink);border-radius:6px;padd
 @media(max-height:520px){
   .screen{padding-top:calc(8px + var(--st));padding-bottom:calc(8px + var(--sb));gap:8px}.menu{gap:10px}.title h1{font-size:clamp(34px,13vh,60px)}.title p{font-size:18px}.menu nav{grid-template-columns:repeat(4,auto);width:auto}.menu nav .big{font-size:24px;padding:8px}.menu nav .btn{font-size:16px;padding:7px 12px}.menu nav small{font-size:12px}.rec{font-size:14px;padding:3px 10px}
   .detail{padding:8px 14px;gap:3px;font-size:15px}.detail h3{font-size:20px}.detail .big{font-size:19px;padding:6px}.foods{display:none}
-  .mapcard{flex-direction:row}.mapcard img{width:45%;aspect-ratio:auto}.mapcard div{padding:10px;font-size:15px}.mapcard h3{font-size:19px}.btn.big{font-size:20px;padding:8px 24px}
+  .mapcard img{aspect-ratio:16/7}.mapcard .tip{display:none}.mapcard div{padding:10px;font-size:15px}.mapcard h3{font-size:19px}.btn.big{font-size:20px;padding:8px 24px}
   .panel{padding:12px 18px;gap:7px}.result h1{font-size:36px;-webkit-text-stroke-width:7px}.result h1 br{display:none}.stats{grid-template-columns:repeat(4,1fr)}.stats b{font-size:19px}.stats span{font-size:13px}.sub{font-size:16px}.sub b{font-size:22px}.result .panel{width:min(520px,100%)}.row{font-size:17px}
   .settings .panel{overflow-y:auto;touch-action:pan-y;max-height:100%}
 }
@@ -161,7 +162,7 @@ kbd{font:inherit;background:var(--cream);color:var(--ink);border-radius:6px;padd
 @media(max-aspect-ratio:1/1){
   .menu{justify-content:space-between;align-items:stretch;padding:calc(28px + var(--st)) 20px calc(24px + var(--sb))}.title{text-align:center}.title h1{justify-items:center;font-size:clamp(46px,14vw,110px)}.menu nav{width:100%;max-width:520px;margin:auto auto 0}.rec{text-align:center;align-self:center}
   .select{grid-template:auto 34vh auto minmax(0,1fr)/1fr}.select .detail{grid-row:3;width:100%;padding:8px 14px;gap:4px;font-size:16px}.select .detail h3{font-size:21px}.select .detail .big{font-size:21px;padding:8px}.select .detail .foods{display:none}.select .pane{grid-row:4}.cards{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}.card b{font-size:14px}.card small{font-size:12px}
-  .mapcards{grid-template-columns:minmax(0,460px);overflow-y:auto;touch-action:pan-y;align-content:start;padding:8px}.mapcard{flex-shrink:0}.mapcard img{aspect-ratio:16/8}
+  .mapcards{grid-template-columns:minmax(0,460px);overflow-y:auto;touch-action:pan-y;align-content:start;grid-auto-rows:max-content;padding:8px}.mapcard img{flex:none}.mapcard img{aspect-ratio:16/8}
   .result.win .panel{margin:auto auto 0}.result.win{align-items:stretch}.result h1{font-size:46px}
   .hud .mid{top:calc(118px + var(--st));left:calc(14px + var(--sl));transform:none;text-align:left}.hud .feed{top:calc(206px + var(--st))}
   .foot{bottom:calc(178px + var(--sb))}.joyzone{height:45%}.banner{top:30%}

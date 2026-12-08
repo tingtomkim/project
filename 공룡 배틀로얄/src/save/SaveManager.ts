@@ -1,5 +1,5 @@
 import { SPECIES } from '../characters/DinosaurData';
-import { DIFF, type Difficulty, type MapId } from '../game/GameConfig';
+import { DIFF, MAP_RULE, type Difficulty, type MapId } from '../game/GameConfig';
 
 export interface SaveData {
   dino: string; map: MapId; games: number; wins: number; bestLv: number; bestRank: number; won: string[];
@@ -13,7 +13,7 @@ function load(): SaveData {
     const r = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!r || typeof r !== 'object') return f;
     const s: SaveData = { ...f, ...r, set: { ...f.set, ...r.set } };
     if (!SPECIES.some(x => x.id === s.dino)) s.dino = f.dino;
-    if (s.map !== 'basic' && s.map !== 'special') s.map = f.map;
+    if (!MAP_RULE[s.map]) s.map = f.map;
     if (!DIFF[s.set.diff]) s.set.diff = f.set.diff;
     if (!Array.isArray(s.won)) s.won = [];
     return s;

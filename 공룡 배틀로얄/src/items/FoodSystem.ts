@@ -1,4 +1,4 @@
-import { CFG, bodyR } from '../game/GameConfig';
+import { CFG, KIDS, bodyR } from '../game/GameConfig';
 import { TAU, lerp, pick, rand, randInt } from '../core/util';
 import type { Dino, Food } from '../game/GameState';
 import type { World } from '../game/World';
@@ -46,9 +46,10 @@ export class FoodSystem {
     for (const f of this.list) if (f.flyT < f.fly) f.flyT += dt;
     for (const d of this.w.alive) {
       const grab = d.wantGrab && d.grabCd <= 0 && d.stunT <= 0; d.wantGrab = false; let got = false;
-      if (d.y > 1.5) continue;
+      const slow = this.w.kids && !d.isPlayer; // 유아용 맵의 AI 는 천천히 먹는다
+      if (d.y > 1.5 || (slow && this.w.time < d.eatAt)) continue;
       const R = bodyR(d.level) + (grab ? CFG.grabR : 0.6);
-      for (const f of this.list) if (!f.gone && f.flyT >= f.fly && edible(f, d) && (f.x - d.x) ** 2 + (f.z - d.z) ** 2 < R * R) { this.eat(d, f); got = true; }
+      for (const f of this.list) if (!f.gone && f.flyT >= f.fly && edible(f, d) && (f.x - d.x) ** 2 + (f.z - d.z) ** 2 < R * R) { this.eat(d, f); got = true; if (slow) { d.eatAt = this.w.time + KIDS.eatEvery; break; } }
       if (grab && got) d.grabCd = CFG.grabCd;
     }
     const cap = Math.round(lerp(CFG.foodMin, CFG.foodMax, (this.w.zone.r / CFG.mapR) ** 1.2));
@@ -57,7 +58,7 @@ export class FoodSystem {
       const inZone = this.list.reduce((s, f) => s + (!f.gone && f.kind.diet === diet && this.w.zone.inside(f.x, f.z) ? 1 : 0), 0);
       if (inZone < cap) this.spawn(diet);
     }
-    if (this.list.length > 190) { const o = this.list.find(f => !this.w.zone.inside(f.x, f.z, -4)); if (o) o.gone = true; } // 오래된 위험지역 먹이 정리
+    if (this.list.length > 320) { const o = this.list.find(f => !this.w.zone.inside(f.x, f.z, -4)); if (o) o.gone = true; } // 오래된 위험지역 먹이 정리
     this.list = this.list.filter(f => !f.gone);
   }
 }

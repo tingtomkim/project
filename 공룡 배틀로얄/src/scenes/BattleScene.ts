@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { bgm, eatSound, sfx } from '../audio/AudioManager';
 import { DinosaurModel, newAnim } from '../characters/DinosaurModel';
+import { SKINS, skinTier } from '../characters/Skins';
 import { Input } from '../core/input';
 import { sharedMat } from '../core/geo';
 import { TAU, clamp, damp, pick, rand } from '../core/util';
@@ -28,6 +29,7 @@ class DinoView {
   constructor(public d: Dino, private s: BattleScene) { this.model = new DinosaurModel(d.sp); this.size = growth(1); s.scene.add(this.model.root, this.aura); }
   get height() { return this.model.rig.height * this.model.sp.scale * this.size; }
   update(dt: number) {
+    this.model.setSkin(skinTier(this.d.level));
     const d = this.d, a = this.anim, r = this.model.root, won = this.s.world.winner === d;
     if (!d.alive) { // 튕겨 나가 빙글빙글 돌며 쓰러진 뒤 사라진다
       this.deadT += dt; if (this.deadT > 1.8) { r.visible = this.aura.visible = false; return; }
@@ -39,7 +41,7 @@ class DinoView {
     const y = this.s.world.map.height(d.x, d.z) + d.y, vanish = this.deadT > 1.2 ? Math.max(0, 1 - (this.deadT - 1.2) / 0.5) : 1;
     r.position.set(d.x, y, d.z); r.rotation.y = d.yaw; r.scale.setScalar(this.model.sp.scale * this.size * (1 + Math.sin(this.grow * Math.PI) * 0.16) * vanish);
     // 위험지역 붉은 깜빡임 / 레벨업 반짝임
-    const T = this.s.time; if (d.alive && d.outside) this.model.setFlash(0xff2010, 0.35 + Math.sin(T * 12) * 0.25); else this.model.setFlash(0xfff0a0, this.grow * 0.5);
+    const T = this.s.time; if (d.alive && d.outside) this.model.setFlash(0xff2010, 0.35 + Math.sin(T * 12) * 0.25); else this.model.setFlash(0xfff0a0, this.grow * 0.5); r.visible = d.safeT <= 0 || !d.alive || Math.sin(T * 25) > -0.3;
     // 레벨 오라: 5·10·15·20
     const L = d.level, tier = L >= 20 ? 4 : L >= 15 ? 3 : L >= 10 ? 2 : L >= 5 ? 1 : 0, m = this.aura.material as THREE.SpriteMaterial;
     this.aura.visible = d.alive && tier > 0;
@@ -85,7 +87,7 @@ export class BattleScene {
     } else if (!w.over) {
       const m = this.input.move(); p.inX = m.x; p.inZ = m.y; p.run = this.input.run();
       if (this.input.take('Space')) p.wantDash = true;
-      if (this.input.take('KeyE') || (this.input.touch && p.grabCd <= 0)) p.wantGrab = true; // 모바일은 자동 획득
+      if (this.input.take('KeyE') || ((this.input.touch || w.kids) && p.grabCd <= 0)) p.wantGrab = true; // 모바일·유아용 맵은 자동 획득
       this.acc = Math.min(this.acc + dt, STEP * 4);
       while (this.acc >= STEP) { this.acc -= STEP; w.step(STEP); }
       if (!p.alive) { p.wantDash = p.wantGrab = false; }
@@ -104,13 +106,15 @@ export class BattleScene {
     switch (e.t) {
       case 'eat': {
         const { d, f } = e, v = this.view(d); v.anim.eat = 1; v.pop = 1; v.grow = 1; if (!this.near(d, 34)) return;
+        const tier = skinTier(d.level), changed = tier > skinTier(d.level - e.gain); if (changed) { const c = new THREE.Color(SKINS[tier].css).getHex(); fx.burst(d.x, 1.5, d.z, [c, 0xffffff], 40, 'star', 11, 0.4); fx.ring(d.x, d.z, 7, c, 0.8); }
         const y = w.map.height(d.x, d.z), gold = e.gain > 1, mine = d === p, n = (mine ? 10 : 4) + Math.min(d.combo, 8) * (mine ? 2 : 0);
         const m = new THREE.Mesh(foodGeo(f.kind.id), sharedMat); this.scene.add(m); this.ghosts.push({ m, d, t: 0, x: f.x, y: w.map.height(f.x, f.z) + 0.3, z: f.z });
         fx.burst(d.x, y + v.height * 0.6, d.z, gold ? [0xffd23a, 0xffffff] : STAR, gold ? n * 2 : n, 'star', 5 + v.size * 2, 0.22 + v.size * 0.08);
         if (mine) {
           fx.text(d.x, y + v.height + 0.5, d.z, gold ? 'LEVEL UP! +2' : 'LEVEL UP!', '#ffe14a', 28, true); fx.ring(d.x, d.z, bodyR(d.level) * 2.4, 0xffe14a); eatSound(d.combo); if (gold) sfx('rare');
           if (d.combo >= 2) this.hud.combo(d.combo);
-          if ([5, 10, 15, 20].some(q => d.level >= q && d.level - e.gain < q)) { sfx('level'); this.hud.toast(d.level >= 20 ? '황금 오라 획득!' : '오라가 강해졌어요!'); v.anim.roar = 1; }
+          if (changed) { sfx('level'); sfx('roar'); v.anim.roar = 1; fx.shake(0.4); this.hud.banner(`${SKINS[tier].name} 공룡으로 변신!`, 'event', 2400); }
+          else if ([5, 15].some(q => d.level >= q && d.level - e.gain < q)) { sfx('level'); this.hud.toast('오라가 강해졌어요!'); v.anim.roar = 1; }
         } else if (this.near(d, 16)) eatSound(0, 0.25);
         break;
       }
@@ -135,6 +139,7 @@ export class BattleScene {
       case 'bolt': if (this.near(e, 34)) { sfx('bolt'); const m = new THREE.Mesh(boltGeo(), new THREE.MeshBasicMaterial({ color: 0xfff6a8, transparent: true })); m.position.set(e.x, w.map.height(e.x, e.z), e.z); m.rotation.y = rand(0, TAU); this.scene.add(m); this.bolts.push({ m, t: 0.35 }); fx.ring(e.x, e.z, e.r, 0xfff6a8); fx.burst(e.x, 0.5, e.z, [0xfff6a8, 0xffffff], 14, 'chip', 9, 0.2); if (this.near(e, 14)) fx.shake(0.5); } break;
       case 'box': if (this.near(e, 26)) { sfx('pop'); fx.burst(e.x, 1, e.z, [0xff5a5a, 0xc98a45, 0xffd23a], 18, 'chip', 8, 0.3); } break;
       case 'event': this.hud.banner(e.name, 'event', 2600); sfx('event'); break;
+      case 'heart': if (e.d === p) { sfx('down'); fx.shake(0.6); this.view(p).anim.hit = 1; fx.burst(p.x, 2, p.z, [0xff5a7a, 0xffffff], 20, 'star', 8, 0.3); this.hud.banner(`괜찮아! 하트 ${p.hearts}개 남았어`, 'shrink', 2000); } break;
       case 'shrink': this.hud.banner('안전구역이 줄어들어요!', 'shrink', 2200); sfx('warn'); break;
       case 'final': if (!w.over) { this.hud.banner('FINAL BATTLE', 'final', 3200); this.hud.final(); sfx('final'); bgm('final'); } break;
       case 'win': this.focus = e.d; this.endT = 0; this.hud.banner(e.d === p ? 'SURVIVOR WINNER!' : `${e.d.sp.name} 우승!`, 'win', 4000); sfx('win'); sfx('roar'); bgm('menu'); break;
@@ -188,7 +193,7 @@ export class BattleScene {
       const d = v.d; if (!d.alive) continue; const q = this.project(d.x, w.map.height(d.x, d.z) + d.y + v.height + 0.35, d.z);
       if (!q.on) { if (p.alive && this.ready <= 0 && threats.includes(d)) this.arrow(d.x, d.z, '#ff3b4e', `LV.${d.level}`); continue; }
       const me = d === p, col = me ? '#ffe14a' : !p.alive || d.level === p.level ? '#ffffff' : d.level > p.level ? '#ff6b6b' : '#8dff7a', size = (18 + Math.min(d.level, 25) * 0.5 + (me ? 4 : 0)) * k * (1 + Math.sin(v.pop * Math.PI) * 0.7), y = Math.max(30, q.y);
-      this.text(`LV.${d.level}`, q.x, y, size, col); if (me || this.w >= 700) this.text(d.sp.name, q.x, y - size * 0.5 - 9 * k, 13 * k, '#fff8e6');
+      this.text(`LV.${d.level}`, q.x, y, size, col); if (me || this.w >= 700) this.text((SKINS[v.model.tier].name + ' ' + d.sp.name).trim(), q.x, y - size * 0.5 - 9 * k, 13 * k, SKINS[v.model.tier].css || '#fff8e6');
       if (d.hp < CFG.hp - 1) { const bw = 46 * k; c.fillStyle = '#10262b'; c.fillRect(q.x - bw / 2 - 2, y + size * 0.55, bw + 4, 9); c.fillStyle = d.hp > 40 ? '#6fe06a' : '#ff4a4a'; c.fillRect(q.x - bw / 2, y + size * 0.55 + 2, bw * d.hp / CFG.hp, 5); }
     }
     if (p.alive && this.ready <= 0 && !w.over) { // 가까운 먹이가 화면에 없으면 방향 안내

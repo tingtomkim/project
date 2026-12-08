@@ -1,7 +1,6 @@
 /** 게임 수치 모음: 난이도를 바꾸고 싶으면 여기만 고치면 됩니다 */
 export const CFG = {
-  total: 20,            // 참가 공룡 수 (플레이어 1 + AI 19)
-  mapR: 58,             // 맵 반지름
+  total: 20, mapR: 58,  // 참가 공룡 수, 맵 반지름 (맵별 값은 아래 MAP_RULE)
   runMul: 1.42,         // 달리기 배속
   staDrain: 26, staRegen: 15,
   dashSpeed: 15, dashTime: 0.28, dashCd: 4,
@@ -9,7 +8,7 @@ export const CFG = {
   hp: 100, zoneDmg: 9, hpRegen: 2.5, // 안전구역 밖 초당 피해 (레벨과 무관한 고정값)
   bumpLock: 0.9,        // 같은 레벨 재충돌 방지 시간
   dropMin: 2, dropMax: 5,
-  foodMax: 32, foodMin: 6, foodEvery: 3.4, // 식성별 안전구역 안 먹이 수, 생성 간격
+  foodMax: 75, foodMin: 14, foodEvery: 1.3, // 식성별 안전구역 안 먹이 수, 생성 간격
   comboTime: 3, streakTime: 12,
   finalAt: 5, finalRate: 1.4, // 마지막 5마리: 안전구역 축소 속도 배율
   gravity: 24,
@@ -19,7 +18,15 @@ export const STAGES: [number, number][] = [[0, 1], [60, 0.8], [120, 0.6], [180, 
 export const SHRINK_TIME = 18;   // 축소에 걸리는 시간
 export const OVERTIME = { wait: 8, shrink: 20 }; // 300초 뒤에도 안 끝나면 완전히 닫힌다
 
-export type MapId = 'basic' | 'special';
+export type MapId = 'kids' | 'basic' | 'special';
+/** 맵마다 다른 규칙: 경기를 시작할 때 CFG 에 덮어쓴다 */
+export const MAP_RULE: Record<MapId, Pick<typeof CFG, 'total' | 'mapR' | 'finalAt' | 'zoneDmg' | 'foodMax' | 'foodMin'>> = {
+  kids: { total: 7, mapR: 36, finalAt: 2, zoneDmg: 3, foodMax: 45, foodMin: 14 },
+  basic: { total: 20, mapR: 58, finalAt: 5, zoneDmg: 9, foodMax: 75, foodMin: 14 },
+  special: { total: 20, mapR: 58, finalAt: 5, zoneDmg: 9, foodMax: 75, foodMin: 14 },
+};
+/** 유아용 맵: AI 는 느리고, 플레이어를 쫓지 않고, 먹이를 천천히 먹는다. 플레이어는 하트 3개 */
+export const KIDS = { ai: { think: 3, speed: 0.72, hunt: 0 }, eatEvery: 2.6, hearts: 3, speed: 1.1, safe: 2.5 };
 export type Difficulty = 'easy' | 'normal' | 'hard';
 /** AI 반응 시간·속도·플레이어 추적 거리 배율 (승패 규칙은 항상 같다) */
 export const DIFF: Record<Difficulty, { name: string; think: number; speed: number; hunt: number }> = {

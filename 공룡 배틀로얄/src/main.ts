@@ -23,7 +23,7 @@ function boot() {
   };
   const end = () => { battle?.dispose(); battle = null; stage = true; };
   const record = (w: World) => {
-    if (recorded) return; recorded = true; const p = w.player; save.games++; save.bestLv = Math.max(save.bestLv, p.level); save.bestRank = Math.min(save.bestRank, p.rank || 20);
+    if (recorded) return; recorded = true; const p = w.player; save.games++; save.bestLv = Math.max(save.bestLv, p.level); if (!w.kids) save.bestRank = Math.min(save.bestRank, p.rank || 20);
     if (w.winner === p) { save.wins++; if (!save.won.includes(p.sp.id)) save.won.push(p.sp.id); } persist();
   };
   const app: App = {
@@ -35,7 +35,7 @@ function boot() {
       });
       size();
     },
-    show(id, mode, x, y) { show.set(id, mode); show.shift = { x, y }; show.apply(); },
+    show(id, mode, x, y, tier = 0) { show.set(id, mode, tier); show.shift = { x, y }; show.apply(); },
     quality: size,
     resume() { screens.close(); if (battle) { battle.paused = false; battle.input.clear(); } },
     quit() { end(); bgm('menu'); screens.menu(); },

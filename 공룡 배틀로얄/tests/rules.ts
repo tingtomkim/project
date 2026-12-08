@@ -4,6 +4,7 @@ import { CFG, STAGES } from '../src/game/GameConfig';
 import { FOODS, HERB, CARN, GOLD } from '../src/items/FoodData';
 import { SPECIES } from '../src/characters/DinosaurData';
 import { EVENTS, type EventId } from '../src/systems/HazardSystem';
+import { skinTier } from '../src/characters/Skins';
 import type { Dino } from '../src/game/GameState';
 
 declare const process: { argv: string[]; exit(n: number): never };
@@ -49,9 +50,13 @@ for (const diet of ['carn', 'herb'] as const) { let good = true; for (let k = 0;
   for (const e of Object.keys(EVENTS) as EventId[]) { w.hazards.start(e); const n = w.alive.length; for (let i = 0; i < 90; i++) { w.dinos.forEach(q => q.level = 1); w.step(DT); } ok('이벤트로는 탈락 없음: ' + e, n === w.alive.length && w.hazards.event?.id === e); }
 }
 
+{ const w = new World('kids', 'trex', 'hard'), p = w.player, b = w.dinos[1]; ok('유아용: 7마리·하트 3개', w.dinos.length === 7 && p.hearts === 3);
+  for (let i = 0; i < 3; i++) { p.safeT = 0; w.eliminate(p, b, 'fight'); } ok('유아용: 하트 3개를 다 잃으면 탈락', !p.alive && p.rank === 7); w.eliminate(b, w.dinos[2], 'fight'); ok('유아용: AI 는 하트 없음', !b.alive); }
+ok('변신 단계 9/10/20/30/40/50/99', [9, 10, 20, 30, 40, 50, 99].map(skinTier).join() === '0,1,2,3,4,5,5');
+
 // 자동 경기: 플레이어도 AI 로 움직여 처음부터 끝까지 진행
 const N = +(process.argv[2] ?? 20);
-for (const map of ['basic', 'special'] as const) {
+for (const map of ['kids', 'basic', 'special'] as const) {
   const wins: Record<string, number> = {}, at = [0, 0, 0, 0, 0], len: number[] = [], lv: number[] = [], zoneDeaths: number[] = [], lead = [0, 0, 0, 0, 0]; let playerWins = 0, bad = 0, stuck = 0;
   for (let g = 0; g < N; g++) {
     const w = new World(map, SPECIES[g % 20].id, 'normal'); w.autoPlayer = true; let zd = 0, mark = 0; const last = w.dinos.map(d => ({ x: d.x, z: d.z, t: 0 }));
@@ -64,7 +69,7 @@ for (const map of ['basic', 'special'] as const) {
       }
       if (mark < 5 && w.time >= [30, 60, 120, 180, 240][mark]) { at[mark] += w.alive.length; lead[mark] += w.ranking()[0].level; mark++; }
     }
-    if (!w.over || w.alive.length !== 1 || w.winner!.rank !== 1 || new Set(w.dinos.map(d => d.rank)).size !== 20) bad++;
+    if (!w.over || w.alive.length !== 1 || w.winner!.rank !== 1 || new Set(w.dinos.map(d => d.rank)).size !== w.dinos.length) bad++;
     const p = w.winner ?? w.alive[0]; wins[p.brain.p] = (wins[p.brain.p] ?? 0) + 1; if (p.isPlayer) playerWins++; while (mark < 5) { at[mark] += 1; lead[mark] += p.level; mark++; } len.push(w.time); lv.push(p.level); zoneDeaths.push(zd);
   }
   const avg = (a: number[]) => +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(1);

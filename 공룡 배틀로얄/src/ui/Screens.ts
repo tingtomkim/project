@@ -5,13 +5,15 @@ import { FOODS } from '../items/FoodData';
 import { MAPS } from '../maps/MapData';
 import { persist, save } from '../save/SaveManager';
 import { applyVolume, sfx } from '../audio/AudioManager';
-import { dinoThumb, foodThumb } from './Thumbs';
+import { SKINS, skinTier } from '../characters/Skins';
+import { dinoThumb, foodThumb, skinThumb } from './Thumbs';
 import { mmss } from './GameHUD';
+import kidsImg from '../assets/map-kids.jpg';
 import basicImg from '../assets/map-basic.jpg';
 import specialImg from '../assets/map-special.jpg';
 
-const IMG: Record<MapId, string> = { basic: basicImg, special: specialImg };
-export interface App { play(): void; show(dino: string, mode: 'idle' | 'win' | 'lose', x: number, y: number): void; quality(): void; quit(): void; resume(): void }
+const IMG: Record<MapId, string> = { kids: kidsImg, basic: basicImg, special: specialImg };
+export interface App { play(): void; show(dino: string, mode: 'idle' | 'win' | 'lose', x: number, y: number, tier?: number): void; quality(): void; quit(): void; resume(): void }
 const spd = (v: number) => Math.round((v - 5.6) / (7.4 - 5.6) * 100);
 
 /** 시작 · 선택 · 도감 · 설정 · 결과 화면 */
@@ -56,7 +58,7 @@ export class Screens {
   }
   dex() {
     const group = (d: Diet) => `<h3>${DIET_NAME[d]} 공룡</h3><div class="dexgrid">${SPECIES.filter(s => s.diet === d).map(s => `<div class="dexcard ${d}"><img src="${dinoThumb(s.id)}" alt=""><div><b>${s.name}${save.won.includes(s.id) ? ' <em>우승</em>' : ''}</b><p>${s.desc}</p><small>속도 ${s.spd.toFixed(1)}</small></div></div>`).join('')}</div><h3>${DIET_NAME[d]} 공룡의 먹이</h3><div class="foodgrid">${FOODS.filter(f => f.diet === d).map(f => `<div><img src="${foodThumb(f.id)}" alt=""><b>${f.name}</b></div>`).join('')}</div>`;
-    this.open('solid dex', `${this.top('공룡 도감', `우승한 공룡 ${save.won.length} / 20`)}<div class="scroll">${group('carn')}${group('herb')}<h3>특별한 먹이</h3><div class="foodgrid"><div><img src="${foodThumb('gold')}" alt=""><b>황금 먹이</b><small>누구나 먹고 레벨 +2</small></div></div></div>`, { back: () => this.menu() });
+    this.open('solid dex', `${this.top('공룡 도감', `우승한 공룡 ${save.won.length} / 20`)}<div class="scroll"><h3>레벨 변신</h3><div class="foodgrid skins">${SKINS.slice(1).map((s, i) => `<div><img src="${skinThumb(i + 1)}" alt=""><b>${s.name} 공룡</b><small>LV.${s.lv}</small></div>`).join('')}</div>${group('carn')}${group('herb')}<h3>특별한 먹이</h3><div class="foodgrid"><div><img src="${foodThumb('gold')}" alt=""><b>황금 먹이</b><small>누구나 먹고 레벨 +2</small></div></div></div>`, { back: () => this.menu() });
   }
   private setRows() {
     const s = save.set, seg = (k: string, list: [string, string][], cur: string) => `<div class="seg">${list.map(([v, n]) => `<button data-a="${k}" data-v="${v}" class="${v === cur ? 'on' : ''}">${n}</button>`).join('')}</div>`;
@@ -75,8 +77,8 @@ export class Screens {
   result(w: World, watch: (() => void) | null) {
     const p = w.player, win = w.winner === p, stat = (n: string, v: string | number) => `<div><span>${n}</span><b>${v}</b></div>`;
     const why = win ? '' : p.killer ? `LV.${p.killerLv} ${p.killer.sp.name}에게 잡혔어요` : '안전구역 밖에서 쓰러졌어요';
-    if (win) this.app.show(p.sp.id, 'win', this.tall ? 0 : 0.22, this.tall ? 0.2 : 0);
-    this.open(`result ${win ? 'win' : 'lose'}`, `<div class="panel"><h1>${win ? 'SURVIVOR<br>WINNER!' : 'GAME OVER'}</h1><p class="sub">${win ? `${p.sp.name}, 최후의 1마리!` : `<b>${p.rank}위</b> / 20마리 · ${why}`}</p>${w.winner && !win ? `<p class="sub">우승: ${w.winner.sp.name} LV.${w.winner.level}</p>` : ''}
+    if (win) this.app.show(p.sp.id, 'win', this.tall ? 0 : 0.22, this.tall ? 0.2 : 0, skinTier(p.level));
+    this.open(`result ${win ? 'win' : 'lose'}`, `<div class="panel"><h1>${win ? 'SURVIVOR<br>WINNER!' : 'GAME OVER'}</h1><p class="sub">${win ? `${p.sp.name}, 최후의 1마리!` : `<b>${p.rank}위</b> / ${w.dinos.length}마리 · ${why}`}</p>${w.winner && !win ? `<p class="sub">우승: ${w.winner.sp.name} LV.${w.winner.level}</p>` : ''}
       <div class="stats">${stat('최종 레벨', `LV.${p.level}`)}${stat('사냥', `${p.kills}마리`)}${stat('먹은 먹이', `${p.ate}개`)}${stat('생존 시간', mmss(win ? w.time : p.diedAt))}</div>
       <button class="btn big" data-a="again">다시 시작</button><div class="two">${watch ? '<button class="btn" data-a="watch">계속 구경하기</button>' : ''}<button class="btn" data-a="quit">메뉴로</button></div></div>`,
       { again: () => this.app.play(), quit: () => this.app.quit(), watch: () => { this.close(); watch?.(); } });
