@@ -78,3 +78,8 @@ summary { cursor: pointer; padding: 6px 0; color: #7a5a3c; } details p { margin-
 @media (max-width: 560px) { .bar { gap: 8px; padding-left: 10px; } .bar b { font-size: 16px; } .bar span:first-of-type { display: none; } .bar span { font-size: 14px; } .who { font-size: 17px; padding: 8px 10px; } .dice { width: 104px; height: 84px; } .lucky { width: 70px; height: 74px; } }
 @media (max-height: 480px) { .bottom { grid-template-columns: 1fr 1.1fr; align-items: end; } .dice { width: 92px; height: 66px; font-size: 28px; } .lucky { width: 60px; height: 62px; font-size: 24px; } .result { flex-direction: row; padding-top: 10px; } .result h1 { font-size: 18vh !important; } .chips { flex-direction: row; } .who { font-size: 15px; } }
 @media (prefers-reduced-motion: reduce) { .gauge.hot, .dice.go, .vignette { animation: none; } }
+.rooms { list-style: none; display: flex; flex-direction: column; gap: 8px; max-height: 42vh; overflow-y: auto; }
+.rooms li { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 16px; padding: 6px 8px; font-size: 18px; min-height: 64px; }
+.rooms img { width: 50px; height: 50px; } .rooms span { flex: 1; min-width: 0; } .rooms b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rooms small { display: block; color: #7a5a3c; font-size: 14px; }
+.rooms em { font-style: normal; font-size: 15px; background: #eee3c8; border-radius: 10px; padding: 3px 8px; } .rooms .btn { min-height: 48px; padding: 0 14px; font-size: 17px; }
+.empty-rooms { text-align: center; background: #fff; border: 2px dashed var(--line); border-radius: 16px; padding: 14px; }

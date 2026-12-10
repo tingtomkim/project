@@ -1,17 +1,17 @@
-/** 화면 전환과 게임 진행을 묶는다. 혼자 하기는 엔진을 직접, 온라인은 서버를 통해 굴린다. */
+/** 화면 전환과 게임 진행을 묶는다. 혼자 하기는 엔진을 직접, 온라인은 Firebase 방(방장이 심판)을 통해 굴린다. */
 import { josa } from '../../shared/josa.ts';
 import { act, botLucky, createGame, currentPlayer } from '../../shared/engine.ts';
 import type { ClientMsg, GameEvent, GameState, ServerMsg } from '../../shared/types.ts';
 import { audio } from '../audio/Audio';
 import { CHARACTERS } from '../characters/characters';
 import { reward, save, skinOf } from '../characters/progress';
-import { Online } from '../net/Online';
+import type { Cloud } from '../net/Cloud';
 import { get, set, type Screen } from '../store';
 import { GameView } from './GameView';
 import { CharView, TitleView } from './MenuViews';
 import { Stage } from './Stage';
 
-let stage: Stage, title: TitleView | null = null, chars: CharView | null = null, game: GameView | null = null, net: Online | null = null;
+let stage: Stage, title: TitleView | null = null, chars: CharView | null = null, game: GameView | null = null, net: Cloud | null = null;
 let queue: { events: GameEvent[]; state: GameState }[] = [], busy = false, state: GameState | null = null, rides = 0, peak = 0, rewarded = false, gid = 0;
 
 export function boot(canvas: HTMLCanvasElement) { stage = new Stage(canvas); go('title'); (window as any).__game = { get state() { return state; }, get view() { return game; }, get ui() { return get(); }, roll }; }
@@ -78,7 +78,12 @@ export function quit() { if (get().online && net) { net.leave(); net = null; set
 export function overview() { if (!game) return; game.overview = !game.overview; game.resetCam(); set({ overview: game.overview }); }
 
 // ---------------------------------------------------------------- 온라인
-export function online(first: ClientMsg) { net?.close(); net = new Online(onMsg); set({ online: true }); net.connect(first); }
+export async function online(first: ClientMsg) {
+  net?.close(); net = null; set({ online: true, net: 'connecting', error: null });
+  const { Cloud } = await import('../net/Cloud'); // Firebase 는 친구 모드에서만 불러온다
+  if (!get().online) return;
+  const n = net = new Cloud(m => { if (net === n) onMsg(m); }); void n.connect(first);
+}
 export const send = (m: ClientMsg) => net?.send(m);
 function onMsg(m: ServerMsg) {
   switch (m.t) {

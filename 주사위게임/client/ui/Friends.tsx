@@ -1,27 +1,42 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DIFFS, MODES } from '../../shared/balance.ts';
 import type { Difficulty, MapType, Mode } from '../../shared/types.ts';
 import { charById } from '../characters/characters';
 import { STAGE_NAMES, persist, save, skinOf } from '../characters/progress';
 import { go, online, quit, send } from '../game/Controller';
-import { serverUrl } from '../net/Online';
+import type { LobbyRoom } from '../net/Cloud';
 import { set, useUI } from '../store';
 import { MAP_LIST, MeCard, Pick } from './Menu';
 
 export function Friends() {
-  const u = useUI(), [name, setName] = useState(save.name), [code, setCode] = useState(new URLSearchParams(location.search).get('room')?.toUpperCase().slice(0, 4) ?? ''), [srv, setSrv] = useState(save.server), wait = u.net === 'connecting';
+  const u = useUI(), [name, setName] = useState(save.name), [rooms, setRooms] = useState<LobbyRoom[] | null>(null), [listErr, setListErr] = useState(''), wait = u.net === 'connecting';
+  const invite = new URLSearchParams(location.search).get('room')?.toUpperCase().slice(0, 4) ?? '';
   const me = () => { save.name = name.trim().slice(0, 10) || charById(save.char).name; persist(); return { name: save.name, charId: save.char, stage: skinOf(save.char) }; };
   const leave = () => { quit(); if (location.search) history.replaceState(null, '', location.pathname); };
+  const join = (code: string) => { if (location.search) history.replaceState(null, '', location.pathname); online({ t: 'join', code, ...me() }); };
+  useEffect(() => {
+    let stop: (() => void) | null = null, dead = false;
+    void import('../net/Cloud').then(({ watchRooms }) => { if (!dead) stop = watchRooms((r, e) => { setRooms(r); setListErr(e ?? ''); }); });
+    return () => { dead = true; stop?.(); };
+  }, []);
   return <div className="sheet"><div className="panel">
     <header><button className="back" onClick={leave} aria-label="뒤로">←</button><h2>👫 친구와 함께하기</h2></header>
     <h3>내 이름</h3><input value={name} maxLength={10} placeholder="별명을 적어요" aria-label="내 이름" onChange={e => setName(e.target.value)} />
-    <MeCard back="friends" />
-    <button className="btn big primary wide" disabled={wait} onClick={() => online({ t: 'create', ...me() })}>방 만들기</button>
-    <h3>방 코드로 들어가기</h3>
-    <form className="row" onSubmit={e => { e.preventDefault(); if (code.length === 4) online({ t: 'join', code, ...me() }); }}><input className="code" value={code} maxLength={4} placeholder="ABCD" aria-label="방 코드" autoCapitalize="characters" autoComplete="off" onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} /><button className="btn big friend" disabled={wait || code.length !== 4}>들어가기</button></form>
-    {wait && <p className="how" role="status">서버에 연결하는 중...</p>}
+    <h3>내 캐릭터</h3><MeCard back="friends" />
+    {invite && <button className="btn big friend wide" disabled={wait} onClick={() => join(invite)}>초대받은 방 {invite} 들어가기</button>}
+    <h3>방 목록</h3>
+    {rooms === null && !listErr && <p className="how" role="status">방 목록을 불러오는 중...</p>}
+    {rooms && rooms.length > 0 && <ul className="rooms">{rooms.map(r => <li key={r.code}>
+      {u.thumbs[r.charId] && <img src={u.thumbs[r.charId]} alt="" />}
+      <span><b>{r.name}</b><small>{r.mode === 'shark' ? '🦈' : '🚽'} {MODES[r.mode] ?? ''} · {DIFFS[r.difficulty] ?? ''}</small></span>
+      <em>{r.count}/4</em>
+      <button className="btn friend" disabled={wait} onClick={() => join(r.code)}>들어가기</button>
+    </li>)}</ul>}
+    {rooms && rooms.length === 0 && <p className="how empty-rooms">지금 열린 방이 없어요.<br />방을 만들고 친구를 불러 보세요!</p>}
+    {listErr && <p className="error" role="alert">{listErr}</p>}
+    <button className="btn big primary wide" disabled={wait} onClick={() => online({ t: 'create', ...me() })}>{rooms && rooms.length === 0 ? '➕ 방 만들기' : '➕ 새 방 만들기'}</button>
+    {wait && <p className="how" role="status">연결하는 중...</p>}
     {u.error && <p className="error" role="alert">{u.error}</p>}
-    <details open={!serverUrl()}><summary>서버 주소</summary><p className="how">비워 두면 이 페이지를 연 주소로 접속해요. 같은 와이파이에서는 서버를 켠 컴퓨터의 주소로 페이지를 열면 됩니다.</p><input value={srv} placeholder="wss://내서버.onrender.com" aria-label="서버 주소" autoComplete="off" onChange={e => { setSrv(e.target.value); save.server = e.target.value.trim(); persist(); }} /></details>
   </div></div>;
 }
 export function Lobby() {

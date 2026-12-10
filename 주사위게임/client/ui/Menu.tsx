@@ -5,7 +5,7 @@ import { audio } from '../audio/Audio';
 import { charById } from '../characters/characters';
 import { STAGE_NAMES, persist, save, skinOf } from '../characters/progress';
 import { go, online, startSolo } from '../game/Controller';
-import { lastSeat } from '../net/Online';
+import { lastSeat } from '../net/seat';
 import { set, useUI } from '../store';
 
 export function Title() {

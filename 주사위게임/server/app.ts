@@ -39,7 +39,7 @@ function session(ws: WebSocket, rooms: RoomManager) {
         const r = rooms.get(m.code);
         if (!r) return tell(ws, { t: 'error', code: 'none', text: '그런 방이 없어요. 코드를 확인해 주세요.' });
         if (!r.joinable) return tell(ws, { t: 'error', code: 'busy', text: r.isPlaying ? '벌써 게임 중인 방이에요.' : '방이 꽉 찼어요. (최대 4명)' });
-        room = r; me = r.join(ws, m);
+        me = r.join(ws, m); if (me) room = r;
       } else if (m.t === 'resume') { const r = rooms.get(m.code), p = r?.resume(ws, String(m.token)); if (!r || !p) return gone('방이 사라졌어요. 새로 만들어 주세요.'); room = r; me = p; }
       return;
     }

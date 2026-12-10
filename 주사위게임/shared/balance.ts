@@ -66,5 +66,3 @@ export const BAD: TileKind[] = ['sewer', 'croc', 'trap', 'rock', 'jelly', 'whirl
 export const GOOD: TileKind[] = ['horse', 'slide', 'short', 'bonus', 'boat', 'dolphin', 'turtle', 'drift'];
 /** 캐릭터 20종 id (서버 검증용) */
 export const CHAR_IDS = ['trex', 'raptor', 'trice', 'stego', 'brachio', 'spino', 'ankylo', 'ptera', 'kaiju', 'ape', 'dragon', 'mammoth', 'saber', 'wolf', 'croc', 'turtle', 'fire', 'ice', 'volt', 'mutant'];
-/** GitHub Pages 등 정적 호스팅에서 쓸 게임 서버 주소 (예: 'wss://poop-dash.onrender.com'). 비우면 같은 주소로 접속 */
-export const ONLINE_SERVER = '';

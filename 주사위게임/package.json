@@ -3,7 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
@@ -11,7 +13,10 @@
     "test": "node --test tests/*.test.ts",
     "balance": "node tests/simulate.ts"
   },
-  "dependencies": { "ws": "^8.18.0" },
+  "dependencies": {
+    "firebase": "^13.5.0",
+    "ws": "^8.18.0"
+  },
   "devDependencies": {
     "@fontsource/jua": "^5.3.1",
     "@types/node": "^22.0.0",
