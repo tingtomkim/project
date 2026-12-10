@@ -61,7 +61,7 @@ h1,h2,h3,p,ul{margin:0;padding:0;font-weight:400}
 .meter b{display:block;height:100%;background:var(--moss)}
 .meter em{font-style:normal;text-align:right}
 /* 맵 선택 */
-.mapcards{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,360px));justify-content:center;gap:18px;align-items:center;overflow-y:auto;touch-action:pan-y}
+.mapcards{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,290px));justify-content:center;gap:16px;align-items:stretch;align-content:center;overflow-y:auto;touch-action:pan-y}
 .mapcard{border:4px solid var(--ink);border-radius:24px;overflow:hidden;padding:0;background:var(--bone);cursor:pointer;text-align:left;display:flex;flex-direction:column;box-shadow:0 6px 0 var(--ink);transition:transform .12s}
 .mapcard:hover{transform:translateY(-6px)}
 .mapcard .pic{display:grid;place-items:center;background:#79c052;border-bottom:4px solid var(--ink)}

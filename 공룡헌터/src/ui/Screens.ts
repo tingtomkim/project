@@ -27,7 +27,8 @@ export function mount(cls: string, html: string, acts: Acts) {
 export function bind(d: HTMLElement, acts: Acts) {
   d.addEventListener('click', ev => { const e = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]'); if (!e || (e as HTMLButtonElement).disabled) return; sfx('ui'); acts[e.dataset.act!]?.(e.dataset.v ?? '', e); });
 }
-const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
+const MAX_STARS = Math.max(...MAPS.map(m => m.stars));
+const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(Math.max(0, MAX_STARS - n));
 const head = (t: string, back = 'back') => `<header class="top"><button class="btn small" data-act="${back}">← 뒤로</button><h2>${t}</h2><span class="lv">헌터 Lv.${save.level}</span></header>`;
 
 export function menuScreen(app: AppApi) {

@@ -57,6 +57,7 @@ export function run() {
     for (const w of WEAPONS) Inv.addWeapon(w.id, 4); start('trex'); for (const w of WEAPONS.filter(w => w.diet === 'carn' && !w.gold)) { Inv.equip(w.id); g.player.refreshWeapon(); D.step(2); } start('trike'); for (const w of WEAPONS.filter(w => w.diet === 'herb' && !w.gold)) { Inv.equip(w.id); g.player.refreshWeapon(); D.step(2); } ok('무기 20종 + 황금 2종 장착', g.player.model.weapon && D.save.equip.herb === 'root' && D.save.equip.carn === 'kebab');
     const p0 = Inv.ownPower(WEAPONS[0]); Inv.addWeapon('meat', 0); ok('중복 무기로 강화', Inv.upgrade('meat', 'dup') && Inv.ownPower(WEAPONS[0]) > p0); Object.assign(D.save.mats, { meat: 99, scale: 99 }); ok('재료 강화', Inv.upgrade('meat', 'mat')); ok('제작', Inv.craft('meat', 0) === 'dup' && D.save.mats.meat < 99); D.save.mats.meat = 0; ok('재료 부족 시 제작 불가', Inv.craft('meat', 0) === null);
   });
+  guard('화면', () => { for (const k of ['menu', 'select', 'maps', 'dexDino', 'dexWeapon', 'settings']) { D.app.go(k); } D.app.go('maps'); ok('사냥터 고르기 화면에 맵 4개', document.querySelectorAll('.mapcard').length === 4); D.app.go('menu'); });
   guard('투구·갑옷', () => {
     resetSave(); const n = { helmet: GEAR.filter(x => x.slot === 'helmet').length, armor: GEAR.filter(x => x.slot === 'armor').length };
     ok('투구·갑옷 각 21종 (황금 포함)', n.helmet === 21 && n.armor === 21, JSON.stringify(n));
