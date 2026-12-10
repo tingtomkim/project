@@ -74,7 +74,7 @@ function finish(s: GameState) {
   if (!final || u.online) return; gid++; busy = false; // 혼자 하기: 남은 컴퓨터 차례는 진행하지 않는다
 }
 export function again() { if (get().online) { net?.send({ t: 'lobby' }); go('lobby'); } else startSolo(); }
-export function quit() { if (get().online && net) { net.leave(); net = null; set({ room: null, online: false }); } go('title'); }
+export function quit() { if (get().online && net) { net.leave(); net = null; set({ room: null, online: false, chat: [], unread: 0 }); } go('title'); }
 export function overview() { if (!game) return; game.overview = !game.overview; game.resetCam(); set({ overview: game.overview }); }
 
 // ---------------------------------------------------------------- 온라인
@@ -85,6 +85,7 @@ export async function online(first: ClientMsg) {
   const n = net = new Cloud(m => { if (net === n) onMsg(m); }); void n.connect(first);
 }
 export const send = (m: ClientMsg) => net?.send(m);
+export const say = (text: string) => net?.say(text) ?? false;
 function onMsg(m: ServerMsg) {
   switch (m.t) {
     case 'welcome': set({ room: m.room }); if (m.game) resume(m.game, m.id); else go('lobby'); break;

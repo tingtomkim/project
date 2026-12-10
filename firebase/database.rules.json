@@ -42,6 +42,12 @@
               ".validate": "newData.isBoolean()"
             }
           },
+          "chat": {
+            "$k": {
+              ".write": "auth != null && ((!data.exists() && newData.child('u').val() === auth.uid && data.parent().parent().child('presence/' + auth.uid).exists()) || (!newData.exists() && root.child('rooms/' + $game + '/' + $code + '/host').val() === auth.uid))",
+              ".validate": "newData.hasChildren(['u', 'name', 'text', 'at']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 40 && newData.child('name').isString() && newData.child('name').val().length <= 10 && newData.child('at').val() === now"
+            }
+          },
           "$other": { ".validate": false }
         }
       }

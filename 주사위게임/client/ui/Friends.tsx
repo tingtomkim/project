@@ -6,6 +6,7 @@ import { STAGE_NAMES, persist, save, skinOf } from '../characters/progress';
 import { go, online, quit, send } from '../game/Controller';
 import type { LobbyRoom } from '../net/Cloud';
 import { set, useUI } from '../store';
+import { ChatBox } from './Chat';
 import { MAP_LIST, MeCard, Pick } from './Menu';
 
 export function Friends() {
@@ -52,6 +53,7 @@ export function Lobby() {
     <div className="roomcode"><small>방 코드</small><b>{r.code}</b>{<button className="btn" onClick={link}>{copied ? '복사했어요!' : '초대 링크'}</button>}</div>
     {u.net === 'lost' && <p className="error" role="status">연결이 끊겼어요. 다시 잇는 중...</p>}
     <ul className="seats">{[0, 1, 2, 3].map(i => { const p = r.players[i]; return <li key={i} className={p ? '' : 'empty'}>{p ? <>{u.thumbs[p.charId] && <img src={u.thumbs[p.charId]} alt="" />}<span><b>{p.name}{p.id === u.me ? ' (나)' : ''}</b><small>{charById(p.charId).name} · {STAGE_NAMES[p.stage]}</small></span><em className={p.id === r.host ? 'host' : p.ready ? 'ok' : ''}>{!p.online ? '연결 끊김' : p.id === r.host ? '방장' : p.ready ? '준비 완료' : '준비 중'}</em></> : '빈자리'}</li>; })}</ul>
+    <h3>💬 채팅</h3><ChatBox small />
     <button className="btn wide" onClick={() => { set({ charBack: 'lobby' }); go('char'); }}>캐릭터 바꾸기</button>
     <h3>게임</h3><Pick<Mode> list={MODES} value={r.mode} disabled={!host} on={mode => send({ t: 'options', mode })} />
     <h3>난이도</h3><Pick<Difficulty> list={DIFFS} value={r.difficulty} disabled={!host} on={difficulty => send({ t: 'options', difficulty })} />

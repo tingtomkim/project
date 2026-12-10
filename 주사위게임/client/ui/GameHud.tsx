@@ -5,6 +5,7 @@ import { charById } from '../characters/characters';
 import { STAGE_NAMES } from '../characters/progress';
 import { again, overview, quit, roll } from '../game/Controller';
 import { set, useUI } from '../store';
+import { GameChat } from './Chat';
 import { Toggles } from './Menu';
 
 const URGE = ['여유만만', '조금 급해요', '긴장돼요', '얼굴이 빨개져요!', '한계예요!!', '으아앙!'];
@@ -14,7 +15,7 @@ export function GameHud() {
   const dist = v.shark ? Math.max(0, Math.ceil(me.pos - v.shark.pos)) : 0, lv = v.shark ? sharkLevel(me.pos - v.shark.pos) : 1, hue = me.urge >= 85 ? '#3d6df0' : me.urge >= 60 ? '#e8352e' : me.urge >= 35 ? '#ff9a2e' : '#49b85a';
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.repeat) return;
+      if (e.repeat || (e.target as HTMLElement).tagName === 'INPUT') return;
       if (e.code === 'Space' || e.code === 'Enter') { if ((e.target as HTMLElement).tagName !== 'BUTTON' && !menu) { e.preventDefault(); roll(); } }
       else if (e.code === 'KeyL') roll(true); else if (e.code === 'KeyM') overview(); else if (e.code === 'Escape') setMenu(m => !m);
     };
@@ -29,6 +30,7 @@ export function GameHud() {
       {v.players.length > 1 && <div className="chips">{v.players.map(p => <div key={p.id} className={'chip' + (p === cur && !v.over ? ' cur' : '') + (p.status === 'out' ? ' out' : '')}>{u.thumbs[p.charId] && <img src={u.thumbs[p.charId]} alt="" />}<span><b>{p.id === u.me ? '나' : p.name}</b>{toilet ? <i className="mini"><i style={{ width: `${p.urge}%`, background: p.urge >= 85 ? '#3d6df0' : p.urge >= 60 ? '#e8352e' : '#ffb13d' }} /></i> : <small>{p.status === 'out' ? '잡힘' : `${Math.max(0, Math.ceil(p.pos - v.shark!.pos))}칸`}</small>}</span>{p.stop > 0 && <u>💤{p.stop}</u>}</div>)}</div>}
     </div>
     {u.net === 'lost' && u.online && <p className="lost" role="status">연결이 끊겼어요. 다시 잇는 중...</p>}
+    <GameChat />
     {u.banner && <div className={'banner' + (/^\d/.test(u.banner) ? ' num' : '')} role="status" key={u.banner}>{u.banner}</div>}
     {toilet && !v.over && me.urge >= 70 && me.status === 'play' && <div className={'vignette' + (me.urge >= 85 ? ' blue' : '')} />}
     {!toilet && !v.over && lv >= 4 && me.status === 'play' && <div className="vignette" />}

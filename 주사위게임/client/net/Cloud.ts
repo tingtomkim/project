@@ -6,16 +6,18 @@
  *    rooms/{게임}/{코드}/out/{n}   방장 → 모두(또는 한 명) 메시지. 번호 순서대로 처리
  *    rooms/{게임}/{코드}/inbox     모두 → 방장 요청 (입장, 준비, 주사위...)
  *    rooms/{게임}/{코드}/presence  접속 중인 사람 (창을 닫으면 Firebase 가 지운다)
+ *    rooms/{게임}/{코드}/chat      채팅 (방장과 상관없이 각자 쓴다. 최근 40개만 둔다)
  *    lobby/{게임}/{코드}           방 목록에 보이는 요약
  *  방장이 6초 넘게 사라지면 다음 사람이 방장을 이어받는다. */
 import {
   type Unsubscribe, get, goOffline, goOnline, onChildAdded, onDisconnect, onValue,
-  orderByKey, push, query, ref, remove, serverTimestamp, set as put, startAfter, update,
+  limitToLast, orderByKey, push, query, ref, remove, serverTimestamp, set as put, startAfter, update,
 } from 'firebase/database';
 import { BALANCE, DIFFS, MODES } from '../../shared/balance.ts';
 import { type RoomData, RoomCore, newRoom } from '../../shared/room.ts';
 import type { ClientMsg, Difficulty, Mode, ServerMsg } from '../../shared/types.ts';
-import { set } from '../store';
+import { type ChatLine, get as ui, set } from '../store';
+import { cleanChat } from './chat';
 import { db, serverNow, signIn } from './firebase';
 import { keepSeat } from './seat';
 
@@ -25,6 +27,7 @@ const pad = (n: number) => String(n).padStart(8, '0');
 const rnd = () => crypto.getRandomValues(new Uint32Array(1))[0] / 0x100000000;
 const dice = { rnd, int: (n: number) => Math.floor(rnd() * n) };
 const AWAY = BALANCE.online.awaySec * 1000, KEEP = 80, BEAT = 20e3, STALE = 60e3, DEAD = 3600e3;
+const CHAT_KEEP = 40;
 const roomRef = (code: string, p = '') => ref(db(), `rooms/${GAME}/${code}${p && '/' + p}`);
 
 // ---------------------------------------------------------------- 방 목록
@@ -89,6 +92,17 @@ export class Cloud {
       }
     } catch (e) { console.warn(e); this.fail('온라인 서버에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.'); }
   }
+  private saidAt = 0;
+  /** 채팅 보내기 (1초에 한 번까지). 보냈으면 true */
+  say(text: string): boolean {
+    const t = cleanChat(text); if (!t || !this.welcomed || this.closed || Date.now() - this.saidAt < 1000) return false;
+    this.saidAt = Date.now();
+    const name = this.known?.seats.find(s => s.id === this.id)?.name ?? '친구';
+    const r = push(roomRef(this.code, 'chat'), { u: this.id, name, text: t, at: serverTimestamp() });
+    // 거절되면 화면에 먼저 보였던 내 글을 지운다
+    r.catch(() => set({ error: '채팅을 보내지 못했어요.', chat: ui().chat.filter(c => c.key !== r.key) }));
+    return true;
+  }
   /** 방장에게 요청 보내기 */
   private ask(m: ClientMsg) { return push(roomRef(this.code, 'inbox'), { u: this.id, m: JSON.stringify(m) }); }
   send(m: ClientMsg) { if (this.code && this.welcomed && m.t !== 'ping') void this.ask(m).catch(() => {}); }
@@ -110,6 +124,16 @@ export class Cloud {
     this.subs.push(onValue(roomRef(this.code, 'presence'), s => { this.present = new Set(Object.keys(s.val() ?? {})); this.referee?.presence(this.present); this.checkHost(); }));
     this.subs.push(onValue(roomRef(this.code, 'core'), s => { const c = s.val() ? JSON.parse(s.val()) as Core : null; if (c) { this.known = c.d; if (!this.welcomed && c.d.seats.some(x => x.id === this.id)) this.welcome(c); } this.checkHost(); }));
     this.electTimer = window.setInterval(() => this.checkHost(), 1000);
+    // 채팅: 들어오기 전 대화도 최근 것은 보여 주되, 안 읽음 표시는 들어온 뒤 것만
+    const since = serverNow() - 2000, keys: string[] = []; set({ chat: [], unread: 0 });
+    this.subs.push(onChildAdded(query(roomRef(this.code, 'chat'), limitToLast(CHAT_KEEP)), s => {
+      const v = s.val() as Partial<ChatLine> | null; if (!v || typeof v.text !== 'string') return;
+      const line: ChatLine = { key: s.key!, u: String(v.u ?? ''), name: String(v.name ?? '친구'), text: cleanChat(v.text), at: Number(v.at) || 0 };
+      keys.push(line.key); const cur = ui();
+      set({ chat: [...cur.chat, line].slice(-CHAT_KEEP), unread: cur.unread + (line.u !== this.id && line.at > since ? 1 : 0) });
+      // 방장이 오래된 채팅을 지운다
+      if (this.referee && keys.length > CHAT_KEEP) for (const k of keys.splice(0, keys.length - CHAT_KEEP)) void remove(roomRef(this.code, 'chat/' + k)).catch(() => {});
+    }));
     if (resume && c0 && !c0.d.seats.some(x => x.id === this.id)) this.gone('방이 사라졌어요. 새로 만들어 주세요.');
   }
   private async readCore(): Promise<Core | null> { const s = await get(roomRef(this.code, 'core')); return s.exists() ? JSON.parse(s.val()) : null; }
