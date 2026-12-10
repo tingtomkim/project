@@ -4,7 +4,8 @@ import { calcDamage } from '../combat/CombatSystem';
 import { Trail } from '../combat/EffectSystem';
 import { ATTACKS, CFG, type AtkKind } from '../config/gameConfig';
 import { angDiff, rand } from '../core/util';
-import { equipped, playerStats } from '../items/Inventory';
+import { equipped, playerStats, worn } from '../items/Inventory';
+import { makeGear } from '../gear/GearModel';
 import { GRADES, weaponPower } from '../weapons/WeaponData';
 import { makeWeapon } from '../weapons/WeaponModel';
 import { sfx } from '../audio/AudioManager';
@@ -31,6 +32,7 @@ export class Player extends Actor {
     // 강화 단계와 등급이 높을수록 파편 이펙트가 화려해진다
     this.weaponFx = own.grade >= 2 || own.lv >= 5 ? [...def.fx, GRADES[Math.max(own.grade, 1)].color, 0xffe566] : def.fx;
     this.model.setWeapon(makeWeapon(def.id, own.grade)); this.trail.setColor(own.grade ? GRADES[own.grade].color : def.fx[0]);
+    for (const s of ['helmet', 'armor'] as const) { const w = worn(s); this.model.setGear(s, w ? makeGear(w.def.id, w.own.grade) : null); }
   }
   get atkPower() { return (this.st.atk + this.wPow) * this.buffAtk; }
   get critRate() { return this.st.crit; }

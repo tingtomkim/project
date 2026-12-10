@@ -5,6 +5,8 @@ import { WEAPONS } from '/src/weapons/WeaponData.ts';
 import { Monster } from '/src/monsters/Monster.ts';
 import * as Inv from '/src/items/Inventory.ts';
 import { resetSave } from '/src/save/SaveManager.ts';
+import { GEAR, gearById } from '/src/gear/GearData.ts';
+import { rollGear } from '/src/items/DropSystem.ts';
 
 export function run() {
   const D = window.__dh, res = [], ok = (n, c, info = '') => res.push(`${c ? 'PASS' : 'FAIL'} ${n} ${info}`);
@@ -52,16 +54,28 @@ export function run() {
     let diet = true; for (let i = 0; i < 400; i++) g.drops.fromSource('rock', 0, 0); for (const d of g.drops.list) if (d.weapon && WEAPONS.find(w => w.id === d.weapon).diet !== 'carn') diet = false; ok('육식은 육식 무기만 획득', diet);
   });
   guard('무기', () => {
-    for (const w of WEAPONS) Inv.addWeapon(w.id, 4); start('trex'); for (const w of WEAPONS.filter(w => w.diet === 'carn')) { Inv.equip(w.id); g.player.refreshWeapon(); D.step(2); } start('trike'); for (const w of WEAPONS.filter(w => w.diet === 'herb')) { Inv.equip(w.id); g.player.refreshWeapon(); D.step(2); } ok('무기 20종 장착', g.player.model.weapon && D.save.equip.herb === 'root' && D.save.equip.carn === 'kebab');
+    for (const w of WEAPONS) Inv.addWeapon(w.id, 4); start('trex'); for (const w of WEAPONS.filter(w => w.diet === 'carn' && !w.gold)) { Inv.equip(w.id); g.player.refreshWeapon(); D.step(2); } start('trike'); for (const w of WEAPONS.filter(w => w.diet === 'herb' && !w.gold)) { Inv.equip(w.id); g.player.refreshWeapon(); D.step(2); } ok('무기 20종 + 황금 2종 장착', g.player.model.weapon && D.save.equip.herb === 'root' && D.save.equip.carn === 'kebab');
     const p0 = Inv.ownPower(WEAPONS[0]); Inv.addWeapon('meat', 0); ok('중복 무기로 강화', Inv.upgrade('meat', 'dup') && Inv.ownPower(WEAPONS[0]) > p0); Object.assign(D.save.mats, { meat: 99, scale: 99 }); ok('재료 강화', Inv.upgrade('meat', 'mat')); ok('제작', Inv.craft('meat', 0) === 'dup' && D.save.mats.meat < 99); D.save.mats.meat = 0; ok('재료 부족 시 제작 불가', Inv.craft('meat', 0) === null);
   });
-  const maps = [['grass', 'trike'], ['desert', 'spino'], ['volcano', 'trex']];
+  guard('투구·갑옷', () => {
+    resetSave(); const n = { helmet: GEAR.filter(x => x.slot === 'helmet').length, armor: GEAR.filter(x => x.slot === 'armor').length };
+    ok('투구·갑옷 각 21종 (황금 포함)', n.helmet === 21 && n.armor === 21, JSON.stringify(n));
+    const st0 = Inv.playerStats('trex'); Inv.addGear('hViking', 2); Inv.wear('helmet', 'hViking'); Inv.addGear('aKnight', 1); Inv.wear('armor', 'aKnight'); const st1 = Inv.playerStats('trex');
+    ok('장비가 방어력·체력을 올림', st1.def > st0.def && st1.hp > st0.hp, st0.def + '->' + st1.def.toFixed(1));
+    start('trex'); const heads = []; g.player.model.root.traverse(o => { if (o.isMesh) heads.push(o); }); D.step(2);
+    ok('입으면 모습이 바뀜', g.player.model.gear.helmet && g.player.model.gear.armor && g.player.model.gear.helmet.parent);
+    let gold = 0; for (let i = 0; i < 300; i++) if (gearById(rollGear()).gold) gold++; ok('황금 장비는 떨어지지 않음', gold === 0);
+    ok('금화 없으면 황금 투구 못 만듦', !Inv.craftGear('hGold', 4)); Object.assign(D.save.mats, { gold: 99, scale: 99, bone: 99, hide: 99, branch: 99 });
+    ok('황금 투구·갑옷·무기 제작', Inv.craftGear('hGold', 4) && Inv.craftGear('aGold', 4) && Inv.craft('goldCarn', 4));
+  });
+  const maps = [['grass', 'trike'], ['desert', 'spino'], ['volcano', 'trex'], ['city', 'megatank']];
   for (const [map, boss] of maps) guard(`맵 ${map}`, () => {
     resetSave(); start('allo', map); const sp = new Set(g.monsters.map(m => m.sp.id)); ok(`${map} 전용 공룡`, [...sp].every(x => g.map.info.species.includes(x)), [...sp].join()); step(40); ok(`${map} 40초 생존 진행`, g.state === 'play');
     g.player.hp = g.player.maxHp = 1e5; for (let i = 0; i < 400 && !g.boss; i++) { const m = g.monsters.find(x => x.hp > 0); if (m) { m.hurt(1e5, g.player.pos, 5, 0); } step(0.5); } ok(`${map} 8마리 사냥 후 보스`, g.boss && g.boss.sp.id === boss, `처치 ${g.kills}`);
     const pats = new Set(); let hurt = false; let lv0 = D.save.level; for (let i = 0; i < 60 * 70; i++) { D.step(1); hurt ||= g.lastHurt > 0.5; if (g.boss.pat) pats.add(g.boss.pat); if (i === 60 * 35) g.boss.hp = g.boss.maxHp * 0.45; } ok(`${map} 보스 패턴`, pats.size >= 3 && hurt && g.boss.rage, [...pats].join() + ' 피해:' + hurt + ' 분노:' + g.boss.rage + ' pos:' + g.player.pos.x.toFixed(1) + ',' + g.player.pos.z.toFixed(1));
     const lava = g.map.zones.find(z => z.type === 'lava'), oasis = g.map.zones.find(z => z.type === 'oasis'); g.boss.cool = 99; g.boss.pat = null;
     if (lava) { g.player.pos.set(lava.x, 0, lava.z); const h = g.player.hp; step(1); ok('용암 피해', g.player.hp < h); } if (oasis) { g.player.maxHp = 200; g.player.hp = 50; g.player.pos.set(oasis.x, 0, oasis.z); step(1.2); ok('오아시스 회복', g.player.hp > 50); }
+    if (map === 'city') { const p = g.map.pads[0]; g.player.pos.set(p.x, 0, p.z); let my = 0; for (let i = 0; i < 90; i++) { D.step(1); my = Math.max(my, g.player.pos.y); } ok('트램펄린 점프', my > 3, my.toFixed(1)); g.map.nextCrate = 0; D.step(2); const n = g.map.props.length; step(6); ok('낙하산 보급 상자', g.map.props.length > n && g.map.props.at(-1).kind === 'crate'); }
     if (map === 'desert') { const c = g.map.props.find(p => p.kind === 'cactus' && p.alive); g.player.hp = 150; g.player.pos.set(c.x + 0.5, 0, c.z); step(0.2); ok('선인장 피해', g.player.hp < 150); }
     const b = g.boss; b.hurt(1e7, g.player.pos, 5, 0); ok(`${map} 보스 기절`, g.state === 'won' && b.state === 'down'); for (let i = 0; i < 600 && D.game; i++) D.step(1); ok(`${map} 결과 화면`, !D.game && !!document.querySelector('.result') && D.save.clears[map] === 1 && D.save.level >= lv0);
     const s = JSON.parse(localStorage.getItem('dino-hunter-world-v1')); ok(`${map} 저장`, s.clears[map] === 1 && s.bosses[boss] === 1 && Object.keys(s.weapons).length >= 2);

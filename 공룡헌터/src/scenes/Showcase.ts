@@ -3,7 +3,8 @@ import { speciesById } from '../characters/DinosaurData';
 import { DinosaurModel, newAnim, type Action } from '../characters/DinosaurModel';
 import { Geo, sharedMat, toon } from '../core/geo';
 import { damp, rand } from '../core/util';
-import { equipped } from '../items/Inventory';
+import { equipped, worn } from '../items/Inventory';
+import { makeGear } from '../gear/GearModel';
 import { propMesh } from '../maps/Props';
 import { makeWeapon } from '../weapons/WeaponModel';
 
@@ -23,7 +24,7 @@ export class Showcase {
   }
   set(id: string, force = false) {
     if (id === this.id && !force) return; this.id = id; this.model?.dispose();
-    const sp = speciesById(id), { def, own } = equipped(sp.diet); this.model = new DinosaurModel(sp); this.model.setWeapon(makeWeapon(def.id, own.grade)); this.scene.add(this.model.root); this.anim = newAnim(); this.pop = 1; this.queue = [];
+    const sp = speciesById(id), { def, own } = equipped(sp.diet); this.model = new DinosaurModel(sp); this.model.setWeapon(makeWeapon(def.id, own.grade)); for (const s of ['helmet', 'armor'] as const) { const w = worn(s); this.model.setGear(s, w ? makeGear(w.def.id, w.own.grade) : null); } this.scene.add(this.model.root); this.anim = newAnim(); this.pop = 1; this.queue = [];
   }
   /** 일반 → 강한 → 회전 → 특수 순서로 동작 시범 */
   demo() { if (!this.model || this.anim.action) return; this.queue = ['slash', 'slash', 'smash', 'spin', this.model.sp.special.anim]; }

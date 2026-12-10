@@ -20,14 +20,30 @@ const BUILD: Record<CritterKind, () => Geo> = {
   boar: () => beast(0x6b4a38, 0x3a281e, 0.7, 0.6, 1.0, 0.32, (g, y, z) => { g.box(0.5, 0.5, 0.45, 0x7a5642, 0, y - 0.15, z + 0.12).cyl(0.16, 0.16, 0.16, 0xd9917a, 0, y - 0.22, z + 0.4, Math.PI / 2).cone(0.06, 0.24, W, 0.2, y - 0.2, z + 0.35, 0.3).cone(0.06, 0.24, W, -0.2, y - 0.2, z + 0.35, 0.3); eye(g, 0.16, y, z + 0.34); for (let i = 0; i < 4; i++) g.cone(0.08, 0.25, 0x3a281e, 0, y + 0.08, 0.3 - i * 0.25); }),
   camel: () => beast(0xd2a866, 0xb08a50, 0.75, 0.65, 1.25, 0.75, (g, y, z) => { g.ball(0.28, 0.32, 0.28, 0xc2985a, 0, y + 0.1, 0.2).ball(0.26, 0.28, 0.26, 0xc2985a, 0, y + 0.08, -0.3).box(0.28, 0.8, 0.28, 0xd2a866, 0, y + 0.1, z + 0.15, 0.3).box(0.34, 0.32, 0.52, 0xd2a866, 0, y + 0.55, z + 0.4); eye(g, 0.14, y + 0.62, z + 0.6); }),
   bird: () => new Geo().ball(0.34, 0.36, 0.4, 0xffd95a, 0, 0.45).ball(0.24, 0.24, 0.24, 0xffe27a, 0, 0.86, 0.2).cone(0.1, 0.24, 0xff8a2a, 0, 0.84, 0.48, Math.PI / 2).box(0.08, 0.2, 0.2, 0xe0452f, 0, 1.12, 0.2).box(0.1, 0.3, 0.4, 0xf2b93a, 0.33, 0.5, 0).box(0.1, 0.3, 0.4, 0xf2b93a, -0.33, 0.5, 0).ball(0.05, 0.06, 0.04, K, 0.12, 0.9, 0.4).ball(0.05, 0.06, 0.04, K, -0.12, 0.9, 0.4),
+  // ── 도시 ──
+  dog: () => beast(0xe0b070, 0xc99050, 0.5, 0.42, 0.85, 0.32, (g, y, z) => { g.box(0.4, 0.38, 0.4, 0xe0b070, 0, y + 0.1, z + 0.1).box(0.22, 0.18, 0.2, 0xfff0d8, 0, y - 0.02, z + 0.36).ball(0.06, 0.05, 0.04, K, 0, y + 0.04, z + 0.47).box(0.12, 0.26, 0.06, 0x8a5a2b, 0.2, y + 0.18, z + 0.08, 0, 0, -0.3).box(0.12, 0.26, 0.06, 0x8a5a2b, -0.2, y + 0.18, z + 0.08, 0, 0, 0.3).box(0.1, 0.1, 0.06, 0xff6f8f, 0, y - 0.14, z + 0.38); eye(g, 0.11, y + 0.18, z + 0.31); g.cyl(0.05, 0.04, 0.4, 0xe0b070, 0, y + 0.05, -0.52, -0.7).box(0.44, 0.08, 0.1, 0xe0403a, 0, y - 0.08, z - 0.06); }),
+  cat: () => beast(0x9a9aa8, 0x7a7a88, 0.4, 0.36, 0.75, 0.28, (g, y, z) => { g.ball(0.24, 0.22, 0.22, 0x9a9aa8, 0, y + 0.12, z + 0.1).cone(0.08, 0.18, 0x9a9aa8, 0.13, y + 0.36, z + 0.06, 0, 0, -0.2, 4).cone(0.08, 0.18, 0x9a9aa8, -0.13, y + 0.36, z + 0.06, 0, 0, 0.2, 4).ball(0.04, 0.03, 0.03, 0xff8fae, 0, y + 0.07, z + 0.32); eye(g, 0.09, y + 0.16, z + 0.28); for (const s of [-1, 1]) g.box(0.18, 0.01, 0.01, W, s * 0.2, y + 0.06, z + 0.28); g.cyl(0.04, 0.03, 0.6, 0x7a7a88, 0, y + 0.2, -0.5, -0.4); for (let i = 0; i < 3; i++) g.box(0.42, 0.04, 0.08, 0x6a6a78, 0, y + 0.01, -0.2 + i * 0.2); }),
+  chick: () => new Geo().ball(0.22, 0.22, 0.22, 0xffe03a, 0, 0.26).ball(0.15, 0.15, 0.15, 0xffe566, 0, 0.5, 0.08).cone(0.05, 0.1, 0xff8a2a, 0, 0.48, 0.25, Math.PI / 2).ball(0.03, 0.04, 0.02, K, 0.06, 0.53, 0.2).ball(0.03, 0.04, 0.02, K, -0.06, 0.53, 0.2).ball(0.06, 0.1, 0.12, 0xffd21a, 0.2, 0.28, 0).ball(0.06, 0.1, 0.12, 0xffd21a, -0.2, 0.28, 0).box(0.03, 0.1, 0.03, 0xff8a2a, 0.07, 0.04, 0).box(0.03, 0.1, 0.03, 0xff8a2a, -0.07, 0.04, 0),
+  person: () => person(0),
 };
-const cache = new Map<CritterKind, THREE.BufferGeometry>();
+const SHIRT = [0xff6b6b, 0x5fb2ff, 0x6cc04a, 0xffc42e, 0xb57bff], HAIR = [0x3a2a1a, 0x6b4526, 0x1b1410, 0xd9a05a];
+/** 도시 사람: 아이·어른 여러 모습 */
+function person(v: number) {
+  const s = v % 2 ? 0.8 : 1, c = SHIRT[v % 5], h = HAIR[v % 4], g = new Geo();
+  for (const x of [-1, 1]) g.box(0.16 * s, 0.5 * s, 0.18 * s, v % 3 ? 0x3a5a9a : 0x5a4a3a, x * 0.11 * s, 0.25 * s, 0).box(0.18 * s, 0.1 * s, 0.24 * s, K, x * 0.11 * s, 0.04 * s, 0.03).box(0.12 * s, 0.42 * s, 0.12 * s, c, x * 0.3 * s, 0.75 * s, 0, 0, 0, x * 0.15).ball(0.07 * s, 0.07 * s, 0.07 * s, 0xf2c9a0, x * 0.33 * s, 0.52 * s, 0);
+  g.box(0.48 * s, 0.5 * s, 0.28 * s, c, 0, 0.75 * s, 0).ball(0.24 * s, 0.25 * s, 0.24 * s, 0xf2c9a0, 0, 1.2 * s, 0).ball(0.26 * s, 0.16 * s, 0.26 * s, h, 0, 1.32 * s, -0.03);
+  if (v % 2) g.ball(0.09 * s, 0.09 * s, 0.09 * s, h, 0.22 * s, 1.3 * s, -0.08).ball(0.09 * s, 0.09 * s, 0.09 * s, h, -0.22 * s, 1.3 * s, -0.08);
+  eye(g, 0.08 * s, 1.22 * s, 0.21 * s); g.box(0.1 * s, 0.03, 0.02, 0xc0504a, 0, 1.1 * s, 0.23 * s);
+  return g;
+}
+const cache = new Map<string, THREE.BufferGeometry>();
 
 /** 염소·소 같은 작은 동물. 톡 치면 아이템이 튀어나오고 뿅 사라진다 */
 export class Critter {
   pos = new THREE.Vector3(); m: THREE.Mesh; alive = true; private hp: number; private maxHp: number; private yaw = rand(0, 6); private to = rand(0, 6); private t = rand(0, 3); private run = 0; private hop = 0; private back = 0; private pop = 0; private kx = 0; private kz = 0;
   constructor(private g: GameScene, public kind: CritterKind) {
-    let geo = cache.get(kind); if (!geo) cache.set(kind, geo = BUILD[kind]().build());
+    const v = kind === 'person' ? Math.floor(Math.random() * 5) : 0, key = kind + v;
+    let geo = cache.get(key); if (!geo) cache.set(key, geo = (kind === 'person' ? person(v) : BUILD[kind]()).build());
     this.m = new THREE.Mesh(geo, sharedMat); this.m.castShadow = true; g.scene.add(this.m);
     this.hp = this.maxHp = kind === 'cow' || kind === 'camel' ? 3 : 2; this.place();
   }

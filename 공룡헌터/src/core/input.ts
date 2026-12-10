@@ -7,6 +7,7 @@ export class Input {
   constructor(canvas: HTMLElement) {
     const on = <K extends keyof WindowEventMap>(t: EventTarget, k: K, f: (e: WindowEventMap[K]) => void) => { t.addEventListener(k, f as EventListener); this.off.push(() => t.removeEventListener(k, f as EventListener)); };
     on(window, 'keydown', e => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return; // 채팅 입력 중
       if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return; }
       this.keys.add(e.code); if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
       if (e.code === 'Space') this.press('spin'); else if (e.code === 'KeyQ') this.press('special'); else if (e.code === 'KeyE') this.press('grab'); else if (e.code === 'KeyJ') this.press('slash'); else if (e.code === 'KeyK') this.press('smash');

@@ -2,12 +2,15 @@ import * as THREE from 'three';
 import { Geo, shade } from '../core/geo';
 import { TAU } from '../core/util';
 import type { Species } from './DinosaurData';
+import { unitRig } from './UnitRig';
 
 type V3 = [number, number, number];
 export interface Rig {
   body: THREE.BufferGeometry; head: THREE.BufferGeometry; tail: THREE.BufferGeometry; tail2: THREE.BufferGeometry;
   legs: { g: THREE.BufferGeometry; p: V3 }[]; arm: THREE.BufferGeometry; armL?: THREE.BufferGeometry;
   headP: V3; tailP: V3; tail2P: V3; armP: V3; armLen: number; height: number;
+  /** 투구 자리(머리 기준)와 크기, 갑옷 자리(몸 기준)·크기·기울기 */
+  hatP: V3; hatS: number; backP: V3; backS: V3; backTilt: number;
 }
 const WHITE = 0xfffaf0, BLACK = 0x1b1410;
 
@@ -93,6 +96,7 @@ function biped(s: Species): Rig {
     body: body.build(), head: head.build(), tail: tail.build(), tail2: tail2.build(),
     legs: [{ g: lg, p: [-w * 0.4, legH, -0.05] }, { g: lg, p: [w * 0.4, legH, -0.05] }],
     arm: arm(m, d, aw, al), armL: armL.build(), headP: [0, 1.6, 0.48], tailP: [0, 1.12, -0.6], tail2P: [0, 0, -0.72], armP: [w * 0.56, 1.3, 0.42], armLen: al, height: 2.7,
+    hatP: [0, hy + 0.3 * hs, hz + 0.02], hatS: hs * 0.95, backP: [0, 1.64, -0.12], backS: [w, 1, 1.2], backTilt: -0.28,
   };
 }
 /** 네 발 공룡: 오른쪽 앞발로 무기를 든다 */
@@ -138,6 +142,7 @@ function quad(s: Species): Rig {
     body: body.build(), head: head.build(), tail: tail.build(), tail2: tail2.build(),
     legs: [{ g: lg, p: [-x, legH, -0.6] }, { g: lg, p: [x, legH, -0.6] }, { g: lg, p: [x, legH, 0.6] }],
     arm: arm(m, d, 0.32, al), headP: [0, by + 0.28, 0.85], tailP: [0, by, -0.85], tail2P: [0, 0, -0.7], armP: [w * 0.56, by - 0.05, 0.75], armLen: al, height: id === 'stego' ? 2.4 : 2.1,
+    hatP: [0, 0.12 + 0.36 * hs, hz + 0.08], hatS: hs, backP: [0, by + h / 2 - 0.02, 0], backS: [w, 1, 1.55], backTilt: -0.08,
   };
 }
 /** 목 긴 공룡 */
@@ -171,12 +176,13 @@ function sauropod(s: Species): Rig {
     body: body.build(), head: head.build(), tail: tail.build(), tail2: tail2.build(),
     legs: [{ g: lg, p: [-x, legH, -0.6] }, { g: lg, p: [x, legH, -0.6] }, { g: lg, p: [x, legH, 0.62] }],
     arm: arm(m, d, 0.36, 0.55), headP: [0, by + 0.3, 0.72], tailP: [0, by + 0.05, -0.85], tail2P: [0, -0.1, -0.85], armP: [w * 0.56, by, 0.75], armLen: 0.55, height: by + y + 0.6,
+    hatP: [0, y + 0.25, z + 0.15], hatS: 0.78, backP: [0, by + 0.56, 0], backS: [w, 1, 1.6], backTilt: tilt,
   };
 }
 const rigs = new Map<string, Rig>();
 export function getRig(s: Species) {
   let r = rigs.get(s.id);
-  if (!r) rigs.set(s.id, r = s.plan === 'quad' ? quad(s) : s.plan === 'sauropod' ? sauropod(s) : biped(s));
+  if (!r) rigs.set(s.id, r = s.unit ? unitRig(s) : s.plan === 'quad' ? quad(s) : s.plan === 'sauropod' ? sauropod(s) : biped(s));
   return r;
 }
 let starGeo: THREE.BufferGeometry | null = null;

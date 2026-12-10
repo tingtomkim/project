@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { GRADES, WEAPONS, weaponById, weaponPower, type SourceKind } from '../weapons/WeaponData';
 import { haloTex, makeWeapon } from '../weapons/WeaponModel';
 import { MATS, type MatId } from './Item';
-import { addMat, addWeapon, equip, equipped } from './Inventory';
+import { addGear, addMat, addWeapon, equip, equipped, gearScore, wear, worn } from './Inventory';
+import { GEAR, SLOT_NAME, gearById } from '../gear/GearData';
+import { makeGear } from '../gear/GearModel';
 import { pick, rand, randInt } from '../core/util';
 import type { Diet } from '../characters/DinosaurData';
 import type { GameScene } from '../scenes/GameScene';
@@ -18,9 +20,11 @@ export function rollGrade(luck = 0, min = 0) {
 }
 /** 육식/초식에 맞는 무기 중 해당 사물과 어울리는 것을 우선 추첨 */
 export function rollWeapon(diet: Diet, src?: SourceKind) {
-  const all = WEAPONS.filter(w => w.diet === diet), p = src ? all.filter(w => w.from.includes(src)) : all;
+  const all = WEAPONS.filter(w => w.diet === diet && !w.gold), p = src ? all.filter(w => w.from.includes(src)) : all;
   return pick(p.length ? p : all).id;
 }
+/** 황금이 아닌 투구·갑옷 중 하나 */
+export const rollGear = () => pick(GEAR.filter(g => !g.gold)).id;
 type MatRoll = [mat: MatId, min: number, max: number, chance: number];
 export const DROPS: Record<SourceKind, { mats: MatRoll[]; weapon: number }> = {
   rock: { mats: [['stone', 1, 2, 1], ['bone', 1, 1, 0.4]], weapon: 0.08 }, tree: { mats: [['branch', 1, 3, 1], ['leaf', 1, 1, 0.4]], weapon: 0.08 },
@@ -28,6 +32,12 @@ export const DROPS: Record<SourceKind, { mats: MatRoll[]; weapon: number }> = {
   flower: { mats: [['petal', 1, 2, 1]], weapon: 0.07 }, pumpkin: { mats: [['pumpkin', 1, 2, 1]], weapon: 0.1 }, carrot: { mats: [['carrot', 1, 2, 1]], weapon: 0.1 },
   mushroom: { mats: [['mushroom', 1, 2, 1]], weapon: 0.1 }, cactus: { mats: [['cactus', 1, 2, 1]], weapon: 0.1 }, fossil: { mats: [['bone', 2, 3, 1], ['stone', 1, 1, 0.5]], weapon: 0.16 },
   corn: { mats: [['corn', 1, 2, 1]], weapon: 0.1 }, burntTree: { mats: [['branch', 1, 2, 1]], weapon: 0.1 }, fishPool: { mats: [['fish', 1, 2, 1]], weapon: 0.12 },
+  bench: { mats: [['branch', 1, 2, 1], ['metal', 1, 1, 0.4]], weapon: 0.08 }, hydrant: { mats: [['metal', 1, 2, 1], ['fish', 1, 1, 0.4]], weapon: 0.1 },
+  vending: { mats: [['fruit', 1, 2, 1], ['corn', 1, 2, 0.7], ['metal', 1, 1, 0.6], ['gold', 1, 1, 0.08]], weapon: 0.14 }, car: { mats: [['metal', 2, 3, 1], ['hide', 1, 1, 0.3]], weapon: 0.14 },
+  lamp: { mats: [['metal', 1, 2, 1]], weapon: 0.08 }, trash: { mats: [['fruit', 1, 1, 0.6], ['metal', 1, 1, 0.6], ['bone', 1, 1, 0.4]], weapon: 0.1 },
+  crate: { mats: [['metal', 2, 3, 1], ['gold', 1, 2, 0.7], ['scale', 1, 2, 0.6]], weapon: 0.6 },
+  person: { mats: [['fruit', 1, 2, 1], ['corn', 1, 1, 0.5], ['gold', 1, 1, 0.05]], weapon: 0.1 }, dog: { mats: [['bone', 1, 2, 1], ['wool', 1, 1, 0.5]], weapon: 0.12 },
+  cat: { mats: [['fish', 1, 2, 1], ['wool', 1, 1, 0.5]], weapon: 0.12 }, chick: { mats: [['corn', 1, 2, 1], ['petal', 1, 1, 0.5]], weapon: 0.1 },
   goat: { mats: [['wool', 1, 2, 1], ['meat', 1, 1, 0.5]], weapon: 0.12 }, cow: { mats: [['hide', 1, 1, 1], ['meat', 1, 3, 1]], weapon: 0.14 }, rabbit: { mats: [['wool', 1, 1, 1], ['carrot', 1, 1, 0.6]], weapon: 0.1 },
   boar: { mats: [['meat', 1, 2, 1], ['hide', 1, 1, 0.5]], weapon: 0.12 }, camel: { mats: [['hide', 1, 2, 1], ['meat', 1, 1, 0.6]], weapon: 0.12 }, bird: { mats: [['meat', 1, 1, 1], ['fish', 1, 1, 0.6]], weapon: 0.12 },
 };
@@ -43,7 +53,7 @@ function iconMat(icon: string) {
   return m;
 }
 const beamGeo = new THREE.CylinderGeometry(0.35, 0.5, 6, 12, 1, true);
-interface Drop { o: THREE.Object3D; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; mat?: MatId; weapon?: string; grade: number; heart?: boolean; taken: boolean }
+interface Drop { o: THREE.Object3D; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; mat?: MatId; weapon?: string; gear?: string; grade: number; heart?: boolean; taken: boolean }
 
 export class DropSystem {
   list: Drop[] = [];
@@ -62,11 +72,19 @@ export class DropSystem {
     const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color, depthWrite: false })); h.scale.setScalar(2.2); h.position.y = 0.6; o.add(h);
     this.spawn(o, x, z, { weapon: id, grade });
   }
+  gear(id: string, grade: number, x: number, z: number) {
+    const o = new THREE.Group(), m = makeGear(id, grade)!, color = GRADES[grade].color;
+    m.scale.multiplyScalar(1.1); m.position.y = 0.2; o.add(m);
+    const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }));
+    beam.position.y = 2.5; o.add(beam);
+    this.spawn(o, x, z, { gear: id, grade });
+  }
   /** 사물/동물에서 떨어지는 아이템 */
   fromSource(src: SourceKind, x: number, z: number) {
     const d = DROPS[src];
     for (const [m, a, b, p] of d.mats) if (Math.random() < p) for (let i = randInt(a, b); i > 0; i--) this.mat(m, x, z);
     if (Math.random() < d.weapon) this.weapon(rollWeapon(this.g.player.sp.diet, src), rollGrade(), x, z);
+    else if (Math.random() < d.weapon * 0.5) this.gear(rollGear(), rollGrade(), x, z);
   }
   update(dt: number, grab: boolean) {
     const p = this.g.player;
@@ -83,10 +101,11 @@ export class DropSystem {
         const k = Math.min(1, dt * (8 + d.t)); d.x += dx * k; d.z += dz * k; d.y += (1 - d.y) * k;
         if (dist < 1) { this.take(d); this.remove(i); continue; }
       }
-      if (d.t > 60 && !d.weapon) { this.remove(i); continue; }
-      d.o.position.set(d.x, d.y + (d.weapon ? 0 : Math.sin(d.t * 3) * 0.12), d.z); if (d.weapon) d.o.rotation.y = d.t * 1.5;
+      const big = d.weapon || d.gear;
+      if (d.t > 60 && !big) { this.remove(i); continue; }
+      d.o.position.set(d.x, d.y + (big ? 0 : Math.sin(d.t * 3) * 0.12), d.z); if (big) d.o.rotation.y = d.t * 1.5;
     }
-    while (this.list.length > 70) { const i = this.list.findIndex(d => !d.weapon); this.remove(i < 0 ? 0 : i); }
+    while (this.list.length > 70) { const i = this.list.findIndex(d => !d.weapon && !d.gear); this.remove(i < 0 ? 0 : i); }
   }
   private take(d: Drop) {
     const g = this.g, p = g.player.pos;
@@ -100,11 +119,18 @@ export class DropSystem {
       if (r !== 'dup' && def.id !== cur.def.id && weaponPower(def, save.weapons[def.id]) > curP) { equip(def.id); msg += ' 바로 장착!'; }
       g.player.refreshWeapon(); g.hud.refresh();
       g.hud.toast(`<b style="color:${G.css}">[${G.name}] ${def.name}</b><br>${msg}`, d.weapon);
+    } else if (d.gear) {
+      const def = gearById(d.gear)!, cur = worn(def.slot), r = addGear(d.gear, d.grade), G = GRADES[d.grade];
+      sfx('rare'); g.fx.burst(p.x, 1.5, p.z, [G.color, 0xffd23a], 18, 'star', 6); g.gearGot.push({ id: d.gear, grade: d.grade });
+      let msg = r === 'dup' ? '강화 재료로 모았어요' : r === 'grade' ? '등급이 올랐어요!' : `새 ${SLOT_NAME[def.slot]}를 얻었어요!`;
+      if (r !== 'dup' && (!cur || (cur.def.id !== def.id && gearScore(def) > gearScore(cur.def)))) { wear(def.slot, def.id); msg += ' 바로 입었어요!'; }
+      g.player.refreshStats(); g.player.refreshWeapon(); g.hud.refresh();
+      g.hud.toast(`<b style="color:${G.css}">[${G.name}] ${def.name}</b><br>${msg}`, '', '', d.gear);
     }
   }
   private remove(i: number) {
     const d = this.list[i]; d.o.removeFromParent();
-    if (d.weapon) for (const c of d.o.children.slice(1)) ((c as THREE.Mesh).material as THREE.Material).dispose();
+    if (d.weapon || d.gear) for (const c of d.o.children.slice(1)) ((c as THREE.Mesh).material as THREE.Material).dispose();
     this.list.splice(i, 1);
   }
 }

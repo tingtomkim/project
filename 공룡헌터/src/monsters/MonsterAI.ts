@@ -7,7 +7,7 @@ import type { Monster } from './Monster';
 export type AIState = 'idle' | 'wander' | 'alert' | 'chase' | 'attack' | 'hit' | 'flee' | 'down';
 
 export function updateAI(m: Monster, dt: number) {
-  const p = m.g.player, d = m.distTo(p), up = p.hp > 0 && m.g.state === 'play';
+  const p = m.target(), d = m.distTo(p), up = p.hp > 0 && m.g.state === 'play';
   m.st -= dt; m.atkCd -= dt;
   const hostile = up && (m.temper === 'aggressive' || m.provoked);
   const home = (s: AIState, t: number) => { m.state = s; m.st = t; };

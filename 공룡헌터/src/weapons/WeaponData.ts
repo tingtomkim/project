@@ -8,13 +8,13 @@ export const GRADES = [
   { name: '영웅', color: 0xb76bff, css: '#cf9cff', mul: 1.95, size: 1.2 },
   { name: '전설', color: 0xffc42e, css: '#ffc42e', mul: 2.5, size: 1.3 },
 ];
-export type PropKind = 'rock' | 'tree' | 'fruitTree' | 'grass' | 'flower' | 'pumpkin' | 'carrot' | 'mushroom' | 'cactus' | 'fossil' | 'corn' | 'burntTree' | 'fishPool';
-export type CritterKind = 'goat' | 'cow' | 'rabbit' | 'boar' | 'camel' | 'bird';
+export type PropKind = 'rock' | 'tree' | 'fruitTree' | 'grass' | 'flower' | 'pumpkin' | 'carrot' | 'mushroom' | 'cactus' | 'fossil' | 'corn' | 'burntTree' | 'fishPool' | 'bench' | 'hydrant' | 'vending' | 'car' | 'lamp' | 'crate' | 'trash';
+export type CritterKind = 'goat' | 'cow' | 'rabbit' | 'boar' | 'camel' | 'bird' | 'person' | 'dog' | 'cat' | 'chick';
 export type SourceKind = PropKind | CritterKind;
 
 export interface WeaponDef {
   id: string; name: string; diet: Diet; power: number; speed: number; kb: number; reach: number;
-  len: number; fx: number[]; desc: string; from: SourceKind[]; recipe: Partial<Record<MatId, number>>;
+  len: number; fx: number[]; desc: string; from: SourceKind[]; recipe: Partial<Record<MatId, number>>; gold?: boolean;
 }
 const w = (id: string, name: string, diet: Diet, [power, speed, kb, reach]: number[], len: number, fx: number[], desc: string, from: SourceKind[], recipe: Partial<Record<MatId, number>>): WeaponDef =>
   ({ id, name, diet, power, speed, kb, reach, len, fx, desc, from, recipe });
@@ -44,6 +44,11 @@ export const WEAPONS: WeaponDef[] = [
   w('corn', '대형 옥수수 몽둥이', 'herb', [14, 1.1, 1.0, 1.1], 2.0, [0xffd93a, 0xfff2a0, 0x5fbf3f], '알갱이가 톡톡 튀어요', ['corn'], { corn: 4, leaf: 2 }),
   w('root', '나무뿌리 몽둥이', 'herb', [17, 0.85, 1.6, 1.15], 2.15, [0x7a4f2a, 0xa87a45, 0x5fbf3f], '넉백이 가장 강한 무기', ['tree', 'camel', 'fossil'], { branch: 6, stone: 4, wool: 2 }),
 ];
+// 최강 황금 무기 (육식·초식 하나씩). 떨어지지 않고 금화로만 만든다
+WEAPONS.push(
+  { ...w('goldCarn', '황금 티라노 대검', 'carn', [30, 1.15, 1.4, 1.3], 2.5, [0xffc42e, 0xfff0a0, 0xffffff], '세상에서 가장 강한 황금 대검! 금화로 만들어요', [], { gold: 30, scale: 20, bone: 10 }), gold: true },
+  { ...w('goldHerb', '황금 해바라기 망치', 'herb', [30, 1.15, 1.5, 1.3], 2.4, [0xffc42e, 0xfff0a0, 0xffffff], '세상에서 가장 강한 황금 망치! 금화로 만들어요', [], { gold: 30, scale: 20, branch: 10 }), gold: true },
+);
 export const weaponById = (id: string) => WEAPONS.find(x => x.id === id) ?? WEAPONS[0];
 export const START_WEAPON: Record<Diet, string> = { carn: 'meat', herb: 'grass' };
 export interface OwnedWeapon { grade: number; lv: number; dup: number }

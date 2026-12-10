@@ -1,5 +1,5 @@
 export type Diet = 'carn' | 'herb';
-export type Plan = 'theropod' | 'quad' | 'sauropod' | 'ornitho';
+export type Plan = 'theropod' | 'quad' | 'sauropod' | 'ornitho' | 'soldier' | 'car' | 'tank' | 'heli';
 export type SpecialAnim = 'roar' | 'flurry' | 'whirl' | 'charge' | 'stomp' | 'shoot' | 'leap' | 'neck' | 'tailslam' | 'sweep' | 'headbutt' | 'punch' | 'bounce';
 
 /** 특수 능력의 한 동작. at/to 는 전체 동작 시간 대비 0~1 */
@@ -13,7 +13,7 @@ export interface Species {
   id: string; name: string; diet: Diet; plan: Plan; scale: number; colors: [number, number, number];
   hp: number; atk: number; def: number; spd: number;
   aspd: number; reach: number; kb: number; crit: number;
-  special: Special;
+  special: Special; unit?: boolean;
 }
 const ALL = 7;
 const sp = (id: string, name: string, diet: Diet, plan: Plan, scale: number, colors: [number, number, number],
@@ -66,5 +66,15 @@ export const SPECIES: Species[] = [
   sp('proto', '프로토케라톱스', 'herb', 'quad', 0.82, [0xd2b06a, 0xfaf0d0, 0x8c4a3a], [130, 12, 10, 6.8], [1.3, 0.95, 0.9, 0.14],
     { name: '깡충 몸통박치기', desc: '깡충깡충 뛰며 4번 부딪쳐요', cd: 6.5, dur: 1.1, anim: 'bounce', steps: [0, 1, 2, 3].map(i => dash(0.05 + i * 0.23, 0.23 + i * 0.23, 3.4, 0.9, i === 3 ? 12 : 4, { side: [0, 0.5, -0.5, 0][i], hop: 0.8 })) }),
 ];
-export const speciesById = (id: string) => SPECIES.find(s => s.id === id) ?? SPECIES[0];
+/** 도시 맵의 적 (공룡이 아니라 고를 수 없다) */
+const none: Special = { name: '', desc: '', cd: 99, dur: 1, anim: 'roar', steps: [] };
+const unit = (id: string, name: string, plan: Plan, scale: number, colors: [number, number, number], st: number[], kb: number): Species => ({ ...sp(id, name, 'carn', plan, scale, colors, st, [1, 1, kb, 0.05], none), unit: true });
+export const UNITS: Species[] = [
+  unit('soldier', '군인', 'soldier', 0.95, [0x6b8a3a, 0xf2c9a0, 0x4a5a2a], [95, 11, 4, 5.4], 0.8),
+  unit('apc', '장갑차', 'car', 1.0, [0x7a8a5a, 0xd9d0a0, 0xffc42e], [165, 14, 12, 6.4], 1.3),
+  unit('tank', '탱크', 'tank', 1.0, [0x6b7a45, 0x4a5530, 0xd9452f], [210, 17, 16, 3.4], 1.2),
+  unit('heli', '헬리콥터', 'heli', 1.0, [0x5a7a8a, 0x3a4a55, 0xffc42e], [120, 13, 6, 5.6], 0.9),
+  unit('megatank', '강철 대왕 전차', 'tank', 1.0, [0x4a4f5a, 0xffc42e, 0xd9452f], [230, 19, 14, 4.2], 1.5),
+];
+export const speciesById = (id: string) => SPECIES.find(s => s.id === id) ?? UNITS.find(s => s.id === id) ?? SPECIES[0];
 export const DIET_NAME: Record<Diet, string> = { carn: '육식', herb: '초식' };

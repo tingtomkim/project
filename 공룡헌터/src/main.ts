@@ -7,6 +7,7 @@ import { save, type MapId } from './save/SaveManager';
 import { bgm, suspendAudio, unlockAudio } from './audio/AudioManager';
 import { buildThumbs } from './ui/Thumbs';
 import * as S from './ui/Screens';
+import { coopState, friendsScreen, gameChat, leaveCoop, lobbyScreen } from './ui/CoopScreens';
 
 const canvas = document.getElementById('gl') as HTMLCanvasElement;
 let renderer: THREE.WebGLRenderer;
@@ -33,31 +34,45 @@ function setMode(m: string) { mode = m; show.victory = m === 'result'; document.
 
 const app: S.AppApi = {
   go(s) {
-    endGame(); bgm('menu'); setMode(s === 'dexDino' ? 'select' : s);
-    if (s === 'menu') S.menuScreen(app); else if (s === 'select') S.dinoScreen(app, false); else if (s === 'dexDino') S.dinoScreen(app, true); else if (s === 'maps') S.mapScreen(app); else if (s === 'dexWeapon') S.weaponDex(app); else S.settingsScreen(app);
+    endGame(); bgm('menu'); setMode(s === 'dexDino' || s === 'friends' ? 'select' : s);
+    if (s !== 'friends' && coopState.c) leaveCoop();
+    if (s === 'friends') friendsScreen(app); else if (s === 'menu') S.menuScreen(app); else if (s === 'select') S.dinoScreen(app, false); else if (s === 'dexDino') S.dinoScreen(app, true); else if (s === 'maps') S.mapScreen(app); else if (s === 'dexWeapon') S.weaponDex(app); else S.settingsScreen(app);
   },
-  play(map: MapId) {
+  play(map: MapId, seed = 0) {
     endGame(); S.clearScreen(); setMode('game');
-    const g: GameScene = new GameScene(save.dino, map, canvas, r => { endGame(); show.set(save.dino, true); bgm('menu'); setMode('result'); S.resultScreen(app, r); }, w => openMenu(w));
+    const c = seed ? coopState.c : null;
+    const g: GameScene = new GameScene(save.dino, map, canvas, r => {
+      endGame(); show.set(save.dino, true); bgm('menu'); setMode('result');
+      if (c?.alive) { c.endRound(); coopState.where = 'result'; S.resultScreen(app, r, true); } else S.resultScreen(app, r);
+    }, w => openMenu(w), c ? { c, seed } : undefined);
     game = g; g.input.onKey = c => {
-      if (c === 'KeyI') { if (g.paused) app.resume(); else openMenu('bag'); }
+      if (c === 'Enter' && g.net) openMenu('chat');
+      else if (c === 'KeyI') { if (g.paused) app.resume(); else openMenu('bag'); }
       else if (c === 'Escape' || c === 'KeyP') { if (g.paused) app.resume(); else openMenu('pause'); }
     };
     resize();
   },
   preview: id => show.set(id, true), demo: () => show.demo(), quality: resize,
-  resume() { if (!game) return; S.clearScreen(); game.paused = false; game.input.clear(); },
+  resume() { if (!game) return; S.clearScreen(); game.paused = false; game.menuOpen = false; game.input.clear(); },
   quit: () => app.go('menu'),
-  bagChanged() { if (!game) return; game.player.refreshWeapon(); game.player.refreshStats(); game.hud.refresh(); },
+  coopPlay: (map, seed) => app.play(map, seed),
+  coopLost(text) { if (game?.net) { game.net.solo(); game.hud.toast(`<b>${text}</b><br>혼자서 계속 사냥해요`); } },
+  lobby() { endGame(); bgm('menu'); setMode('select'); if (coopState.c?.alive) lobbyScreen(app); else friendsScreen(app); },
+  bagChanged() { if (!game) { show.set(save.dino, true); return; } game.player.refreshWeapon(); game.player.refreshStats(); game.hud.refresh(); },
 };
-function openMenu(w: 'pause' | 'bag') {
+let closeChat: (() => void) | null = null;
+function openMenu(w: 'pause' | 'bag' | 'chat') {
   if (!game || game.state !== 'play') return;
-  game.paused = true; game.input.clear();
+  if (w === 'chat') { if (closeChat) return closeChat(); const g = game, c = coopState.c; if (!c) return; g.menuOpen = true; closeChat = gameChat(c, () => { closeChat = null; g.menuOpen = false; g.hud.refresh(); }); return; }
+  closeChat?.();
+  // 같이하기 중에는 게임을 멈추지 않는다 (친구들은 계속 싸우는 중)
+  if (game.net) game.menuOpen = true; else game.paused = true;
+  game.input.clear();
   if (w === 'pause') S.pauseScreen(app); else S.bagScreen(app, speciesById(save.dino).diet, save.points ? 'stats' : 'weapon');
 }
 
 for (const t of ['pointerdown', 'keydown']) addEventListener(t, unlockAudio, true);
-document.addEventListener('visibilitychange', () => { suspendAudio(document.hidden); if (document.hidden && game && !game.paused) openMenu('pause'); });
+document.addEventListener('visibilitychange', () => { suspendAudio(document.hidden); if (document.hidden && game && !game.paused && !game.net) openMenu('pause'); });
 document.addEventListener('gesturestart', e => e.preventDefault());
 
 let last = performance.now();

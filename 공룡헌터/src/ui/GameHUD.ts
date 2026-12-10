@@ -3,10 +3,12 @@ import { CFG, xpNeed } from '../config/gameConfig';
 import { equipped, ownPower } from '../items/Inventory';
 import { GRADES } from '../weapons/WeaponData';
 import { save } from '../save/SaveManager';
-import { dinoThumb, weaponThumb } from './Thumbs';
+import { dinoThumb, gearThumb, weaponThumb } from './Thumbs';
 import type { GameScene } from '../scenes/GameScene';
 import type { Skill } from '../characters/Player';
 import type { Btn } from '../core/input';
+import { chatHooks } from './CoopScreens';
+import { sfx } from '../audio/AudioManager';
 
 const V = new THREE.Vector3();
 const num = (n: number) => Math.round(n).toLocaleString('ko-KR');
@@ -15,20 +17,30 @@ const num = (n: number) => Math.round(n).toLocaleString('ko-KR');
 export class GameHUD {
   el = document.createElement('div'); private q: Record<string, HTMLElement> = {}; private ov = document.getElementById('ov') as HTMLCanvasElement; private ctx = this.ov.getContext('2d')!;
   private w = 1; private h = 1; private uz = 1; private dpr = 1; private bT = 0; private comboN = 0; private comboPop = 0; private comboBig = 0; private off: (() => void)[] = []; private shownScore = -1; private toasts: HTMLElement[] = [];
-  constructor(private g: GameScene, onMenu: (w: 'pause' | 'bag') => void) {
+  private chatOpen = () => !!document.querySelector('.gchat');
+  constructor(private g: GameScene, onMenu: (w: 'pause' | 'bag' | 'chat') => void) {
     const sp = g.player.sp;
     this.el.className = 'hud';
     this.el.innerHTML = `
       <div class="h-me"><img src="${dinoThumb(sp.id)}" alt=""><div><div class="h-name"><b data-k="lv"></b>${sp.name}</div><div class="bar hp"><i data-k="hpl"></i><i data-k="hp"></i><span data-k="hpt"></span></div><div class="bar xp"><i data-k="xp"></i></div></div></div>
       <div class="h-top"><div class="h-map">${g.map.info.name}</div><div class="h-goal" data-k="goal"></div><div class="h-boss" data-k="boss" hidden><span>${g.map.info.bossName}</span><div class="bar"><i data-k="bossl"></i><i data-k="bosshp"></i></div></div></div>
       <div class="h-right"><div class="h-weapon"><img data-k="wimg" alt=""><div><b data-k="wname"></b><span data-k="wpow"></span></div></div>
-        <div class="h-btns"><button data-a="bag" aria-label="가방">🎒<em data-k="pt" hidden></em></button><button data-a="pause" aria-label="일시정지">❚❚</button></div><div class="h-score" data-k="score"></div></div>
+        <div class="h-btns">${g.net ? '<button data-a="chat" aria-label="채팅">💬<em data-k="unread" hidden></em></button>' : ''}<button data-a="bag" aria-label="가방">🎒<em data-k="pt" hidden></em></button><button data-a="pause" aria-label="일시정지">❚❚</button></div><div class="h-score" data-k="score"></div></div>
       <div class="h-toasts" data-k="toasts"></div><div class="h-banner" data-k="banner"></div><div class="h-hurt" data-k="hurt"></div>
       <div class="h-joy" data-k="joy"><i data-k="knob"></i></div>
       <div class="h-skills">${([['slash', '🍖', '공격', '클릭'], ['smash', '💥', '강하게', '우클릭'], ['spin', '🌀', '회전', 'Space'], ['special', '⭐', sp.special.name, 'Q'], ['grab', '✋', '줍기', 'E']] as const).map(([b, ic, n, k]) => `<button class="sk sk-${b}" data-b="${b}"><span class="ic">${b === 'slash' && sp.diet === 'herb' ? '🥕' : ic}</span><span class="nm">${n}</span><kbd>${k}</kbd><u data-k="cd-${b}"></u></button>`).join('')}</div>`;
     document.getElementById('ui')!.append(this.el);
     this.el.querySelectorAll<HTMLElement>('[data-k]').forEach(e => { this.q[e.dataset.k!] = e; });
-    this.el.querySelectorAll<HTMLElement>('[data-a]').forEach(e => e.addEventListener('click', () => { e.blur(); onMenu(e.dataset.a as 'pause' | 'bag'); }));
+    this.el.querySelectorAll<HTMLElement>('[data-a]').forEach(e => e.addEventListener('click', () => { e.blur(); onMenu(e.dataset.a as 'pause' | 'bag' | 'chat'); }));
+    if (g.net) {
+      const c = g.net.c, hook = (l: { u: string; name: string; text: string } | null) => {
+        if (!l) return; if (l.u !== c.me) sfx('pop');
+        g.net?.bubbles.set(l.u, { text: l.text, t: 4.5 });
+        if (this.chatOpen()) c.unread = 0; else if (l.u !== c.me) this.toast(`<b>${l.name.replace(/[<>&]/g, '')}</b> ${l.text.replace(/[<>&]/g, '')}`);
+        this.refresh();
+      };
+      chatHooks.add(hook); this.off.push(() => chatHooks.delete(hook));
+    }
     this.el.querySelectorAll<HTMLElement>('[data-b]').forEach(e => {
       const b = e.dataset.b as Btn;
       e.addEventListener('pointerdown', ev => { ev.preventDefault(); if (ev.pointerType !== 'mouse') g.input.touch = true; g.input.press(b); e.classList.add('on'); try { e.setPointerCapture(ev.pointerId); } catch { /* 합성 이벤트 */ } });
@@ -51,10 +63,12 @@ export class GameHUD {
     q.lv.textContent = `Lv.${save.level}`; q.xp.style.width = save.xp / xpNeed(save.level) * 100 + '%';
     (q.wimg as HTMLImageElement).src = weaponThumb(def.id); q.wname.textContent = def.name + (own.lv ? ` +${own.lv}` : ''); q.wname.style.color = G.css; q.wpow.textContent = `${G.name} · 공격력 ${ownPower(def)}`;
     q.pt.hidden = !save.points; q.pt.textContent = String(save.points);
-    q.goal.innerHTML = this.g.boss ? '보스를 사냥하세요!' : `공룡 사냥 <b>${Math.min(this.g.kills, CFG.huntGoal)}</b> / ${CFG.huntGoal}`; q.boss.hidden = !this.g.boss;
+    if (q.unread) { const n = this.g.net?.c.unread ?? 0; q.unread.hidden = !n; q.unread.textContent = String(n); }
+    q.goal.innerHTML = this.g.boss ? '보스를 사냥하세요!' : `${this.g.mapId === 'city' ? '적 물리치기' : '공룡 사냥'} <b>${Math.min(this.g.kills, CFG.huntGoal)}</b> / ${CFG.huntGoal}`; q.boss.hidden = !this.g.boss;
   }
-  toast(html: string, weapon = '', dino = '') {
-    const d = document.createElement('div'); d.className = 'toast'; d.innerHTML = `${weapon || dino ? `<img src="${weapon ? weaponThumb(weapon) : dinoThumb(dino)}" alt="">` : ''}<div>${html}</div>`;
+  toast(html: string, weapon = '', dino = '', gear = '') {
+    const src = weapon ? weaponThumb(weapon) : gear ? gearThumb(gear) : dino ? dinoThumb(dino) : '';
+    const d = document.createElement('div'); d.className = 'toast'; d.innerHTML = `${src ? `<img src="${src}" alt="">` : ''}<div>${html}</div>`;
     this.q.toasts.append(d); this.toasts.push(d); if (this.toasts.length > 3) this.toasts.shift()!.remove();
     setTimeout(() => { d.classList.add('bye'); setTimeout(() => { d.remove(); this.toasts = this.toasts.filter(x => x !== d); }, 350); }, 3200);
   }
@@ -92,6 +106,17 @@ export class GameHUD {
       const size = t.size * pop; this.txt(t.crit ? `${t.s}!` : t.s, s.x + t.dx * Math.sqrt(u), s.y - 46 * Math.sqrt(u), size, t.color); if (t.crit) this.txt('크리티컬', s.x + t.dx * Math.sqrt(u), s.y - 46 * Math.sqrt(u) - size * 0.8, 17, '#fff4d6');
     }
     c.globalAlpha = 1;
+    // 같이하는 친구: 이름 · 체력 · 말풍선
+    const net = g.net;
+    if (net) {
+      const bubble = (u: string, x: number, y: number) => { const b = net.bubbles.get(u); if (!b) return; c.globalAlpha = Math.min(1, b.t * 2); c.font = `${15 * this.uz}px Jua, sans-serif`; const w = c.measureText(b.text).width + 20 * this.uz, h = 28 * this.uz; c.fillStyle = '#fffdf2'; c.strokeStyle = '#2b1d14'; c.lineWidth = 3; c.beginPath(); c.roundRect(x - w / 2, y - h, w, h, 12); c.fill(); c.stroke(); c.beginPath(); c.moveTo(x - 6, y); c.lineTo(x, y + 8); c.lineTo(x + 6, y); c.fill(); c.fillStyle = '#2b1d14'; c.fillText(b.text, x, y - h / 2); c.globalAlpha = 1; };
+      for (const gh of net.ghosts.values()) {
+        const s = this.proj(gh.pos.x, gh.pos.y + gh.model.height + 0.5, gh.pos.z); if (!s.ok) continue;
+        const w = 56 * this.uz; c.fillStyle = '#2b1d14'; c.beginPath(); c.roundRect(s.x - w / 2 - 2, s.y - 2, w + 4, 10, 5); c.fill(); c.fillStyle = '#5fb2ff'; c.beginPath(); c.roundRect(s.x - w / 2, s.y, w * Math.max(0, gh.hp / gh.maxHp), 6, 3); c.fill();
+        this.txt(gh.name, s.x, s.y - 12, 15, '#9fe8ff', 4); bubble(gh.id, s.x, s.y - 26 * this.uz);
+      }
+      const p = g.player, s = this.proj(p.pos.x, p.pos.y + p.model.height + 0.5, p.pos.z); if (s.ok) bubble(net.c.me, s.x, s.y - 8);
+    }
     if (this.comboN >= 1) {
       const x = this.w - Math.max(90, this.w * 0.1), y = this.h * 0.38, k = 1 + this.comboPop * 0.4, n = this.comboN, col = n >= 20 ? '#ff6bd0' : n >= 10 ? '#ff6b35' : n >= 5 ? '#ffc42e' : '#fff4d6';
       c.save(); c.translate(x, y); c.rotate(-0.08); c.scale(k, k); this.txt(String(n), 0, 0, 56, col); this.txt(n >= 5 ? 'HIT COMBO!' : 'HIT', 0, 40, n >= 5 ? 22 : 24, '#fff4d6'); c.restore();

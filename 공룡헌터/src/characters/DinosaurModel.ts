@@ -25,6 +25,7 @@ export class DinosaurModel {
   private armYaw = new THREE.Group(); private arm = new THREE.Group(); private armL: THREE.Group | null = null;
   private legs: THREE.Group[] = [];
   private stars: THREE.Group | null = null;
+  private gear: Record<'helmet' | 'armor', THREE.Object3D | null> = { helmet: null, armor: null };
   private phase = rand(0, 10); private time = rand(0, 10);
 
   constructor(public sp: Species, scale = sp.scale) {
@@ -51,6 +52,13 @@ export class DinosaurModel {
     if (this.weapon) this.slot.remove(this.weapon);
     this.weapon = w;
     if (w) this.slot.add(w);
+  }
+  /** 투구는 머리에, 갑옷은 등에 걸친다 */
+  setGear(slot: 'helmet' | 'armor', o: THREE.Object3D | null) {
+    this.gear[slot]?.removeFromParent(); this.gear[slot] = o; if (!o) return;
+    const r = this.rig;
+    if (slot === 'helmet') { o.position.set(...r.hatP); o.scale.setScalar(r.hatS); this.head.add(o); }
+    else { o.position.set(...r.backP); o.scale.set(...r.backS); o.rotation.x = r.backTilt; this.tilt.add(o); }
   }
   setFlash(hex: number, v: number) { this.mat.emissive.setHex(hex); this.mat.emissiveIntensity = v; }
 
@@ -125,6 +133,8 @@ export class DinosaurModel {
     this.head.rotation.set(damp(this.head.rotation.x, hx, 22, dt), damp(this.head.rotation.y, hy, 6, dt), 0);
     this.tail.rotation.set(damp(this.tail.rotation.x, tailX, 18, dt), tailY, 0);
     this.tail2.rotation.set(tailX * 0.5, tailY * 1.2, 0);
+    if (this.sp.plan === 'heli') { this.head.rotation.set(0, T * 24, 0); this.tail.rotation.set(0, tailY * 0.3, 0); this.tail2.rotation.set(T * 30, 0, 0); }
+    else if (this.sp.unit && this.sp.plan !== 'soldier') this.tail.rotation.set(0, 0, 0);
     const k2 = hard ? 60 : K, r = this.arm.rotation;
     r.set(damp(r.x, ax, k2, dt), damp(r.y, ay, k2, dt), damp(r.z, az, k2, dt), 'YXZ');
     this.armYaw.rotation.y = damp(this.armYaw.rotation.y, ayw, k2, dt);

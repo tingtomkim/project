@@ -7,7 +7,9 @@ import { updateAI, type AIState } from './MonsterAI';
 import type { GameScene } from '../scenes/GameScene';
 
 export type Temper = 'aggressive' | 'calm' | 'timid';
+let NEXT = 1;
 export class Monster extends Actor {
+  nid = NEXT++;
   state: AIState = 'idle'; st = Math.random() * 2; // st: 현재 상태의 남은 시간
   tx = 0; tz = 0; atkCd = 1; hitDone = false; provoked = false; fled = false; weaponId: string | null = null; icon = ''; iconT = 0;
   atk: number; def: number; temper: Temper; boss = false; downT = 0; gone = false; private acc = 0; private skip = 0;
@@ -19,6 +21,8 @@ export class Monster extends Actor {
   }
   giveWeapon(id: string) { this.weaponId = id; this.model.setWeapon(makeWeapon(id, 0)); }
   get atkRange() { return this.radius + (this.weaponId ? 2.3 : 1.7) * Math.sqrt(this.scale); }
+  /** 노릴 대상 (같이하기에서는 가장 가까운 사람) */
+  target() { const t = this.g.targets(); let best = t[0], bd = 1e9; for (const p of t) { const d = this.distTo(p) - (p.hp > 0 ? 0 : 50); if (d < bd) { bd = d; best = p; } } return best; }
   say(icon: string, t = 0.9) { this.icon = icon; this.iconT = t; }
 
   hurt(dmg: number, from: THREE.Vector3, kb: number, stun: number) {
@@ -34,7 +38,7 @@ export class Monster extends Actor {
   }
   update(dt: number) {
     // 멀리 있는 공룡은 4프레임에 한 번만 생각한다
-    const far = this.distTo(this.g.player) > 24;
+    const far = this.distTo(this.target()) > 24;
     if (far && !this.boss) { this.acc += dt; if (++this.skip % 4) return; dt = Math.min(0.1, this.acc); this.acc = 0; }
     this.iconT -= dt; this.moving = 0;
     if (this.state === 'down') {

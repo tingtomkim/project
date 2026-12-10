@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Geo, sharedMat } from '../core/geo';
 import { GRADES, weaponById } from './WeaponData';
 
-const BN = 0xfff3d6, WD = 0x8a5a2b, GR = 0x4f9f3a, H = Math.PI / 2;
+const GD = 0xffc42e, GD2 = 0xffe27a, GD3 = 0xd99a1a, BN = 0xfff3d6, WD = 0x8a5a2b, GR = 0x4f9f3a, H = Math.PI / 2;
 const each = (n: number, f: (i: number, s: number, c: number) => void, step = 6.2832 / n) => { for (let i = 0; i < n; i++) f(i, Math.sin(i * step), Math.cos(i * step)); };
 
 /** 모든 무기는 손잡이가 원점, +Y 방향으로 길게 뻗는다 */
@@ -37,6 +37,18 @@ const BUILD: Record<string, (g: Geo) => void> = {
   cactus: g => { g.cyl(.26, .2, 1.5, 0x3f9f4f, 0, .95).ball(.26, .24, .26, 0x3f9f4f, 0, 1.7).cyl(.1, .1, .5, WD).cyl(.12, .12, .35, 0x57b565, .36, 1.0, 0, 0, 0, 1.4).cyl(.12, .12, .4, 0x57b565, .48, 1.2).ball(.14, .14, .14, 0xff6f9f, .48, 1.45).cyl(.11, .11, .3, 0x57b565, -.34, 1.25, 0, 0, 0, 1.4).cyl(.11, .11, .3, 0x57b565, -.45, 1.4).ball(.17, .12, .17, 0xff6f9f, 0, 1.95); each(16, (i, s, c) => g.cone(.03, .16, 0xfffbe0, s * .28, .5 + i * .075, c * .28, c * H, 0, -s * H, 4), 2.4); },
   mushroom: g => { g.cyl(.16, .2, 1.4, 0xfff1dc, 0, .55).ball(.6, .42, .6, 0xdf3b35, 0, 1.4).cyl(.5, .42, .12, 0xffe0c9, 0, 1.1, 0, 0, 0, 0, 14).ball(.15, .07, .15, 0xffffff, 0, 1.81); each(6, (_, s, c) => g.ball(.12, .07, .12, 0xffffff, s * .42, 1.64, c * .42)); },
   corn: g => { g.cyl(.2, .27, 1.2, 0xffd633, 0, 1.15, 0, 0, 0, 0, 10).ball(.2, .24, .2, 0xffd633, 0, 1.76).cyl(.1, .1, .5, GR, 0, .1); for (let k = 0; k < 4; k++) each(10, (i, s, c) => g.ball(.075, .08, .06, i % 3 ? 0xffe366 : 0xffc91f, s * .25, .85 + k * .26, c * .25)); each(4, (i, s, c) => g.cone(.2, 1, i % 2 ? GR : 0x7fc957, s * .22, .65, c * .22, c * .25, 0, -s * .25, 4)); },
+  goldCarn: g => {
+    g.cyl(.1, .1, .7, 0x8a5a2b, 0, .05).ball(.14, .14, .14, GD, 0, -.32).box(.9, .14, .22, GD, 0, .42).ball(.12, .12, .1, 0xff2a4a, 0, .42, .1);
+    for (const s of [-1, 1]) g.cone(.1, .3, GD2, s * .5, .45, 0, 0, 0, s * 1.2);
+    g.box(.36, 1.7, .08, GD2, 0, 1.35).cone(.18, .35, GD2, 0, 2.37, 0, 0, 0, 0, 4).box(.1, 1.5, .1, GD, 0, 1.3);
+    g.box(.5, .32, .3, GD, 0, .72, 0).box(.42, .14, .26, 0xfff0a0, 0, .58, .02); for (const s of [-1, 1]) g.ball(.05, .05, .04, 0x2b1d14, s * .12, .78, .15);
+  },
+  goldHerb: g => {
+    g.cyl(.1, .1, 1.5, GD3, 0, .55).ball(.14, .14, .14, GD, 0, -.22);
+    each(12, (i, s, c) => g.ball(.13, .3, .07, i % 2 ? GD : GD2, s * .52, 1.72 + c * .52, 0, 0, 0, -i * 6.2832 / 12));
+    g.cyl(.4, .4, .24, 0xb5651a, 0, 1.72, 0, H, 0, 0, 14).ball(.12, .12, .1, 0xff2a4a, 0, 1.72, .14);
+    for (const s of [-1, 1]) g.cone(.16, .5, GD2, s * .22, .8, 0, 0, 0, -s * 1, 4);
+  },
   root: g => { g.cyl(.17, .11, .9, 0x6e4624, 0, .35, 0, 0, 0, .1).cyl(.25, .17, .8, 0x7d522c, -.02, 1.05, 0, 0, 0, -.15).ball(.34, .34, .34, 0x6e4624, .05, 1.5); each(6, (i, s, c) => g.cone(.12, .7, i % 2 ? 0x8f6237 : 0x6e4624, s * .34, 1.72, c * .34, c * .9, 0, -s * .9, 5)); g.cone(.14, .5, GR, .28, .75, 0, 0, 0, -1.1, 4).cone(.1, .3, 0x6fbf4a, -.24, .95, 0, 0, 0, 1.1, 4); },
 };
 const cache = new Map<string, THREE.BufferGeometry>();
@@ -59,6 +71,7 @@ const haloMats = GRADES.map((g, i) => ({ c: g.color, o: 0.1 + i * 0.07, m: null 
 export function makeWeapon(id: string, grade = 0) {
   const g = new THREE.Group(), m = new THREE.Mesh(geo(id), sharedMat);
   m.castShadow = true; g.add(m);
+  if (weaponById(id).gold) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: 0xffd23a, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); sp.scale.setScalar(2.4); sp.position.y = weaponById(id).len * 0.7; g.add(sp); }
   if (grade >= 1) { // 등급 띠 + 빛
     const band = new THREE.Mesh(bandGeo, bandMats[grade]); band.rotation.x = H; band.position.y = 0.36; g.add(band);
     if (grade >= 2) {

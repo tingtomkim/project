@@ -17,9 +17,10 @@ const inArc = (o: HitOpt, x: number, z: number, r: number) => {
   return o.arc >= 6.28 || d < r + 0.5 || Math.abs(angDiff(o.yaw, Math.atan2(dx, dz))) < o.arc / 2 + Math.min(0.6, r / Math.max(d, 0.1));
 };
 
-interface Shot { m: THREE.Object3D; x: number; y: number; z: number; vx: number; vz: number; r: number; t: number; life: number; dmg: number; mine: boolean; home: number }
+interface Shot { m: THREE.Object3D; x: number; y: number; z: number; vx: number; vz: number; r: number; t: number; life: number; dmg: number; mine: boolean; home: number; look: string }
 const bubbleMat = new THREE.MeshToonMaterial({ color: 0x7dff5a, transparent: true, opacity: 0.75 }), tornadoMat = new THREE.MeshToonMaterial({ color: 0xe8c27a, transparent: true, opacity: 0.7, side: THREE.DoubleSide });
 const bubbleGeo = new THREE.SphereGeometry(0.4, 12, 10), tornadoGeo = new THREE.CylinderGeometry(1.2, 0.25, 3, 10, 4, true);
+const bulletGeo = new THREE.SphereGeometry(0.18, 8, 6).scale(1, 1, 2.4), bulletMat = new THREE.MeshBasicMaterial({ color: 0xffd23a }), shellMat = new THREE.MeshToonMaterial({ color: 0x3a3f45 });
 
 export class CombatSystem {
   shots: Shot[] = [];
@@ -55,20 +56,25 @@ export class CombatSystem {
     fx.impact(x, y, z, gold, big ? 4 : 2.4); fx.burst(x, y, z, crit ? [0xffc42e, 0xfff0a0] : [0xffe566, 0xffffff], big ? 9 : 5, 'star', big ? 7 : 5, 0.16);
     if (big) fx.ring(x, z, 3, gold);
   }
-  shoot(x: number, z: number, yaw: number, o: { mine: boolean; dmg: number; speed: number; r: number; life: number; home?: number }) {
-    const m = new THREE.Mesh(o.mine ? bubbleGeo : tornadoGeo, o.mine ? bubbleMat : tornadoMat); if (o.mine) m.scale.setScalar(rand(0.8, 1.3));
-    this.g.scene.add(m); this.shots.push({ m, x, y: o.mine ? 1.2 : 1.5, z, vx: Math.sin(yaw) * o.speed, vz: Math.cos(yaw) * o.speed, r: o.r, t: 0, life: o.life, dmg: o.dmg, mine: o.mine, home: o.home ?? 0 });
+  shoot(x: number, z: number, yaw: number, o: { mine: boolean; dmg: number; speed: number; r: number; life: number; home?: number; look?: 'tornado' | 'bullet' | 'shell'; y?: number }) {
+    const look = o.mine ? 'bubble' : o.look ?? 'tornado';
+    const m = new THREE.Mesh(look === 'bubble' ? bubbleGeo : look === 'bullet' ? bulletGeo : look === 'shell' ? bubbleGeo : tornadoGeo, look === 'bubble' ? bubbleMat : look === 'bullet' ? bulletMat : look === 'shell' ? shellMat : tornadoMat);
+    if (o.mine) m.scale.setScalar(rand(0.8, 1.3)); if (look === 'shell') m.scale.setScalar(1.6); m.rotation.y = yaw;
+    this.g.scene.add(m); this.shots.push({ m, x, y: o.y ?? (o.mine ? 1.2 : 1.5), z, vx: Math.sin(yaw) * o.speed, vz: Math.cos(yaw) * o.speed, r: o.r, t: 0, life: o.life, dmg: o.dmg, mine: o.mine, home: o.home ?? 0, look });
+    this.onShoot?.(x, z, yaw, o);
   }
+  /** 같이하기: 적의 탄을 다른 사람 화면에도 보여 주기 위한 연결점 */
+  onShoot: ((x: number, z: number, yaw: number, o: { mine: boolean; dmg: number; speed: number; r: number; life: number; home?: number; look?: 'tornado' | 'bullet' | 'shell'; y?: number }) => void) | null = null;
   update(dt: number) {
     const g = this.g, p = g.player;
     if (this.combo && (this.comboT -= dt) <= 0) { this.combo = 0; g.hud.combo(0, false); }
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const s = this.shots[i]; s.t += dt;
       if (s.home) { const a = Math.atan2(s.vx, s.vz), sp = Math.hypot(s.vx, s.vz), b = a + angDiff(a, Math.atan2(p.pos.x - s.x, p.pos.z - s.z)) * Math.min(1, s.home * dt); s.vx = Math.sin(b) * sp; s.vz = Math.cos(b) * sp; }
-      s.x += s.vx * dt; s.z += s.vz * dt; s.m.position.set(s.x, s.y + Math.sin(s.t * 6) * 0.15, s.z); s.m.rotation.y += dt * 9;
+      s.x += s.vx * dt; s.z += s.vz * dt; const flat = s.look === 'bullet' || s.look === 'shell'; s.m.position.set(s.x, s.y + (flat ? 0 : Math.sin(s.t * 6) * 0.15), s.z); if (flat) s.m.rotation.y = Math.atan2(s.vx, s.vz); else s.m.rotation.y += dt * 9;
       let end = s.t > s.life;
       if (s.mine) { for (const m of g.monsters) if (m.hp > 0 && Math.hypot(m.pos.x - s.x, m.pos.z - s.z) < m.radius + s.r) { this.hitMonster(m, s.dmg, 4, 'special', 0.9); end = true; break; } }
-      else { if (Math.random() < 0.4) g.fx.puff(s.x, 0.4, s.z, 0xe8c27a); if (p.hp > 0 && Math.hypot(p.pos.x - s.x, p.pos.z - s.z) < p.radius + s.r) { p.hurt(s.dmg, new THREE.Vector3(s.x, 0, s.z), 12); end = true; } }
+      else { if (s.look === 'tornado' && Math.random() < 0.4) g.fx.puff(s.x, 0.4, s.z, 0xe8c27a); if (p.hp > 0 && Math.hypot(p.pos.x - s.x, p.pos.z - s.z) < p.radius + s.r) { p.hurt(s.dmg, new THREE.Vector3(s.x, 0, s.z), 12); end = true; } }
       if (end) { if (s.mine) { g.fx.burst(s.x, s.y, s.z, [0x7dff5a, 0xd8ffc0], 6, 'chip', 4, 0.16); sfx('bubble'); } s.m.removeFromParent(); this.shots.splice(i, 1); }
     }
   }

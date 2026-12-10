@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CFG } from '../config/gameConfig';
 import { sharedMat, toon } from '../core/geo';
-import { TAU, rand } from '../core/util';
+import { TAU, lrand, rand } from '../core/util';
 import { save, type MapId } from '../save/SaveManager';
 import { sfx } from '../audio/AudioManager';
 import type { CritterKind, PropKind } from '../weapons/WeaponData';
@@ -9,12 +9,13 @@ import { PROPS, propMesh, type Theme } from './Props';
 import type { GameScene } from '../scenes/GameScene';
 
 export interface Zone { x: number; z: number; r: number; type: 'lava' | 'water' | 'oasis'; m?: THREE.Mesh }
-export interface Prop { kind: PropKind; x: number; z: number; radius: number; hits: number; alive: boolean; back: number; shake: number; m: THREE.Mesh; scale: number; ph: number }
+export interface Prop { kind: PropKind; x: number; z: number; radius: number; hits: number; alive: boolean; back: number; shake: number; m: THREE.Mesh; scale: number; ph: number; once?: boolean }
 export interface MapInfo { id: MapId; name: string; desc: string; stars: number; lv: number; species: string[]; boss: string; bossName: string; css: string }
 export const MAPS: MapInfo[] = [
   { id: 'grass', name: '바람 초원', desc: '꽃과 나무가 가득한 평화로운 들판. 처음이라면 여기부터!', stars: 1, lv: 1, species: ['trike', 'brachio', 'para', 'igua', 'veloci'], boss: 'trike', bossName: '거대 트리케라톱스', css: '#5aa845' },
   { id: 'desert', name: '모래 사막', desc: '모래바람이 부는 뜨거운 땅. 오아시스에서 쉬어 가요.', stars: 2, lv: 3, species: ['spino', 'giga', 'dilo', 'utah', 'pachy'], boss: 'spino', bossName: '거대 스피노사우루스', css: '#d99a3d' },
   { id: 'volcano', name: '불꽃 화산', desc: '용암이 흐르는 위험한 곳. 떨어지는 불돌을 조심해요!', stars: 3, lv: 6, species: ['trex', 'carno', 'allo', 'anky', 'stego'], boss: 'trex', bossName: '거대 티라노사우루스', css: '#d9482b' },
+  { id: 'city', name: '도시 공원', desc: '63빌딩과 자유의 여신상이 보이는 도시! 군인·장갑차·탱크·헬기를 물리쳐요. 트램펄린, 달리는 자동차, 낙하산 보급 상자가 있어요!', stars: 4, lv: 7, species: ['soldier', 'soldier', 'soldier', 'apc', 'tank', 'heli', 'heli'], boss: 'megatank', bossName: '강철 대왕 전차', css: '#3f8ae0' },
 ];
 export const mapInfo = (id: MapId) => MAPS.find(m => m.id === id)!;
 
@@ -82,12 +83,14 @@ export abstract class GameMap {
       this.g.scene.add(r, m);
     }
   }
+  /** 소품을 두면 안 되는 곳 (도로 등) */
+  protected roadAt(_x: number, _z: number) { return false; }
   blocked(x: number, z: number, r: number) { return this.zones.some(q => Math.hypot(q.x - x, q.z - z) < q.r + r + 0.5) || this.solids.some(q => Math.hypot(q.x - x, q.z - z) < q.r + r) || this.props.some(q => Math.hypot(q.x - x, q.z - z) < q.radius + r); }
   private placeProps() {
     for (const [kind, n] of this.propList) for (let i = 0; i < n; i++) for (let k = 0; k < 30; k++) {
-      const a = rand(0, TAU), r = Math.sqrt(rand(0.03, 1)) * (CFG.worldR - 2), x = Math.sin(a) * r, z = Math.cos(a) * r, d = PROPS[kind];
-      if (Math.hypot(x, z - 6) < 6 || this.blocked(x, z, d.radius + 0.8)) continue;
-      const m = propMesh(kind, this.theme, i % 2), s = rand(0.9, 1.3); m.position.set(x, 0, z); m.rotation.y = rand(0, TAU); m.scale.setScalar(s); this.g.scene.add(m);
+      const a = lrand(0, TAU), r = Math.sqrt(lrand(0.03, 1)) * (CFG.worldR - 2), x = Math.sin(a) * r, z = Math.cos(a) * r, d = PROPS[kind];
+      if (Math.hypot(x, z - 6) < 6 || this.roadAt(x, z) || this.blocked(x, z, d.radius + 0.8)) continue;
+      const m = propMesh(kind, this.theme, i % 2), s = lrand(0.9, 1.3); m.position.set(x, 0, z); m.rotation.y = lrand(0, TAU); m.scale.setScalar(s); this.g.scene.add(m);
       this.props.push({ kind, x, z, radius: d.radius * s, hits: d.hits, alive: true, back: 0, shake: 0, m, scale: s, ph: rand(0, 6) }); break;
     }
   }
@@ -105,7 +108,7 @@ export abstract class GameMap {
   slowAt(p: THREE.Vector3) { for (const z of this.zones) if (z.type === 'water' && Math.hypot(p.x - z.x, p.z - z.z) < z.r) return 0.6; return 1; }
   /** 하늘에서 떨어지는 불돌 등: 예고 원 → 낙하 → 폭발 */
   meteor(x: number, z: number, r: number, delay: number, dmg: number) {
-    const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8), new THREE.MeshBasicMaterial({ color: this.info.id === 'volcano' ? 0xff6a1f : 0xd9b070 })); m.visible = false; this.g.scene.add(m);
+    const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8), new THREE.MeshBasicMaterial({ color: this.info.id === 'volcano' ? 0xff6a1f : this.info.id === 'city' ? 0x3a3f45 : 0xd9b070 })); m.visible = false; this.g.scene.add(m);
     this.meteors.push({ m, x, z, r, t: delay, dmg, warned: false }); this.g.fx.warnCircle(x, z, r, delay);
   }
   private updateMeteors(dt: number) {
@@ -119,7 +122,7 @@ export abstract class GameMap {
     this.t += dt; this.sway.value = this.t; this.hurtCd -= dt; const p = this.g.player.pos;
     this.sun.position.set(p.x + 12, 26, p.z + 10); this.sun.target.position.set(p.x, 0, p.z);
     for (const q of this.props) {
-      if (!q.alive) { if ((q.back -= dt) <= 0 && Math.hypot(p.x - q.x, p.z - q.z) > 4) { q.alive = true; q.hits = PROPS[q.kind].hits; q.m.visible = true; q.shake = 0; } continue; }
+      if (!q.alive) { if (q.once) continue; if ((q.back -= dt) <= 0 && Math.hypot(p.x - q.x, p.z - q.z) > 4) { q.alive = true; q.hits = PROPS[q.kind].hits; q.m.visible = true; q.shake = 0; } continue; }
       if (q.shake > 0) { q.shake = Math.max(0, q.shake - dt * 3.5); q.m.rotation.z = Math.sin(q.shake * 25) * 0.18 * q.shake; const s = q.scale * (1 + q.shake * 0.1); q.m.scale.set(s, q.scale * (1 - q.shake * 0.12), s); }
       else if (PROPS[q.kind].sway) q.m.rotation.z = Math.sin(this.t * 1.6 + q.ph) * 0.04;
     }
