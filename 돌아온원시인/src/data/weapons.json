@@ -1,0 +1,8 @@
+[
+  { "id": "stone", "name": "돌멩이", "icon": "🪨", "damage": 0.5, "attackSpeed": 0.45, "range": 1.0, "throwable": true, "projectileSpeed": 15, "anim": "throw", "effect": "none", "rarity": "common", "desc": "어디서나 주울 수 있는 돌. K 로 던져요." },
+  { "id": "axe", "name": "돌도끼", "icon": "🪓", "damage": 1, "attackSpeed": 0.42, "range": 1.7, "throwable": false, "projectileSpeed": 0, "anim": "swing", "effect": "none", "rarity": "common", "desc": "원시인의 기본 무기. 빠르고 믿음직해요." },
+  { "id": "club", "name": "나무 몽둥이", "icon": "🏏", "damage": 1, "attackSpeed": 0.6, "range": 1.9, "throwable": false, "projectileSpeed": 0, "anim": "smash", "effect": "knockback", "rarity": "common", "desc": "내려찍으면 공룡이 뒤로 밀려나요." },
+  { "id": "woodSpear", "name": "나무 창", "icon": "🥢", "damage": 1, "attackSpeed": 0.5, "range": 2.6, "throwable": true, "projectileSpeed": 20, "anim": "thrust", "effect": "none", "rarity": "uncommon", "desc": "길어서 멀리서 찌를 수 있어요. 던질 수도 있어요." },
+  { "id": "stoneSpear", "name": "돌창", "icon": "🔱", "damage": 1.5, "attackSpeed": 0.55, "range": 2.7, "throwable": true, "projectileSpeed": 22, "anim": "thrust", "effect": "pierce", "rarity": "rare", "desc": "날카로운 돌촉. 던지면 공룡을 꿰뚫어요." },
+  { "id": "fireSpear", "name": "화염창", "icon": "🔥", "damage": 2, "attackSpeed": 0.55, "range": 2.8, "throwable": true, "projectileSpeed": 24, "anim": "thrust", "effect": "burn", "rarity": "legendary", "desc": "불타는 창! 맞은 공룡이 잠시 불에 타요." }
+]

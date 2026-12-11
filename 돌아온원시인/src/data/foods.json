@@ -1,0 +1,9 @@
+[
+  { "id": "meat", "name": "고기", "icon": "🍖", "color": "#c8553d", "effect": "heal", "amount": 1, "family": 3, "desc": "하트 1칸 회복. 가족이 제일 좋아해요." },
+  { "id": "apple", "name": "사과", "icon": "🍎", "color": "#e63946", "effect": "heal", "amount": 0.5, "family": 1, "desc": "하트 반 칸 회복." },
+  { "id": "banana", "name": "바나나", "icon": "🍌", "color": "#f4d35e", "effect": "speed", "amount": 6, "family": 1, "desc": "6초 동안 빨라져요." },
+  { "id": "berry", "name": "베리", "icon": "🫐", "color": "#5a4fcf", "effect": "score", "amount": 0, "family": 1, "desc": "작지만 달콤해요. 가족 식량." },
+  { "id": "mushroom", "name": "버섯", "icon": "🍄", "color": "#d62828", "effect": "jump", "amount": 8, "family": 1, "desc": "8초 동안 높이 뛰어요." },
+  { "id": "grass", "name": "풀", "icon": "🌿", "color": "#6a994e", "effect": "dino", "amount": 1, "family": 0, "desc": "타고 있는 공룡의 하트 1칸 회복." },
+  { "id": "fruit", "name": "황금 열매", "icon": "🌟", "color": "#ffb703", "effect": "invincible", "amount": 5, "family": 5, "desc": "5초 동안 무적! 아주 귀해요." }
+]

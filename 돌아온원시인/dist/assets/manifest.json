@@ -1,0 +1,4 @@
+{
+  "_comment": "GLB 모델을 public/assets/models/ 에 넣고 여기에 등록하면 대체 모델 대신 사용합니다. 예: \"player\": \"models/player/caveman.glb\", \"dino:trike\": \"models/dinosaurs/trike.glb\"",
+  "models": {}
+}
