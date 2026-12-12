@@ -22,6 +22,9 @@
 window.CG = window.CG || {};
 
 CG.Data = {
+  // true 이면 모든 챕터가 처음부터 열려 있습니다. (false 로 바꾸면 순서대로 해금)
+  unlockAll: true,
+
   worlds: [
     { id: 'home', name: '우리 집', desc: '고양이의 하루가 시작되는 곳', emoji: '🏠' },
     { id: 'gallery', name: '그림 속 대소동', desc: '진짜 그림 속에서 찾아보세요!', emoji: '🖼️' },

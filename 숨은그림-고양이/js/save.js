@@ -46,7 +46,7 @@ CG.Save = (function () {
     save: persist,
     reset() { data = defaults(); persist(); },
 
-    isUnlocked(id) { return !!this.data.unlocked[id]; },
+    isUnlocked(id) { return !!CG.Data.unlockAll || !!this.data.unlocked[id]; },
     unlock(id) { if (id) { this.data.unlocked[id] = true; persist(); } },
 
     addCoins(n) { this.data.coins = Math.max(0, this.data.coins + n); persist(); },
