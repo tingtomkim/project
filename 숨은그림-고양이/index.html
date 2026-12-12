@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#ffd9b8">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>고양이의 하루 - 숨은그림찾기</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/images/ch1_full_cat.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ① 시작 화면 -->
+  <section id="screen-title" class="screen">
+    <div class="title-top">
+      <span class="pill">★ <b id="title-stars">0</b></span>
+      <span class="pill">💰 <b id="title-coins">0</b></span>
+    </div>
+    <div class="logo">
+      <small>숨은그림찾기</small>
+      <h1>고양이의<br><span>하루</span></h1>
+    </div>
+    <div id="title-cat" class="title-cat"></div>
+    <div class="title-buttons">
+      <button class="btn big primary" data-go="world">▶ 시작하기</button>
+      <div class="row">
+        <button class="btn" data-go="collection">📖 도감</button>
+        <button class="btn" data-act="settings">⚙️ 설정</button>
+      </div>
+    </div>
+    <p class="title-foot">터치 한 번으로 시작해요 · 인터넷 없이도 플레이 가능</p>
+  </section>
+
+  <!-- ② 월드 선택 -->
+  <section id="screen-world" class="screen">
+    <header class="top-bar"><button class="icon-btn" data-go="title">←</button><h2>어디로 갈까요?</h2><span></span></header>
+    <div id="world-list" class="list"></div>
+  </section>
+
+  <!-- ③ 챕터 선택 -->
+  <section id="screen-chapters" class="screen">
+    <header class="top-bar"><button class="icon-btn" data-go="world">←</button><h2 id="chapters-title">챕터</h2><span></span></header>
+    <div id="chapter-list" class="list"></div>
+  </section>
+
+  <!-- 스토리 (챕터 시작 전) -->
+  <section id="screen-story" class="screen">
+    <header class="top-bar"><button class="icon-btn" data-go="chapters">←</button><h2 id="story-chapter"></h2><button class="text-btn" data-act="skip-story">건너뛰기</button></header>
+    <div class="story-art" id="story-art"></div>
+    <div class="story-card">
+      <h3 id="story-title"></h3>
+      <div id="story-cat" class="story-cat"></div>
+      <div id="story-lines" class="story-lines"></div>
+      <div class="story-items" id="story-items"></div>
+      <button id="story-start" class="btn big primary" data-act="start-game">찾으러 가기!</button>
+    </div>
+  </section>
+
+  <!-- ④ 게임 플레이 -->
+  <section id="screen-game" class="screen">
+    <header class="hud">
+      <button id="btn-pause" class="icon-btn" aria-label="일시정지">⏸</button>
+      <div class="hud-mid">
+        <span id="hud-chapter" class="hud-chapter"></span>
+        <div class="meter"><div id="meter-fill" class="meter-fill"></div><span id="meter-label" class="meter-label"></span></div>
+      </div>
+      <div id="hud-timer" class="hud-timer">4:00</div>
+      <div class="hud-coins">💰<span id="hud-coins">0</span></div>
+    </header>
+    <div id="scene-area" class="scene-area">
+      <div id="board" class="board"><div class="board-art"></div><div class="board-ov"></div></div>
+      <div class="zoom-ctrl">
+        <button data-zoom="in" aria-label="확대">＋</button>
+        <button data-zoom="out" aria-label="축소">－</button>
+      </div>
+      <div id="combo-banner" class="combo-banner"></div>
+    </div>
+    <footer class="tray">
+      <div id="game-cat" class="game-cat"></div>
+      <div id="item-grid" class="item-grid"></div>
+      <button id="btn-hint" class="hint-btn" aria-label="힌트"><span class="hint-ico">💡</span><span class="hint-count">3</span><small>힌트</small></button>
+    </footer>
+    <div id="fly-layer" class="fly-layer"></div>
+  </section>
+
+  <!-- 도감 -->
+  <section id="screen-collection" class="screen">
+    <header class="top-bar"><button class="icon-btn" data-go="title">←</button><h2>고양이 도감</h2><span id="col-progress" class="pill"></span></header>
+    <div id="col-tabs" class="tabs"></div>
+    <h3 id="col-chapter" class="col-chapter"></h3>
+    <div id="col-grid" class="col-grid"></div>
+    <p class="hint-text">찾은 물건을 누르면 고양이의 한마디를 볼 수 있어요.</p>
+  </section>
+
+  <!-- ===== 팝업 ===== -->
+  <div id="ov-pause" class="overlay">
+    <div class="modal">
+      <h2>일시정지</h2>
+      <p class="muted">타이머가 멈췄어요.</p>
+      <button class="btn big primary" data-act="resume">▶ 계속하기</button>
+      <button class="btn" data-act="restart">↻ 처음부터</button>
+      <button class="btn" data-act="settings">⚙️ 설정</button>
+      <button class="btn" data-act="to-chapters">☰ 챕터 목록</button>
+    </div>
+  </div>
+
+  <div id="ov-clear" class="overlay">
+    <div class="modal clear-modal">
+      <div class="clear-label" id="clear-label">CLEAR!</div>
+      <div class="clear-img-wrap"><img id="clear-img" alt="챕터 클리어 그림"></div>
+      <p id="clear-text" class="clear-text"></p>
+      <div id="clear-stars" class="clear-stars"><span class="st">★</span><span class="st">★</span><span class="st">★</span></div>
+      <div id="clear-stats" class="stats"></div>
+      <p id="clear-guide" class="muted small"></p>
+      <p id="clear-unlock" class="unlock-text"></p>
+      <button id="btn-double-ad" class="btn" data-act="double-ad" hidden>📺 광고 보고 코인 2배</button>
+      <button id="btn-next" class="btn big primary" data-act="next">다음 챕터 ▶</button>
+      <div class="row">
+        <button class="btn" data-act="restart">↻ 다시 하기</button>
+        <button class="btn" data-act="to-chapters">☰ 챕터 목록</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="ov-fail" class="overlay">
+    <div class="modal">
+      <h2>시간 초과!</h2>
+      <div id="fail-cat" class="fail-cat"></div>
+      <p id="fail-text"></p>
+      <button id="btn-continue-coin" class="btn big primary" data-act="continue-coin"></button>
+      <button id="btn-continue-ad" class="btn" data-act="continue-ad" hidden>📺 광고 보고 +60초</button>
+      <div class="row">
+        <button class="btn" data-act="restart">↻ 다시 하기</button>
+        <button class="btn" data-act="to-chapters">☰ 챕터 목록</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="ov-settings" class="overlay">
+    <div class="modal">
+      <h2>설정</h2>
+      <button class="toggle" data-act="toggle" data-key="sfx"><span>🔔 효과음</span><span class="tg-state">ON</span></button>
+      <button class="toggle" data-act="toggle" data-key="bgm"><span>🎵 배경음악</span><span class="tg-state">ON</span></button>
+      <button class="toggle" data-act="toggle" data-key="vibrate"><span>📳 진동</span><span class="tg-state">ON</span></button>
+      <button class="btn danger" data-act="reset-ask">🗑 저장 데이터 초기화</button>
+      <div id="reset-confirm" class="confirm" hidden>
+        <p>정말 처음부터 다시 할까요? 별, 코인, 도감이 모두 지워져요.</p>
+        <div class="row"><button class="btn danger" data-act="reset-yes">초기화</button><button class="btn" data-act="reset-no">취소</button></div>
+      </div>
+      <p id="ads-status" class="muted small"></p>
+      <button class="btn big primary" data-act="close-settings">닫기</button>
+    </div>
+  </div>
+
+  <!-- 광고 보상 안내 (광고 SDK가 연결된 경우에만 사용) -->
+  <div id="ov-ad" class="overlay">
+    <div class="modal">
+      <h2>보상 받기</h2>
+      <p>짧은 광고를 끝까지 보면 힌트 1개를 받을 수 있어요.<br><small class="muted">광고 시청은 선택이에요.</small></p>
+      <button class="btn big primary" data-act="watch-hint-ad" onclick="CG.UI.watchAd('hint')">📺 광고 보기</button>
+      <button class="btn" data-act="resume">괜찮아요</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+</div>
+
+<script src="js/data/chapters.js"></script>
+<script src="js/art/items.js"></script>
+<script src="js/art/scenes.js"></script>
+<script src="js/save.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ads.js"></script>
+<script src="js/cat.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
