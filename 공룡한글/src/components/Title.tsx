@@ -4,6 +4,7 @@ import { charById } from '../data/characters';
 import { mapById } from '../data/maps';
 import { STAGES, stageOf } from '../data/config';
 import { setUI } from '../store';
+import { openFriends } from '../net/monsterCoop';
 
 export function Title({ game, onChar }: { game: Game; onChar: (id: string) => void }) {
   const d = saves.data, c = d.char ? charById(d.char) : null, lv = c ? saves.char(c.id).level : 1;
@@ -22,6 +23,7 @@ export function Title({ game, onChar }: { game: Game; onChar: (id: string) => vo
         )}
         <button className={'btn big' + (c ? '' : ' primary')} onClick={select}>{c ? '캐릭터 선택' : '게임 시작'}</button>
         <button className="btn" onClick={() => { game.audio.unlock(); setUI({ bookOpen: true }); }}>글자 도감</button>
+        <button className="btn" onClick={() => { game.audio.unlock(); openFriends(game, { game: 'dino-hangul', title: '공룡한글', startText: '📚 함께 시작!', scoreName: '점', score: g => g.mission.done * 20 + g.prog.s.destroyed, info: g => `미션 ${g.mission.done}개` }); }}>👫 친구와 함께하기</button>
         <button className="btn ghost" onClick={() => { game.audio.unlock(); setUI({ settingsOpen: true }); }}>설정</button>
       </nav>
     </div>

@@ -9,7 +9,10 @@
     "preview": "vite preview --host",
     "test": "rolldown tests/rules.ts --platform node -f esm -o node_modules/.cache/rules.mjs && node node_modules/.cache/rules.mjs"
   },
-  "dependencies": { "three": "^0.187.0" },
+  "dependencies": {
+    "firebase": "^13.5.1",
+    "three": "^0.187.0"
+  },
   "devDependencies": {
     "@types/three": "^0.187.0",
     "typescript": "^7.0.2",

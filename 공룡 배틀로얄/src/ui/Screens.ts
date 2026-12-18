@@ -13,7 +13,7 @@ import basicImg from '../assets/map-basic.jpg';
 import specialImg from '../assets/map-special.jpg';
 
 const IMG: Record<MapId, string> = { kids: kidsImg, basic: basicImg, special: specialImg };
-export interface App { play(): void; show(dino: string, mode: 'idle' | 'win' | 'lose', x: number, y: number, tier?: number): void; quality(): void; quit(): void; resume(): void }
+export interface App { play(map?: MapId): void; friends(): void; readonly coop: boolean; show(dino: string, mode: 'idle' | 'win' | 'lose', x: number, y: number, tier?: number): void; quality(): void; quit(): void; resume(): void }
 const spd = (v: number) => Math.round((v - 5.6) / (7.4 - 5.6) * 100);
 
 /** 시작 · 선택 · 도감 · 설정 · 결과 화면 */
@@ -31,9 +31,9 @@ export class Screens {
   menu() {
     const d = speciesById(save.dino), m = MAPS.find(q => q.id === save.map)!; this.app.show(save.dino, 'idle', this.tall ? 0 : 0.2, this.tall ? 0.16 : 0);
     this.open('menu', `<div class="title"><p>공룡 배틀로얄</p><h1><span>DINOSAUR</span><span>SURVIVAL</span><span>ARENA</span></h1></div>
-      <nav><button class="btn big" data-a="play">게임 시작</button><button class="btn" data-a="select">공룡 선택<small>${d.name}</small></button><button class="btn" data-a="maps">맵 선택<small>${m.name}</small></button><button class="btn" data-a="dex">공룡 도감</button><button class="btn" data-a="set">게임 설정</button></nav>
+      <nav><button class="btn big" data-a="play">게임 시작</button><button class="btn" data-a="select">공룡 선택<small>${d.name}</small></button><button class="btn" data-a="maps">맵 선택<small>${m.name}</small></button><button class="btn" data-a="friends">👫 친구와 함께하기</button><button class="btn" data-a="dex">공룡 도감</button><button class="btn" data-a="set">게임 설정</button></nav>
       ${save.games ? `<p class="rec">우승 ${save.wins}번 · 최고 LV.${save.bestLv} · 최고 ${save.bestRank}위</p>` : '<p class="rec">먹고 자라서 마지막 한 마리가 되세요!</p>'}`,
-      { play: () => this.app.play(), select: () => this.select(), maps: () => this.maps(), dex: () => this.dex(), set: () => this.settings() });
+      { play: () => this.app.play(), friends: () => this.app.friends(), select: () => this.select(), maps: () => this.maps(), dex: () => this.dex(), set: () => this.settings() });
   }
   select() {
     this.tab = speciesById(save.dino).diet;
@@ -72,7 +72,7 @@ export class Screens {
     });
     e.querySelectorAll<HTMLInputElement>('input').forEach(i => i.addEventListener('input', () => { save.set[i.dataset.r as 'bgm' | 'sfx'] = +i.value; applyVolume(); persist(); }));
   }
-  pause() { this.open('pop', `<div class="panel"><h2>잠깐 멈춤</h2><button class="btn big" data-a="resume">계속하기</button><button class="btn" data-a="again">다시 시작</button><button class="btn" data-a="quit">메뉴로</button></div>`, { resume: () => this.app.resume(), again: () => this.app.play(), quit: () => this.app.quit() }); }
+  pause() { this.open('pop', `<div class="panel"><h2>잠깐 멈춤</h2><button class="btn big" data-a="resume">계속하기</button>${this.app.coop ? '' : '<button class="btn" data-a="again">다시 시작</button>'}<button class="btn" data-a="quit">${this.app.coop ? '방 나가기' : '메뉴로'}</button></div>`, { resume: () => this.app.resume(), again: () => this.app.play(), quit: () => this.app.quit() }); }
   /** 플레이어가 우승했거나 탈락했을 때 */
   result(w: World, watch: (() => void) | null) {
     const p = w.player, win = w.winner === p, stat = (n: string, v: string | number) => `<div><span>${n}</span><b>${v}</b></div>`;

@@ -21,11 +21,14 @@ export function chips(s: Suspect) {
 const clueText = (g: Game, k: number) => { const c = g.c.clues[k], t = traitById(c.trait); return { t, yes: c.yes, line: c.yes ? t.yes : t.no }; };
 
 export interface PlayHost { win(g: Game): void; lose(g: Game): void; pause(): void; save(g: Game): void }
+/** 친구와 함께하기: 내 차례인지, 행동 보내기, 탐정마다 맡은 친구 이름 */
+export interface PlayNet { mine(): boolean; send(m: Record<string, unknown>): void; names: string[] }
 
 /** 게임 화면: 버튼 → 규칙(Game) → 연출(BoardScene) → 화면 갱신 */
 export class Play {
   el: HTMLElement; busy = false; private accusing = false; private shown = new Set<string>(); private tense = false;
-  constructor(private root: HTMLElement, public g: Game, private sc: BoardScene, private host: PlayHost) {
+  private queue: Promise<void> = Promise.resolve();
+  constructor(private root: HTMLElement, public g: Game, private sc: BoardScene, private host: PlayHost, private net?: PlayNet) {
     const cs = caseById(g.c.type);
     this.el = document.createElement('div'); this.el.className = 'hud';
     this.el.innerHTML = `
@@ -53,7 +56,33 @@ export class Play {
   }
   get popOpen() { return !this.$('.pop').hidden; }
   $<T extends HTMLElement = HTMLElement>(s: string) { return this.el.querySelector<T>(s)!; }
-  dispose() { this.el.remove(); }
+  dispose() { this.el.remove(); this.net = undefined; }
+  /** 친구가 한 행동을 내 화면에서도 똑같이 (차례대로) 재생한다 */
+  remote(m: Record<string, any>) {
+    this.queue = this.queue.then(async () => {
+      if (!this.net) return;
+      const g = this.g, x = Number(m.x) || 0;
+      switch (m.a) {
+        case 'roll': await this.roll(!!m.again, x); break;
+        case 'move': await this.moveTo(Number(m.tile), true); break;
+        case 'inv': await this.investigate(x); break;
+        case 'skip': if (g.phase === 'act') { const t = g.turn; g.skip(); await this.after(t); } break;
+        case 'accuse': await this.accuse(Number(m.i), true); break;
+        case 'hint': this.hint(x); break;
+        case 'st': g.setStatus(Number(m.i), m.s as Status); this.update(); break;
+        case 'auto': g.auto = !!m.v; if (g.auto) this.sc.cheer(g.applyAuto()); this.update(); break;
+      }
+    }).catch(e => console.warn(e));
+  }
+  /** 친구와 함께할 때 내 차례가 아니면 막는다 */
+  private notMine() { if (!this.net || this.net.mine()) return false; this.banner(`${this.net.names[this.g.cur] ?? '친구'}의 차례예요. 기다려 주세요!`); return true; }
+  private hint(x?: number) {
+    const local = x === undefined; if (local) { x = Math.random(); this.net?.send({ a: 'hint', x }); }
+    const i = this.g.useHint(() => x!); if (i === undefined) return;
+    sfx('event'); this.sc.cheer([i]); this.popup(`<div class="evt"><div class="ei">📒</div><h3>탐정 수첩</h3><img src="${thumb(this.g.c.suspects[i].dino, look(this.g.c.suspects[i]))}" alt=""><p><b>${this.name(i)}</b>는 범인이 아니에요!</p><button class="btn big" data-p="ok">좋아요</button></div>`);
+    this.onPop = k => { if (k === 'ok') this.closePop(); };
+    this.update(); this.host.save(this.g);
+  }
 
   /** 화면 숫자·버튼 갱신 */
   update() {
@@ -70,7 +99,8 @@ export class Play {
     this.$('[data-a=hint]').hidden = !g.items.hint || g.phase === 'over';
     this.$('[data-a=accuse]').toggleAttribute('disabled', this.busy || g.phase === 'over');
     this.$('[data-a=view]').classList.toggle('on', this.sc.overview);
-    const who = g.players.length > 1 ? `탐정 ${g.cur + 1}` : '탐정';
+    const who = this.net ? (this.net.mine() ? '내' : this.net.names[g.cur] ?? '친구') : g.players.length > 1 ? `탐정 ${g.cur + 1}` : '탐정';
+    if (this.net && !this.net.mine() && g.phase !== 'over') { this.msg(`${who}의 차례예요${g.phase === 'move' ? ` · 🎲 ${g.roll}` : ''} — 함께 지켜봐요 👀`); this.sc.refresh(); return; }
     this.msg(g.phase === 'roll' ? `${who}의 차례! 🎲 주사위를 굴려요` : g.phase === 'move' ? `🎲 ${g.roll}! 반짝이는 칸을 눌러 이동해요` : act ? `${REGIONS[regionOf(me.tile)].icon} ${REGIONS[regionOf(me.tile)].name}의 조사 지점이에요!` : '');
     this.sc.refresh();
   }
@@ -82,13 +112,14 @@ export class Play {
     if (a === 'clues') return this.cluePanel();
     if (a === 'view') { this.sc.overview = !this.sc.overview; this.sc.focusPlayer(); return this.update(); }
     if (this.busy) return;
+    if (['roll', 'reroll', 'inv', 'skip', 'accuse', 'hint'].includes(a) && this.notMine()) return;
     if (['roll', 'inv', 'skip', 'accuse'].includes(a)) this.hideCoach();
     if (a === 'roll') return this.roll();
     if (a === 'reroll') return this.roll(true);
     if (a === 'inv') return this.investigate();
-    if (a === 'skip') { const t = this.g.turn; this.g.skip(); return this.after(t); }
+    if (a === 'skip') { const t = this.g.turn; this.net?.send({ a: 'skip' }); this.g.skip(); return this.after(t); }
     if (a === 'accuse') return this.boardPanel(true);
-    if (a === 'hint') { const i = this.g.useHint(); if (i !== undefined) { sfx('event'); this.sc.cheer([i]); this.popup(`<div class="evt"><div class="ei">📒</div><h3>탐정 수첩</h3><img src="${thumb(this.g.c.suspects[i].dino, look(this.g.c.suspects[i]))}" alt=""><p><b>${this.name(i)}</b>는 범인이 아니에요!</p><button class="btn big" data-p="ok">좋아요</button></div>`); this.update(); this.host.save(this.g); } }
+    if (a === 'hint') this.hint();
     void b;
   }
   name(i: number) { const s = this.g.c.suspects[i]; return `${s.nick}(${dinoById(s.dino).short})`; }
@@ -102,27 +133,30 @@ export class Play {
   }
   async resume() { bgm(this.g.left <= 3 ? 'tense' : 'game'); this.update(); if (this.g.phase === 'move') this.sc.showTargets(this.g.options().map(o => o.tile)); }
 
-  private async roll(again = false) {
+  private async roll(again = false, x?: number) {
     const g = this.g; this.busy = true; this.update();
-    const v = again ? g.reroll() : g.rollDice(); if (!v) { this.busy = false; return this.update(); }
+    if (x === undefined) { x = Math.random(); this.net?.send({ a: 'roll', again, x }); }
+    const r = () => x!, v = again ? g.reroll(r) : g.rollDice(r); if (!v) { this.busy = false; return this.update(); }
     this.sc.showTargets([]); await this.sc.rollDice(v);
     this.busy = false; this.sc.showTargets(g.options().map(o => o.tile)); this.update();
     this.coach('move', '반짝이는 칸(🔻)을 눌러 이동해요.<br>가는 길에 🔍<b>조사 지점</b>이 있으면 거기서 멈출 수도 있어요!');
   }
-  private async moveTo(tile: number) {
-    const g = this.g; if (this.busy || g.phase !== 'move' || this.popOpen) return;
+  private async moveTo(tile: number, remote = false) {
+    const g = this.g; if (!remote && (this.busy || g.phase !== 'move' || this.popOpen || (this.net && !this.net.mine()))) return;
     const i = g.cur, t0 = g.turn, path = g.move(tile); if (!path.length) return; this.hideCoach();
+    if (!remote) this.net?.send({ a: 'move', tile });
     this.busy = true; this.update(); this.msg('');
     await this.sc.walk(i, path); this.busy = false;
     if ((g.phase as string) === 'act') { this.update(); this.coach('inv', '🔍 <b>조사하기</b>를 누르면 단서 카드를 찾아요!'); this.host.save(g); }
-    else this.after(t0);
+    else await this.after(t0);
   }
-  private async investigate() {
+  private async investigate(x?: number) {
     const g = this.g, region = regionOf(g.me.tile), t0 = g.turn; this.busy = true; this.update(); this.msg('');
-    const res = g.investigate(); if (!res) { this.busy = false; return; }
+    if (x === undefined) { x = Math.random(); this.net?.send({ a: 'inv', x }); }
+    const res = g.investigate(() => x!); if (!res) { this.busy = false; return; }
     await this.sc.investigate(region);
     if (res.kind === 'clue') await this.decoder(res); else await this.event(res);
-    this.busy = false; this.after(t0);
+    this.busy = false; await this.after(t0);
   }
   /** 단서 카드 → 단서 해독기 → 결과 */
   private async decoder(f: Found) {
@@ -154,7 +188,8 @@ export class Play {
     if (g.phase === 'over') return this.host.lose(g);
     if (g.left <= 3) { if (!this.tense) { this.tense = true; bgm('tense'); } if (g.turn > t0) { sfx('warn'); this.banner(`🦹 범인이 🎈열기구에 가까워져요! 남은 턴 ${g.left}`); } }
     else if (this.tense) { this.tense = false; bgm('game'); }
-    if (g.players.length > 1) this.banner(`탐정 ${g.cur + 1}의 차례!`, 'blue');
+    if (this.net) this.banner(this.net.mine() ? '내 차례예요! 🎲' : `${this.net.names[g.cur] ?? '친구'}의 차례!`, 'blue');
+    else if (g.players.length > 1) this.banner(`탐정 ${g.cur + 1}의 차례!`, 'blue');
     this.sc.focusPlayer();
   }
   banner(s: string, cls = '') { const b = document.createElement('div'); b.className = 'banner ' + cls; b.textContent = s; this.el.append(b); setTimeout(() => b.remove(), 2300); }
@@ -180,7 +215,7 @@ export class Play {
     draw();
     this.onPop = (k, b) => {
       if (k === 'close') { this.closePop(); this.update(); }
-      if (k === 'auto') { g.auto = (b as HTMLInputElement).checked; if (g.auto) { const ids = g.applyAuto(); this.sc.cheer(ids); } this.host.save(g); this.update(); draw(); }
+      if (k === 'auto') { g.auto = (b as HTMLInputElement).checked; this.net?.send({ a: 'auto', v: g.auto }); if (g.auto) { const ids = g.applyAuto(); this.sc.cheer(ids); } this.host.save(g); this.update(); draw(); }
       if (k === 'sus') this.detail(+b.dataset.i!, () => this.boardPanel(accuse));
     };
   }
@@ -199,18 +234,20 @@ export class Play {
            <button class="btn small" data-p="back">← ${back ? '추리판으로' : '닫기'}</button>`}</div>`);
     this.onPop = (k, b) => {
       if (k === 'back') { if (back) back(); else { this.closePop(); this.update(); } }
-      if (k === 'st') { g.setStatus(i, b.dataset.s as Status); sfx('flip'); this.host.save(g); this.update(); this.detail(i, back); }
-      if (k === 'pick') this.accuse(i);
+      if (k === 'st') { g.setStatus(i, b.dataset.s as Status); this.net?.send({ a: 'st', i, s: b.dataset.s }); sfx('flip'); this.host.save(g); this.update(); this.detail(i, back); }
+      if (k === 'pick') { if (!this.notMine()) void this.accuse(i); }
       if (back && k !== 'st' && k !== 'pick' && k !== 'back') { /* 추리판 핸들러로 */ }
     };
   }
-  private async accuse(i: number) {
+  private async accuse(i: number, remote = false) {
     const g = this.g; this.closePop(); this.busy = true; this.update(); this.msg('');
+    if (!remote) this.net?.send({ a: 'accuse', i });
     const ok = g.accuse(i); await this.sc.accuse(i, ok); this.busy = false;
     if (ok) { sfx('correct'); return this.host.win(g); }
     sfx('wrong'); this.popup(`<div class="evt"><div class="ei">🙅</div><h3>"나는 범인이 아니에요~"</h3><p><b>${this.name(i)}</b>는 범인이 아니었어요.<br>단서를 더 찾아볼까요? (남은 턴 −1)</p><button class="btn big" data-p="ok">다시 수사!</button></div>`);
-    this.onPop = k => { if (k === 'ok') { this.closePop(); this.after(g.turn - 1); } };
     this.update();
+    await new Promise<void>(res => { this.onPop = k => { if (k === 'ok') { this.closePop(); res(); } }; });
+    await this.after(g.turn - 1);
   }
   cluePanel() {
     const g = this.g;

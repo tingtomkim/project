@@ -33,6 +33,8 @@ export class Game {
   private preview: MonsterModel | null = null; private previewClose = false; private last = 0;
   private composer: EffectComposer | null = null; private bloom!: UnrealBloomPass; private ratio = 1; private fpsAcc = 0; private fpsN = 0;
   private coarse = matchMedia('(pointer: coarse)').matches;
+  /** 친구와 함께하기: 매 프레임 내 위치를 보내고 친구 괴수를 움직인다 */
+  coopTick: ((dt: number) => void) | null = null;
 
   constructor(canvas: HTMLCanvasElement, overlay: HTMLElement) {
     this.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -189,6 +191,7 @@ export class Game {
       this.comboT -= sdt; if (this.comboT <= 0) this.combo = 0;
       this.prog.s.playTime += dt; this.saveT += dt; if (this.saveT > CFG.autosaveSec) { this.saveT = 0; this.save(); }
     }
+    this.coopTick?.(dt);
     this.fx.update(sdt); this.cam.cam.updateMatrixWorld(); this.text.update(dt, this.cam.cam);
     const fog = this.scene.fog as T.Fog, far = this.viewFar; fog.far += (far - fog.far) * Math.min(1, dt); fog.near = fog.far * .35;
     this.env.update(dt, this.cam.cam.position, P.x, P.z, P.H, this.dim);

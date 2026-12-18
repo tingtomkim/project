@@ -7,7 +7,7 @@ import { persist, save } from '../save/SaveManager';
 import { chips, esc, look } from './Play';
 import { thumb } from './Thumbs';
 
-export interface App { pause(): void; start(): void; resume(): void; menu(): void; again(): void; quality(): void; theme(): void; unpause(): void; quit(): void }
+export interface App { friends(): void; pause(): void; start(): void; resume(): void; menu(): void; again(): void; quality(): void; theme(): void; unpause(): void; quit(): void }
 type Back = () => void;
 
 /** 메뉴·설정·도감·상점·도움말·결과 화면 */
@@ -26,10 +26,10 @@ export class Screens {
   menu() {
     const can = !!save.game;
     this.mount('menu', `<div class="title"><p>사라진 공룡 알의 비밀</p><h1><span>공룡</span><span>탐정단</span></h1><small>Dino Detective</small></div>
-      <nav><button class="btn big" data-a="start">🔍 게임 시작</button>${can ? '<button class="btn" data-a="resume">▶ 이어하기</button>' : ''}
+      <nav><button class="btn big" data-a="start">🔍 게임 시작</button><button class="btn" data-a="friends">👫 친구와 함께하기</button>${can ? '<button class="btn" data-a="resume">▶ 이어하기</button>' : ''}
       <button class="btn" data-a="dex">📖 도감</button><button class="btn" data-a="shop">🎒 탐정 가게</button><button class="btn" data-a="help">❓ 도움말</button><button class="btn" data-a="set">⚙️ 설정</button></nav>
       <div class="rec">🏅 해결한 사건 ${save.solved} · ⭐ ${save.stars} · ${this.coins()}${save.best > 1 ? ` · 🔥 최고 연속 ${save.best}` : ''}</div>`, {
-      start: () => this.setup(), resume: () => this.app.resume(), dex: () => this.dex(() => this.menu()), shop: () => this.shop(), help: () => this.help(() => this.menu()), set: () => this.settings(() => this.menu()),
+      start: () => this.setup(), friends: () => this.app.friends(), resume: () => this.app.resume(), dex: () => this.dex(() => this.menu()), shop: () => this.shop(), help: () => this.help(() => this.menu()), set: () => this.settings(() => this.menu()),
     });
   }
   setup() {

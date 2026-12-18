@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { leaveFriends } from '../net/monsterCoop';
 import type { Game } from '../game/core/Game';
 import { STAGES } from '../data/config';
 import { saves } from '../game/save/SaveManager';
@@ -55,7 +56,7 @@ function Pause({ game }: { game: Game }) {
           <button className="btn" onClick={() => setMaps(true)}>마을 이동</button>
           <button className="btn" onClick={() => setUI({ bookOpen: true })}>글자 도감</button>
           <button className="btn" onClick={() => setUI({ settingsOpen: true })}>설정</button>
-          <button className="btn ghost" onClick={() => { saves.save(); game.toMenu(); setUI({ rev: getUI().rev + 1 }); }}>저장하고 나가기</button>
+          <button className="btn ghost" onClick={() => { saves.save(); leaveFriends(game); game.toMenu(); setUI({ rev: getUI().rev + 1 }); }}>저장하고 나가기</button>
         </>}
       </div>
     </div>

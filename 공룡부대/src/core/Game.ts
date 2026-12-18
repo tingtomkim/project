@@ -17,6 +17,9 @@ import { GameState } from './GameState';
 import { Input } from './Input';
 import { Run, type RunDeps } from './Run';
 import type { SpawnEvent } from '../world/LevelDirector';
+import { openTogether, type Together } from '../net/together';
+import { nameTag } from '../net/nametag';
+import type { Sprite } from 'three';
 
 const MENU_SPEED = 5;
 
@@ -65,6 +68,7 @@ export class Game {
     this.audio.enabled = this.save.data.settings.sound;
     this.ui = new UIManager(uiRoot, {
       start: () => this.startRun(),
+      friends: () => this.friends(),
       pause: () => this.pause(),
       resume: () => this.resume(),
       restart: () => this.startRun(),
@@ -144,6 +148,45 @@ export class Game {
     this.timer.update(); // 멈춰 있던 시간 버리기
   }
 
+  // ───────── 친구와 함께하기: 같은 정글을 함께 달리고, 친구 티라노가 옆 줄에서 달린다. 점수로 순위 ─────────
+  private coop: Together | null = null;
+  private pals = new Map<string, { a: DinoActor; tag: Sprite; x: number; y: number; d: number; to: { d: number; y: number }; lane: number }>();
+  private friends(): void {
+    this.leaveCoop();
+    this.coop = openTogether({
+      game: 'dino-squad', title: '공룡 부대', startText: '🦖 함께 달리기!', scoreName: '점',
+      onStart: t => {
+        this.coop = t; document.body.classList.add('coop'); this.startRun();
+        t.onFriend = (f, id) => this.setPal(id, f ? f.st : null, f ? `${f.face} ${f.name}` : '');
+        t.onBackToLobby = () => { this.clearPals(); this.toMenu(true); };
+      },
+      onExit: () => { this.coop = null; document.body.classList.remove('coop'); this.toMenu(); },
+    });
+  }
+  private leaveCoop(): void { this.coop?.leave(); this.coop = null; document.body.classList.remove('coop'); this.clearPals(); }
+  private setPal(id: string, st: { d: number; y: number } | null, label: string): void {
+    let p = this.pals.get(id);
+    if (!st) { if (p) { p.a.dispose(); p.tag.removeFromParent(); this.pals.delete(id); } return; }
+    if (!p) {
+      const a = new DinoActor(speciesById('trex'), this.assets, { scale: CONFIG.player.scale * 0.9 }), tag = nameTag(label, '#ffce3a', 1.6);
+      a.play('Run', 0); this.scene.add(a.root, tag);
+      p = { a, tag, x: 0, y: st.y, d: st.d, to: st, lane: [-3.2, 3.2, -6][this.pals.size % 3] }; this.pals.set(id, p);
+    }
+    p.to = st;
+  }
+  private clearPals(): void { for (const id of [...this.pals.keys()]) this.setPal(id, null, ''); }
+  private stepPals(dt: number): void {
+    const run = this.run; if (!run || !this.coop) return;
+    const me = run.stats.distance;
+    this.coop.pl({ d: me, y: run.player.y, s: this.state.score() });
+    for (const p of this.pals.values()) {
+      const k = Math.min(1, dt * 6); p.d += (p.to.d - p.d) * k; p.y += (p.to.y - p.y) * k;
+      const x = run.player.x + Math.max(-14, Math.min(34, p.d - me));
+      p.a.root.position.set(x, p.y, p.lane); p.a.update(dt);
+      p.tag.position.set(x, p.y + 5.2, p.lane);
+    }
+  }
+
   pause(): void {
     if (this.state.phase !== 'playing') return;
     this.state.setPhase('paused');
@@ -160,7 +203,8 @@ export class Game {
     this.timer.update(); // 멈춰 있던 시간은 버린다
   }
 
-  toMenu(): void {
+  toMenu(keepCoop = false): void {
+    if (!keepCoop) this.leaveCoop();
     this.disposeRun();
     this.particles.clear();
     this.text.clear();
@@ -212,6 +256,7 @@ export class Game {
     this.ui.setHud(false);
     this.ui.showResult({ cleared: st.cleared, stats: st, score, newBest, totalGold: data.gold });
     this.state.setPhase('result');
+    this.coop?.finish(score, st.cleared ? '🎉 클리어!' : `${Math.floor(st.distance)}m`);
     this.needsRender = true;
   }
 
@@ -276,6 +321,7 @@ export class Game {
     this.rig.update(dt, run.player.x, run.player.y);
     this.text.update(dt, scroll, this.size.w, this.size.h);
     this.ui.updateHud(run.stats, run.length);
+    this.stepPals(dt);
     this.needsRender = true;
     if (run.done && this.state.phase === 'playing') this.finishRun();
   }

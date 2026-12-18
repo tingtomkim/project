@@ -153,4 +153,6 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .rescued { display: flex; flex-wrap: wrap; gap: calc(var(--u) * .6); justify-content: center; margin-bottom: calc(var(--u) * 1); min-height: calc(var(--u) * 2); }
 .rescued img { width: calc(var(--u) * 8); height: calc(var(--u) * 8); border-radius: 50%; background: #d6efc7; border: 2px solid #a5d6a7; }
 
+/* 친구와 함께하기 중에는 혼자 다시 시작하지 않는다 */
+body.coop [data-act="restart"] { display: none; }
 #fps { position: absolute; right: calc(var(--u) * 1); bottom: calc(var(--u) * 1); font: 12px monospace; color: #fff; background: #0008; padding: 2px 6px; border-radius: 4px; }

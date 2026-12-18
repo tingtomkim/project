@@ -3,7 +3,10 @@ import { SceneManager } from './SceneManager.js';
 import { CameraController } from './CameraController.js';
 import { InputManager } from './InputManager.js';
 import { assets } from './AssetManager.js';
-import { save, persist } from './SaveManager.js';
+import { save, persist, newRun, holdSave, releaseSave } from './SaveManager.js';
+import { openTogether } from '../net/together.ts';
+import { nameTag } from '../net/nametag.ts';
+import { CavemanModel } from '../player/CavemanModel.js';
 import { playMusic, suspendAudio, unlockAudio, audio, applyVolume } from './AudioManager.js';
 import { ParticleManager } from '../effects/ParticleManager.js';
 import { HitEffect } from '../effects/HitEffect.js';
@@ -89,7 +92,51 @@ export class Game {
     this.hud.secShown = this.world.section(this.player.x).name;
     if (save.checkpoint === 0) this.hud.hint('start', '음식을 모으며 오른쪽 끝의 가족 동굴까지 가요');
   }
-  toTitle() { this.save.hp = this.player.health.hp; persist(); this.state = 'title'; this.dirty = true; this.build(); this.menu.title(); this.titleCam(); this.hud.el.hidden = true; }
+  // ── 친구와 함께하기: 같은 정글에서 함께 출발해 가족 동굴까지 누가 음식을 많이 가져가나 ──
+  friends() {
+    unlockAudio(); this.menu.close();
+    openTogether({
+      game: 'caveman', title: '돌아온 원시인', startText: '🦴 함께 모험 시작!', scoreName: '점',
+      onStart: (t) => this.startCoop(t), onExit: () => { this.endCoop(); this.menu.title(); },
+    });
+  }
+  startCoop(t) {
+    this.endCoop(); this.coop = t; this.ghosts = new Map();
+    holdSave(); newRun(); this.start(true);
+    this.hud.banner('👫 친구와 함께!', '음식을 많이 모아 가족 동굴로 가요', 3);
+    t.onFriend = (f, id) => {
+      let g = this.ghosts.get(id);
+      if (!f || !f.st) { if (g) { this.scene.remove(g.m.root); this.ghosts.delete(id); } return; }
+      if (!g) {
+        const m = new CavemanModel('man'), tag = nameTag(`${f.face} ${f.name}`); tag.position.y = 2.6; m.root.add(tag);
+        m.root.position.set(f.st.x, f.st.y, -1.3); this.scene.add(m.root);
+        g = { m, x: f.st.x, y: f.st.y, yaw: Math.PI / 2, t: 0, st: '' }; this.ghosts.set(id, g);
+      }
+      g.to = f.st;
+    };
+    t.onBackToLobby = () => this.endCoop(true);
+  }
+  /** 친구 판 끝: 맡겨 둔 혼자 하기 기록으로 돌아간다 */
+  endCoop(silent) {
+    if (!this.coop) return;
+    this.coop = null;
+    for (const g of this.ghosts?.values() ?? []) this.scene.remove(g.m.root); this.ghosts = null;
+    releaseSave(); this.state = 'title'; this.dirty = true; this.build(); this.titleCam(); this.hud.el.hidden = true;
+    if (silent) this.menu.close();
+  }
+  coopFrame(dt) {
+    const t = this.coop, p = this.player; if (!t) return;
+    if (this.state === 'play' || this.state === 'dead' || this.state === 'paused') t.pl({ x: p.riding ? p.riding.x : p.x, y: p.riding ? p.riding.y : p.y, f: p.face, a: p.state, s: p.inventory.familyScore });
+    for (const g of this.ghosts.values()) {
+      const to = g.to; if (!to) continue;
+      const k = Math.min(1, dt * 10); g.x += (to.x - g.x) * k; g.y += (to.y - g.y) * k;
+      g.yaw += ((to.f > 0 ? Math.PI / 2 : -Math.PI / 2) - g.yaw) * Math.min(1, dt * 12);
+      if (to.a !== g.st) { g.st = to.a; g.t = 0; } else g.t += dt;
+      g.m.root.position.set(g.x, g.y, -1.3); g.m.root.rotation.y = g.yaw;
+      g.m.update(dt, { state: g.st === 'ride' ? 'run' : (g.st || 'idle'), t: g.t, speed: 1, vy: 0, attack: null });
+    }
+  }
+  toTitle() { if (this.coop) { this.coop.leave(); this.endCoop(); this.menu.title(); return; } this.save.hp = this.player.health.hp; persist(); this.state = 'title'; this.dirty = true; this.build(); this.menu.title(); this.titleCam(); this.hud.el.hidden = true; }
   pause(v) {
     if (v && this.state === 'play') { this.state = 'paused'; this.menu.pause(); sfx('ui'); }
     else if (!v && this.state === 'paused') { this.state = 'play'; this.menu.close(); this.input.reset(); }
@@ -143,6 +190,7 @@ export class Game {
     const p = this.player;
     this.cam.update(dt, p.riding ? { x: p.riding.x, y: p.riding.y } : p, p.face, p.riding ? p.riding.vx : p.vx, !!p.riding);
     this.sm.follow(this.cam.pos.x, Math.max(0, this.cam.pos.y - 3));
+    if (this.coop) this.coopFrame(dt);
     this.hitfx.update(dt, this.sm.camera);
     this.sm.render();
   }

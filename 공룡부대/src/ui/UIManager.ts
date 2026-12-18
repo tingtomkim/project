@@ -5,6 +5,7 @@ import type { SaveData, Settings, UpgradeId } from '../save/SaveManager';
 export type ScreenId = 'loading' | 'menu' | 'dex' | 'upgrade' | 'settings' | 'pause' | 'result' | 'none';
 
 export interface UIActions {
+  friends(): void;
   start(): void;
   pause(): void;
   resume(): void;
@@ -74,6 +75,7 @@ export class UIManager {
     if (btn.dataset.upgrade) return this.act.buyUpgrade(btn.dataset.upgrade as UpgradeId);
     switch (a) {
       case 'start': this.act.start(); break;
+      case 'friends': this.act.friends(); break;
       case 'pause': this.act.pause(); break;
       case 'resume': this.act.resume(); break;
       case 'restart': this.act.restart(); break;

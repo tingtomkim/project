@@ -36,12 +36,13 @@ export class GameMenu {
       <div class="btns">
         ${cont ? `<button class="btn big" data-a="cont">▶ 이어하기 <small>체크포인트 ${save.checkpoint + 1}</small></button>` : ''}
         <button class="btn ${cont ? '' : 'big'}" data-a="new">${cont ? '처음부터' : '▶ 모험 시작'}</button>
+        <button class="btn" data-a="friends">👫 친구와 함께하기</button>
         <div class="row"><button class="btn" data-a="howto">조작법</button><button class="btn" data-a="dex">공룡 도감</button><button class="btn" data-a="set">설정</button></div>
       </div>
       ${save.cleared ? `<p class="best">🏆 클리어 ${save.cleared}번 · 최고 식량 점수 ${save.bestFood} · 최고 엔딩 ${save.bestEnding}</p>` : ''}`, 'title');
     playMusic('title');
     this.bind({
-      cont: () => this.g.start(false),
+      cont: () => this.g.start(false), friends: () => this.g.friends(),
       new: () => { if (cont && !this.sure) { this.sure = true; this.el.querySelector('[data-a=new]').textContent = '정말 처음부터? 한 번 더 누르기'; return; } this.sure = false; newRun(); this.g.start(true); },
       howto: () => this.howto(() => this.title()), set: () => this.settings(() => this.title()), dex: () => this.dex(() => this.title()),
     });
@@ -91,5 +92,7 @@ export class GameMenu {
       <div class="btns"><button class="btn big" data-a="again">🔁 다시 모험하기</button><button class="btn" data-a="title">타이틀로</button></div>`, 'ending');
     save.finished = true; persist();
     this.bind({ again: () => { newRun(); this.g.start(true); }, title: () => this.g.toTitle() });
+    // 친구와 함께: 내 점수를 알리고 함께한 순위를 본다
+    if (this.g.coop) { this.el.querySelector('[data-a=again]').hidden = true; this.g.coop.finish(score, `엔딩 ${e.id}`); }
   }
 }

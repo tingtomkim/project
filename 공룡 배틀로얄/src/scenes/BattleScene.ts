@@ -4,7 +4,9 @@ import { DinosaurModel, newAnim } from '../characters/DinosaurModel';
 import { SKINS, skinTier } from '../characters/Skins';
 import { Input } from '../core/input';
 import { sharedMat } from '../core/geo';
-import { TAU, clamp, damp, pick, rand } from '../core/util';
+import { TAU, angDiff, clamp, damp, pick, rand } from '../core/util';
+import { speciesById } from '../characters/DinosaurData';
+import { nameTag } from '../net/nametag';
 import { EffectSystem } from '../effects/EffectSystem';
 import { CFG, bodyR, growth, type Difficulty, type MapId } from '../game/GameConfig';
 import type { Dino, Ev, Food } from '../game/GameState';
@@ -94,6 +96,7 @@ export class BattleScene {
     }
     for (const e of w.drain()) this.handle(e);
     for (const v of this.views) v.update(dt);
+    this.updatePals(dt);
     this.updateFoods(dt); this.hz.update(dt); this.updateBolts(dt); this.fx.update(dt);
     if (w.over) this.celebrate(dt);
     this.updateCamera(dt); this.map.update(dt, w.zone, this.cx, this.cz, this.zoom);
@@ -209,7 +212,28 @@ export class BattleScene {
     c.save(); c.translate(px, py); c.rotate(a); c.beginPath(); c.moveTo(15, 0); c.lineTo(-9, -11); c.lineTo(-4, 0); c.lineTo(-9, 11); c.closePath(); c.lineWidth = 5; c.strokeStyle = '#10262b'; c.stroke(); c.fillStyle = color; c.fill(); c.restore();
     this.text(label, px - Math.cos(a) * 26, py - Math.sin(a) * 22, 14, color);
   }
+  // ── 친구와 함께하기: 친구 공룡 (각자 자기 섬에서 싸우고, 여기서는 이름표를 단 모습만 보인다) ──
+  private pals = new Map<string, { m: DinosaurModel; a: ReturnType<typeof newAnim>; x: number; z: number; yaw: number; size: number; to: any; tag: THREE.Sprite }>();
+  setFriend(id: string, st: any | null, label = '') {
+    let f = this.pals.get(id);
+    if (!st || st.al === 0) { if (f) { f.m.dispose(); f.tag.removeFromParent(); this.pals.delete(id); } return; }
+    if (!f || f.m.sp.id !== st.sp) {
+      if (f) { f.m.dispose(); f.tag.removeFromParent(); }
+      const m = new DinosaurModel(speciesById(String(st.sp))), tag = nameTag(label); this.scene.add(m.root, tag);
+      f = { m, a: newAnim(), x: st.x, z: st.z, yaw: st.y, size: growth(st.l || 1), to: st, tag }; this.pals.set(id, f);
+    }
+    f.to = st;
+  }
+  private updatePals(dt: number) {
+    for (const f of this.pals.values()) {
+      const t = f.to, k = Math.min(1, dt * 8); f.x += (t.x - f.x) * k; f.z += (t.z - f.z) * k; f.yaw += angDiff(f.yaw, t.y) * k; f.size = damp(f.size, growth(t.l || 1), 5, dt);
+      f.m.setSkin(skinTier(t.l || 1)); f.a.move = t.m || 0; f.a.run = (t.m || 0) > 0.8; f.m.animate(dt, f.a);
+      const y = this.world.map.height(f.x, f.z), s = f.m.sp.scale * f.size; f.m.root.position.set(f.x, y, f.z); f.m.root.rotation.y = f.yaw; f.m.root.scale.setScalar(s);
+      f.tag.position.set(f.x, y + f.m.rig.height * s + 1.4, f.z);
+    }
+  }
   dispose() {
+    for (const id of [...this.pals.keys()]) this.setFriend(id, null);
     this.gone = true; this.input.dispose(); this.hud.dispose(); this.map.dispose(); this.hz.dispose(); for (const v of this.views) v.dispose(); for (const m of this.foods.values()) m.dispose(); this.discs.dispose(); this.ctx.clearRect(0, 0, this.w, this.h);
   }
 }
