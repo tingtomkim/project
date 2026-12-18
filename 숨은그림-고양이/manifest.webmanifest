@@ -1,0 +1,12 @@
+{
+  "name": "고양이의 하루 - 숨은그림찾기",
+  "short_name": "고양이의 하루",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fff4ea",
+  "theme_color": "#ffd9b8",
+  "icons": [
+    { "src": "assets/images/ch1_full_cat.png", "sizes": "640x640", "type": "image/png", "purpose": "any" }
+  ]
+}
