@@ -40,6 +40,7 @@ export class Geo {
   }
   get empty() { return this.list.length === 0; }
   build() {
+    if (!this.list.length) return new THREE.BufferGeometry(); // 아무것도 없는 배경(예: 잎 없는 화산)
     const g = mergeGeometries(this.list);
     for (const x of this.list) x.dispose();
     this.list = [];

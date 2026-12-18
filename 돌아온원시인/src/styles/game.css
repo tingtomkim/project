@@ -128,3 +128,13 @@ kbd{display:inline-block;min-width:1.6em;padding:1px 6px;margin:0 1px;border:2px
 .ending p{margin:0;font-size:19px}
 .stats{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.stats div{display:flex;flex-direction:column;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:6px 14px}.stats b{font-size:28px}.stats small{font-size:12px}
 .ends span{display:inline-block;width:30px;height:30px;line-height:26px;border:3px solid var(--ink);border-radius:50%;margin:0 2px;opacity:.35}.ends span.on{opacity:1;background:var(--sun)}.ends small{display:block;opacity:.7;font-size:13px}
+
+/* 스테이지 고르기 */
+.stages{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.stg{position:relative;border:3px solid var(--ink);border-radius:12px;background:#fff;box-shadow:0 3px 0 var(--ink);padding:4px 0 2px;display:flex;flex-direction:column;align-items:center;color:var(--ink);cursor:pointer}
+.stg i{font-style:normal;font-size:22px;line-height:1.1}.stg b{font-size:13px}
+.stg.on{background:var(--sun);transform:translateY(-2px)}
+.stg.lock{background:#d9d4cc;opacity:.75}
+.stg u{position:absolute;top:-8px;right:-6px;text-decoration:none;background:#ff7b25;color:#fff;border:2px solid var(--ink);border-radius:8px;font-size:11px;padding:0 4px}
+.stg.shake{animation:stgShake .35s}
+@keyframes stgShake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}

@@ -13,6 +13,9 @@ const STYLE = {
   rock: { top: 0x7fae4a, top2: 0x98c15c, side: 0x8a8580, side2: 0x6c6862, stone: 0xa09a92 },
   cave: { top: 0x5a4c44, top2: 0x6b5a50, side: 0x3e3330, side2: 0x2e2624, stone: 0x5d524c },
   sand: { top: 0xd9c28a, top2: 0xe6d29c, side: 0xa77d4f, side2: 0x8a6440, stone: 0x9a8b78 },
+  ash: { top: 0x5b4f4a, top2: 0x6e605a, side: 0x3d3532, side2: 0x2b2523, stone: 0x4a403c },
+  snow: { top: 0xf4f8fb, top2: 0xe2edf5, side: 0x8a8f9a, side2: 0x6c717c, stone: 0xb5bcc6 },
+  canyon: { top: 0xc8844e, top2: 0xd8955e, side: 0xa0603a, side2: 0x80482a, stone: 0xb07050 },
 };
 
 export class Platform {

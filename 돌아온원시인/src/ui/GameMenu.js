@@ -4,12 +4,13 @@ import { sfx } from '../audio/SoundManager.js';
 import { DINOSAURS } from '../dinosaurs/DinosaurConfig.js';
 import { MELEE } from '../weapons/WeaponConfig.js';
 import { ENDINGS } from '../world/FamilyCave.js';
+import { STAGES } from '../world/stages.js';
 
 /** 타이틀·일시정지·설정·조작법·쓰러짐·엔딩 화면 */
 const HOWTO = `
   <table class="keys">
     <tr><th>이동</th><td><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd></td><th>달리기</th><td><kbd>Shift</kbd></td></tr>
-    <tr><th>점프</th><td><kbd>Space</kbd> (두 번: 이중 점프)</td><th>구르기</th><td><kbd>L</kbd></td></tr>
+    <tr><th>점프</th><td><kbd>Space</kbd> (두 번: 이중 점프 · 공룡 탔을 땐 한 번)</td><th>구르기</th><td><kbd>L</kbd></td></tr>
     <tr><th>근접 공격</th><td><kbd>J</kbd></td><th>던지기</th><td><kbd>K</kbd></td></tr>
     <tr><th>줍기·탑승</th><td><kbd>E</kbd></td><th>무기 바꾸기</th><td><kbd>Q</kbd> / <kbd>1</kbd>~<kbd>5</kbd></td></tr>
     <tr><th>덩굴 타기</th><td><kbd>W</kbd> / <kbd>↑</kbd></td><th>발판 내려가기</th><td><kbd>S</kbd> + <kbd>Space</kbd></td></tr>
@@ -20,6 +21,7 @@ const HOWTO = `
     <li>공룡을 타면 <kbd>J</kbd> 로 공룡 기술을 써요. 트리케라톱스는 <b>돌진</b>으로 큰 바위를 부숴요.</li>
     <li>맞으면 모은 음식이 튕겨 나가요. 사라지기 전에 다시 주워요!</li>
     <li>음식을 많이 가져갈수록 가족이 더 기뻐해요.</li>
+    <li>가족 동굴에 도착하면 다음 스테이지가 열려요. 스테이지는 모두 ${STAGES.length}개!</li>
   </ul>`;
 export class GameMenu {
   constructor(game, root) {
@@ -30,12 +32,15 @@ export class GameMenu {
   bind(map) { this.el.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => { unlockAudio(); sfx('ui'); map[b.dataset.a]?.(b); })); }
 
   title() {
-    const cont = save.started && !save.finished;
+    const cont = save.started && !save.finished, max = save.stageMax | 0;
+    this.pick = Math.min(this.pick ?? max, max);
+    const pk = STAGES[this.pick];
     this.open(`
       <div class="logo"><small>THE RETURN OF CAVEMAN</small><h1>돌아온 원시인</h1><p>멀리 사냥을 떠났던 원시인이 아내와 아기가 기다리는 동굴로 돌아가요!</p></div>
       <div class="btns">
-        ${cont ? `<button class="btn big" data-a="cont">▶ 이어하기 <small>체크포인트 ${save.checkpoint + 1}</small></button>` : ''}
-        <button class="btn ${cont ? '' : 'big'}" data-a="new">${cont ? '처음부터' : '▶ 모험 시작'}</button>
+        ${cont ? `<button class="btn big" data-a="cont">▶ 이어하기 <small>${(save.stage | 0) + 1}. ${STAGES[save.stage | 0]?.name ?? ''} · 체크포인트 ${save.checkpoint + 1}</small></button>` : ''}
+        <div class="stages">${STAGES.map((s, i) => `<button class="stg ${i === this.pick ? 'on' : ''} ${i > max ? 'lock' : ''}" data-a="stage" data-v="${i}" title="${s.name}"><i>${i > max ? '🔒' : s.icon}</i><b>${i + 1}</b>${save.stageBest?.[i] ? `<u>${save.stageBest[i]}</u>` : ''}</button>`).join('')}</div>
+        <button class="btn ${cont ? '' : 'big'}" data-a="new">${cont ? `새로 시작 <small>${this.pick + 1}. ${pk.name}</small>` : `▶ 모험 시작 <small>${this.pick + 1}. ${pk.name}</small>`}</button>
         <button class="btn" data-a="friends">👫 친구와 함께하기</button>
         <div class="row"><button class="btn" data-a="howto">조작법</button><button class="btn" data-a="dex">공룡 도감</button><button class="btn" data-a="set">설정</button></div>
       </div>
@@ -43,7 +48,8 @@ export class GameMenu {
     playMusic('title');
     this.bind({
       cont: () => this.g.start(false), friends: () => this.g.friends(),
-      new: () => { if (cont && !this.sure) { this.sure = true; this.el.querySelector('[data-a=new]').textContent = '정말 처음부터? 한 번 더 누르기'; return; } this.sure = false; newRun(); this.g.start(true); },
+      stage: (b) => { const i = +b.dataset.v; if (i > max) { this.g.hud?.toast?.('앞 스테이지를 깨면 열려요'); b.classList.add('shake'); setTimeout(() => b.classList.remove('shake'), 400); return; } this.pick = i; this.sure = false; this.title(); },
+      new: () => { if (cont && !this.sure) { this.sure = true; this.el.querySelector('[data-a=new]').textContent = '진행 중인 모험을 지울까요? 한 번 더 누르기'; return; } this.sure = false; newRun(this.pick); this.g.start(true); },
       howto: () => this.howto(() => this.title()), set: () => this.settings(() => this.title()), dex: () => this.dex(() => this.title()),
     });
   }
@@ -83,16 +89,17 @@ export class GameMenu {
     this.bind({ go: () => { this.close(); this.g.respawn(); } });
   }
   ending(e, score, n) {
+    const si = save.stage | 0, next = this.g.coop ? null : STAGES[si + 1];
     const others = ENDINGS.map((x) => `<span class="${x.id === e.id ? 'on' : ''}">${x.id}</span>`).join('');
     const t = Math.round(this.g.playTime);
     this.open(`
-      <div class="end-${e.id}"><small>ENDING ${e.id}</small><h1>${e.title}</h1><p>${e.line}</p></div>
+      <div class="end-${e.id}"><small>STAGE ${si + 1} · ENDING ${e.id}</small><h1>${e.title}</h1><p>${e.line}</p></div>
       <div class="stats"><div><b>${n}</b><small>가져온 음식</small></div><div><b>${score}</b><small>식량 점수</small></div><div><b>${save.tamed.length}</b><small>길들인 공룡</small></div><div><b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</b><small>걸린 시간</small></div></div>
       <p class="ends">엔딩 ${others} <small>음식 15점 이상 B · 45점 이상 A</small></p>
-      <div class="btns"><button class="btn big" data-a="again">🔁 다시 모험하기</button><button class="btn" data-a="title">타이틀로</button></div>`, 'ending');
+      <div class="btns">${next ? `<button class="btn big" data-a="next">▶ 다음 스테이지 <small>${si + 2}. ${next.icon} ${next.name}</small></button>` : '<p class="best">🎉 모든 스테이지를 깼어요!</p>'}<button class="btn ${next ? '' : 'big'}" data-a="again">🔁 이 스테이지 다시</button><button class="btn" data-a="title">타이틀로</button></div>`, 'ending');
     save.finished = true; persist();
-    this.bind({ again: () => { newRun(); this.g.start(true); }, title: () => this.g.toTitle() });
+    this.bind({ next: () => { this.pick = si + 1; newRun(si + 1); this.g.start(true); }, again: () => { newRun(si); this.g.start(true); }, title: () => this.g.toTitle() });
     // 친구와 함께: 내 점수를 알리고 함께한 순위를 본다
-    if (this.g.coop) { this.el.querySelector('[data-a=again]').hidden = true; this.g.coop.finish(score, `엔딩 ${e.id}`); }
+    if (this.g.coop) { for (const k of ['again', 'next']) { const b = this.el.querySelector(`[data-a=${k}]`); if (b) b.hidden = true; } this.g.coop.finish(score, `엔딩 ${e.id}`); }
   }
 }

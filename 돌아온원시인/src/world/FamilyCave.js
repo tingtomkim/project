@@ -1,3 +1,4 @@
+import { STAGES } from './stages.js';
 import * as THREE from 'three';
 import { Geo, mesh, glowMat } from '../core/Geo.js';
 import { CavemanModel } from '../player/CavemanModel.js';
@@ -128,6 +129,10 @@ export class FamilyCave {
   finish() {
     const g = this.game, e = this.end;
     save.cleared = (save.cleared ?? 0) + 1; save.bestFood = Math.max(save.bestFood ?? 0, this.score);
+    // 스테이지 클리어: 다음 스테이지가 열린다
+    const si = save.stage | 0, rk = { A: 3, B: 2, C: 1 };
+    save.stageMax = Math.min(STAGES.length - 1, Math.max(save.stageMax | 0, si + 1));
+    save.stageBest = save.stageBest ?? {}; if (!save.stageBest[si] || rk[e.id] > rk[save.stageBest[si]]) save.stageBest[si] = e.id;
     const rank = { A: 3, B: 2, C: 1 }; if (!save.bestEnding || rank[e.id] > rank[save.bestEnding]) save.bestEnding = e.id;
     save.lastEnding = { id: e.id, score: this.score, foods: this.list.length, time: g.playTime };
     persist();

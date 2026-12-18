@@ -53,6 +53,8 @@ export class ParticleManager {
   sparkle(x, y, z, color = 0xfff2a8, n = 2, r = 0.8) { for (let i = 0; i < this.n(n); i++) this.spark.emit(x + rand(-r, r), y + rand(-r, r) * 0.6, z + rand(-r, r) * 0.5, 0, rand(0.3, 1), 0, rand(0.5, 0.9), rand(0.08, 0.16), color, 0, 1); }
   fire(x, y, z, n = 2, s = 1) { for (let i = 0; i < this.n(n); i++) this.spark.emit(x + rand(-0.15, 0.15) * s, y, z + rand(-0.15, 0.15) * s, rand(-0.3, 0.3), rand(1.2, 2.4) * s, 0, rand(0.3, 0.6), rand(0.1, 0.2) * s, pick([0xffb703, 0xfb8500, 0xffd60a, 0xe85d04]), 1, 1); }
   splash(x, y, z, n = 16) { for (let i = 0; i < this.n(n); i++) this.puff.emit(x + rand(-0.5, 0.5), y, z + rand(-0.4, 0.4), rand(-2.5, 2.5), rand(3, 7), rand(-1, 1), rand(0.5, 0.9), rand(0.15, 0.3), pick([0xbfe8ff, 0xffffff, 0x8fd3ff]), -16, 0.5); }
+  /** 내리는 눈송이 */
+  snow(x, y, z, n = 1) { for (let i = 0; i < this.n(n); i++) this.spark.emit(x + rand(-2, 2), y, z + rand(-1, 1), rand(-0.4, 0.4), rand(-1.4, -0.8), 0, rand(4, 6), rand(0.06, 0.12), 0xffffff, 0, 0.2); }
   leaves(x, y, z, n = 1) { for (let i = 0; i < this.n(n); i++) this.chunk.emit(x + rand(-2, 2), y, z + rand(-1, 1), rand(-0.6, 0.6), rand(-0.6, -0.2), 0, rand(3, 5), rand(0.08, 0.14), pick([0x7cb342, 0x9ccc65, 0x558b2f, 0xc5e1a5]), -0.5, 1.5); }
   update(dt) { for (const p of this.pools) p.update(dt); }
 }

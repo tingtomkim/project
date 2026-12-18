@@ -6,6 +6,8 @@ import { sfx } from '../audio/SoundManager.js';
  * 코요테 타임(발판 끝에서 살짝 늦게 눌러도 점프)과 점프 입력 버퍼, 길게 누르면 더 높이 뜀.
  */
 const WALK = 4.6, RUN = 7.6, GRAV = 32, JUMP = 12.4, JUMP2 = 10.6, MAXFALL = -22;
+/** 공룡을 탔을 때도 원시인과 똑같이 뛴다 (2단 점프는 없음) */
+export const JUMP_PHYS = { GRAV, JUMP, MAXFALL };
 export class PlayerController {
   constructor(p) { this.p = p; this.coyote = 0; this.buffer = 0; this.jumps = 0; this.runHold = 0; this.stepT = 0; }
   update(dt) {

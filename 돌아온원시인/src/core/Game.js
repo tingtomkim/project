@@ -11,7 +11,7 @@ import { playMusic, suspendAudio, unlockAudio, audio, applyVolume } from './Audi
 import { ParticleManager } from '../effects/ParticleManager.js';
 import { HitEffect } from '../effects/HitEffect.js';
 import { WorldManager } from '../world/WorldManager.js';
-import { JUNGLE } from '../world/JungleWorld.js';
+import { STAGES, stageOf } from '../world/stages.js';
 import { FamilyCave } from '../world/FamilyCave.js';
 import { ItemManager } from '../items/ItemManager.js';
 import { FoodDropSystem } from '../items/FoodDropSystem.js';
@@ -62,13 +62,14 @@ export class Game {
     this.hud?.dispose(); this.hitfx?.clear(); this.hitfx?.layer.remove();
     this.fx = new ParticleManager(this.scene); this.hitfx = new HitEffect(this.scene, this.ui);
     if (this.sm.quality === 'low') this.fx.budget = 0.5;
-    this.world = new WorldManager(this, JUNGLE); this.world.build();
-    this.items = new ItemManager(this); this.items.taken = new Set(save.taken ?? []); this.items.build(JUNGLE);
+    const S = this.stage = stageOf(save.stage);
+    this.world = new WorldManager(this, S); this.world.build();
+    this.items = new ItemManager(this); this.items.taken = new Set(save.taken ?? []); this.items.build(S);
     this.drops = new FoodDropSystem(this); this.weapons = new WeaponManager(this);
     this.dinos = new DinosaurManager(this); this.mount = new DinosaurMount(this);
     this.player = new Player(this);
-    this.dinos.build(JUNGLE);
-    this.family = new FamilyCave(this, JUNGLE.family); this.family.build();
+    this.dinos.build(S);
+    this.family = new FamilyCave(this, S.family); this.family.build();
     // 저장된 진행: 부순 바위, 보스, 체크포인트
     for (const s of this.world.solids) if (s.kind === 'boulder' && (save.boulders ?? []).includes(s.x0)) { s.alive = false; this.scene.remove(s.mesh); }
     if (save.bossDown) this.openBossGate(true);
@@ -88,7 +89,8 @@ export class Game {
     if (fresh || this.dirty) this.build();
     this.dirty = true; save.started = true; save.finished = false; persist();
     this.player.forceState = null; this.menu.close(); this.hud.el.hidden = false; this.state = 'play'; this.cam.cine = null; this.input.reset();
-    this.hud.banner(`📍 ${this.world.section(this.player.x).name}`, save.checkpoint === 0 ? '가족이 기다리는 동굴까지 돌아가요!' : '이어서 모험해요');
+    const n = STAGES.indexOf(this.stage) + 1;
+    this.hud.banner(save.checkpoint === 0 ? `${this.stage.icon} 스테이지 ${n} · ${this.stage.name}` : `📍 ${this.world.section(this.player.x).name}`, save.checkpoint === 0 ? '가족이 기다리는 동굴까지 돌아가요!' : `스테이지 ${n} 이어서 모험해요`);
     this.hud.secShown = this.world.section(this.player.x).name;
     if (save.checkpoint === 0) this.hud.hint('start', '음식을 모으며 오른쪽 끝의 가족 동굴까지 가요');
   }
@@ -97,12 +99,13 @@ export class Game {
     unlockAudio(); this.menu.close();
     openTogether({
       game: 'caveman', title: '돌아온 원시인', startText: '🦴 함께 모험 시작!', scoreName: '점',
-      onStart: (t) => this.startCoop(t), onExit: () => { this.endCoop(); this.menu.title(); },
+      options: { label: '스테이지', list: STAGES.map((s, i) => ({ id: String(i), name: `${s.icon} ${i + 1}. ${s.name}` })) },
+      onStart: (t, info) => this.startCoop(t, info), onExit: () => { this.endCoop(); this.menu.title(); },
     });
   }
-  startCoop(t) {
+  startCoop(t, info) {
     this.endCoop(); this.coop = t; this.ghosts = new Map();
-    holdSave(); newRun(); this.start(true);
+    holdSave(); newRun(+(info?.opt ?? 0) || 0); this.start(true);
     this.hud.banner('👫 친구와 함께!', '음식을 많이 모아 가족 동굴로 가요', 3);
     t.onFriend = (f, id) => {
       let g = this.ghosts.get(id);
@@ -227,7 +230,7 @@ export class Game {
   }
   /** 보스 등장 컷신 */
   boss(dt) {
-    const p = this.player, B = JUNGLE.boss;
+    const p = this.player, B = this.stage.boss;
     if (!this.dinos.boss && !save.bossDown && p.x > B.trigger && !p.dead) {
       const b = this.dinos.spawnBoss(); this.bossIntro = 0; this.cutscene = true;
       this.cam.cine = { pos: new THREE.Vector3(b.x - 3, 4.5, 15), look: new THREE.Vector3(b.x, 2.5, 0), k: 2.4 };

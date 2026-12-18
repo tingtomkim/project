@@ -1,6 +1,7 @@
 import { damp, sign, clamp } from '../core/util.js';
 import { save, persist } from '../core/SaveManager.js';
 import { sfx } from '../audio/SoundManager.js';
+import { JUMP_PHYS } from '../player/PlayerController.js';
 
 /**
  * 공룡 탑승.
@@ -66,12 +67,17 @@ export class DinosaurMount {
     d.attackP = d.abilityT > 0 ? 1 - d.abilityT / 0.6 : 0;
     d.cool -= dt;
     if (!g.cutscene) {
-      if (inp.pressed('jump') && d.onGround) { d.vy = st.jump * (p.jumpT > 0 ? 1.35 : 1); sfx('jump'); g.fx.dust(d.x, d.y, 0.3, 5); }
+      // 점프: 원시인과 같은 높이 · 코요테 타임 · 입력 버퍼 · 길게 누르면 높이. 공중에서 또 뛰는 2단 점프는 없다
+      d.coyote = d.onGround ? 0.1 : (d.coyote ?? 0) - dt;
+      d.jumpBuf = inp.pressed('jump') ? 0.13 : (d.jumpBuf ?? 0) - dt;
+      if (d.jumpBuf > 0 && d.coyote > 0) { d.vy = JUMP_PHYS.JUMP * (p.jumpT > 0 ? 1.3 : 1); d.coyote = 0; d.jumpBuf = 0; d.jumping = true; sfx('jump'); g.fx.dust(d.x, d.y, 0.3, 5); }
+      if (d.jumping && !inp.held('jump') && d.vy > 4) d.vy = damp(d.vy, 4, 18, dt);
+      if (d.vy <= 0) d.jumping = false;
       if (inp.pressed('attack') && d.cool <= 0) this.ability(d);
       if (inp.pressed('throw')) p.combat.throw();
       if (inp.pressed('interact') && d.rideT > 0.25) { this.dismount(); return; }
     }
-    d.vy -= 30 * dt;
+    d.vy = Math.max(JUMP_PHYS.MAXFALL, d.vy - JUMP_PHYS.GRAV * dt);
     const wasAir = !d.onGround;
     g.world.move(d, dt, { step: 0.6 * st.scale });
     if (wasAir && d.onGround) { sfx('stepBig'); g.fx.dust(d.x, d.y, 0.3, 6); }
