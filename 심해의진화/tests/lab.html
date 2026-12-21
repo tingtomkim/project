@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>생물 모델 확인실</title>
+<style>body{margin:0;background:#0d3b57;color:#fff;font:13px sans-serif}#g{display:grid;gap:4px;padding:4px}figure{margin:0;text-align:center}canvas.c{width:100%;display:block;background:#1a6a92;border-radius:6px}#gl{position:fixed;left:-9999px}</style>
+<canvas id="gl"></canvas><div id="g"></div>
+<!-- 사용법: lab.html?group=ichthyosaur&stage=4  /  ?species=mosasaurus (10단계)  /  ?fauna=1 -->
+<script type="module">
+import * as THREE from 'three';
+import { Studio, makeEnv } from '/src/creatures/Studio.js';
+import { createSpecies, createFauna } from '/src/creatures/factory.js';
+import { SPECIES } from '/src/data/species.js';
+import { PREY, ENEMIES } from '/src/data/fauna.js';
+const q = new URLSearchParams(location.search), r = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true, alpha: true });
+r.setSize(900, 700, false); const st = new Studio(r, makeEnv(r)), g = document.getElementById('g');
+const cols = +q.get('cols') || 5; g.style.gridTemplateColumns = `repeat(${cols},1fr)`;
+let list = q.get('fauna') ? [...PREY, ...ENEMIES].map(d => [d.name, () => createFauna(d)]) : q.get('species') ? q.get('species').split(',').flatMap(id => [0,1,2,3,4,5,6,7,8,9].map(s => [id + ' ' + (s + 1), () => createSpecies(id, s)])) : SPECIES.filter(s => s.group === q.get('group')).map(s => [s.name, () => createSpecies(s.id, +q.get('stage') || 0)]);
+let tri = 0;
+for (const [n, f] of list) { const c = f(); tri = Math.max(tri, c.meta.geo.index.count / 3); for (let i = 0; i < 12; i++) c.update(.05, { speed: .6, hungry: +q.get('open') || 0 }); const e = document.createElement('figure'), v = document.createElement('canvas'); v.className = 'c'; v.width = 480; v.height = 300; e.append(v, n); g.append(e); st.draw(c, v); c.dispose(true); }
+document.title = 'ready'; console.log('max tris', tri);
+</script>

@@ -1,0 +1,123 @@
+// 플레이어가 고를 수 있는 생물: 5분류 × 15종.
+// 생김새(shape) 값은 1이 보통입니다. 예) neck: 2 → 목이 두 배, eye: 1.4 → 큰 눈
+export const GROUPS = {
+  ichthyosaur: {
+    name: '어룡', latin: 'Ichthyosaur', color: '#2f9fe0', trait: '빠른 수영', traitDesc: '이동 속도 +15%',
+    stats: { speed: 1.15, hp: 1, atk: 1, o2: 1, reach: 1 },
+    shape: { head: 1, neck: 0, snout: .5, snoutR: .42, eye: 1.1, body: 1, tail: .62, tailThick: .55, fluke: 1, flukeType: 'moon', ff: 1, hf: .55, dorsal: 1, teeth: 1, wave: [2.6, .2, .05] },
+  },
+  plesiosaur: {
+    name: '수장룡', latin: 'Plesiosaur', color: '#23a58a', trait: '긴 사정거리', traitDesc: '먹이를 무는 거리 +35%',
+    stats: { speed: 1, hp: 1.05, atk: 1, o2: 1.05, reach: 1.35 },
+    shape: { head: .78, neck: .9, snout: .26, snoutR: .6, eye: .9, body: 1.12, tail: .42, tailThick: .45, fluke: .35, flukeType: 'point', ff: 1.45, hf: 1.3, dorsal: 0, teeth: 1, flap: .55, wave: [2, .06, .03] },
+  },
+  mosasaur: {
+    name: '모사사우루스류', latin: 'Mosasaur', color: '#e2683c', trait: '강력한 턱', traitDesc: '공격력 +30%',
+    stats: { speed: 1, hp: 1.05, atk: 1.3, o2: 1, reach: 1 },
+    shape: { head: 1.05, neck: .1, snout: .5, snoutR: .62, eye: .85, body: .84, tail: 1.15, tailThick: .62, fluke: .85, flukeType: 'mosa', ff: .8, hf: .65, dorsal: 0, teeth: 1.3, wave: [2.8, .2, .05] },
+  },
+  other: {
+    name: '기타 해양 파충류', latin: 'Marine reptiles', color: '#8d7bd8', trait: '튼튼한 몸', traitDesc: '체력 +30%',
+    stats: { speed: .95, hp: 1.3, atk: 1.05, o2: 1, reach: 1 },
+    shape: { head: .9, neck: .3, snout: .32, snoutR: .6, eye: .95, body: .95, tail: .95, tailThick: .5, fluke: .3, flukeType: 'eel', ff: .7, hf: .7, feet: 1, dorsal: 0, teeth: .8, wave: [2.8, .18, .05] },
+  },
+  mollusk: {
+    name: '고대 연체동물', latin: 'Mollusk', color: '#e0568f', trait: '아가미 호흡', traitDesc: '산소가 절반만 줄어요',
+    stats: { speed: .97, hp: .9, atk: 1, o2: 2, reach: 1.15 },
+    shape: { kind: 'coil', whorls: 2.4, ribs: 14, tent: 1, eye: 1, wave: [2, 0, .02] },
+  },
+};
+
+// [id, 한글 이름, 학명, 특징, 몸 색상(0~360), 무늬 색상(0~360), 생김새 조절값]
+const DATA = {
+  ichthyosaur: [
+    ['ichthyosaurus', '이크티오사우루스', 'Ichthyosaurus', '대표적인 어룡', 203, 225, {}],
+    ['shonisaurus', '쇼니사우루스', 'Shonisaurus', '거대한 몸집', 262, 280, { body: 1.3, dorsal: .3, snout: .6, eye: .85, ff: 1.3, hf: 1.1, tail: .8 }],
+    ['shastasaurus', '샤스타사우루스', 'Shastasaurus', '거대한 고대 어룡', 184, 208, { body: 1.15, dorsal: .2, snout: .22, tail: 1, ff: 1.2, hf: 1, fluke: .8 }],
+    ['temnodontosaurus', '템노돈토사우루스', 'Temnodontosaurus', '큰 눈과 강한 턱', 350, 20, { eye: 1.35, snoutR: .6, teeth: 1.6, body: 1.05, head: 1.1 }],
+    ['ophthalmosaurus', '오프탈모사우루스', 'Ophthalmosaurus', '아주 큰 눈을 가진 어룡', 218, 190, { eye: 1.6, body: 1.15, snout: .42, hf: .35 }],
+    ['platypterygius', '플라티프테리지우스', 'Platypterygius', '백악기의 어룡', 160, 190, { ff: 1.4, snout: .62, fluke: 1.2 }],
+    ['stenopterygius', '스텐옵테리지우스', 'Stenopterygius', '날렵한 몸', 45, 205, { body: .88, ff: .8, fluke: 1.25, dorsal: 1.3 }],
+    ['eurhinosaurus', '유리노사우루스', 'Eurhinosaurus', '길게 돌출된 위쪽 주둥이', 14, 42, { snout: .8, over: 1, body: .9, ff: 1.2 }],
+    ['leptonectes', '렙토넥테스', 'Leptonectes', '길고 가는 몸', 130, 95, { body: .78, snout: .75, snoutR: .3, tail: .8, eye: 1.25 }],
+    ['mixosaurus', '믹소사우루스', 'Mixosaurus', '작은 초기 어룡', 28, 350, { tail: .95, fluke: .6, dorsal: .7, snout: .4 }],
+    ['besanosaurus', '베사노사우루스', 'Besanosaurus', '트라이아스기의 긴 어룡', 240, 300, { tail: 1.15, fluke: .65, body: .85, head: .85, dorsal: .25 }],
+    ['suevoleviathan', '수에보레비아탄', 'Suevoleviathan', '원시적인 형태의 어룡', 295, 330, { tail: .9, hf: .95, ff: 1.2, fluke: .9 }],
+    ['californosaurus', '캘리포르노사우루스', 'Californosaurus', '꼬리가 꺾인 초기 어룡', 52, 18, { tail: .75, fluke: .75, snout: .34, dorsal: .6 }],
+    ['utatsusaurus', '우타츠사우루스', 'Utatsusaurus', '가장 오래된 어룡 가운데 하나', 100, 60, { tail: 1.15, fluke: .35, dorsal: 0, snout: .36, ff: .65, hf: .5, body: .82, flukeType: 'eel' }],
+    ['cymbospondylus', '킴보스폰딜루스', 'Cymbospondylus', '대형 초기 어룡', 190, 340, { tail: 1.3, fluke: .5, dorsal: 0, snout: .62, body: .95, flukeType: 'eel', eye: .85 }],
+  ],
+  plesiosaur: [
+    ['plesiosaurus', '플레시오사우루스', 'Plesiosaurus', '대표적인 수장룡', 168, 200, {}],
+    ['elasmosaurus', '엘라스모사우루스', 'Elasmosaurus', '매우 긴 목', 258, 285, { neck: 2, head: .68 }],
+    ['cryptoclidus', '크립토클리두스', 'Cryptoclidus', '중간 길이의 목', 88, 130, { neck: .75, eye: 1.1 }],
+    ['muraenosaurus', '무라에노사우루스', 'Muraenosaurus', '긴 목', 34, 12, { neck: 1.4, body: 1 }],
+    ['liopleurodon', '리오플레우로돈', 'Liopleurodon', '강력한 대형 포식자', 222, 205, { neck: .16, head: 1.25, snout: .6, teeth: 1.7, ff: 1.25 }],
+    ['kronosaurus', '크로노사우루스', 'Kronosaurus', '거대한 턱과 이빨', 355, 25, { neck: .12, head: 1.4, snout: .7, teeth: 2, body: 1.2 }],
+    ['pliosaurus', '플리오사우루스', 'Pliosaurus', '짧은 목과 큰 머리', 260, 235, { neck: .1, head: 1.5, snout: .55, teeth: 1.7 }],
+    ['peloneustes', '펠로네우스테스', 'Peloneustes', '짧은 목의 포식자', 145, 175, { neck: .2, snout: .7, snoutR: .42, body: .95 }],
+    ['rhomaleosaurus', '로말레오사우루스', 'Rhomaleosaurus', '강력한 턱', 18, 45, { neck: .5, head: 1.15, snout: .42, teeth: 1.5, ff: 1.6 }],
+    ['macroplata', '마크로플라타', 'Macroplata', '긴 주둥이', 290, 320, { neck: .8, snout: .55, snoutR: .42 }],
+    ['aristonectes', '아리스토넥테스', 'Aristonectes', '백악기 수장룡', 195, 160, { neck: .95, head: .95, snoutW: 1.35, body: 1.35 }],
+    ['styxosaurus', '스틱소사우루스', 'Styxosaurus', '길고 튼튼한 목', 50, 90, { neck: 1.7, body: 1.1, tail: .55 }],
+    ['albertonectes', '앨버토넥테스', 'Albertonectes', '수장룡 가운데서도 매우 긴 목', 325, 290, { neck: 2.4, head: .6, body: 1 }],
+    ['dolichorhynchops', '돌리코린코프스', 'Dolichorhynchops', '짧은 목과 긴 주둥이', 120, 60, { neck: .3, snout: .75, snoutR: .34, eye: 1.3, ff: 1.6 }],
+    ['polycotylus', '폴리코틸루스', 'Polycotylus', '짧은 목의 수장룡', 8, 340, { neck: .35, snout: .55, snoutR: .4, body: 1.25, hf: 1.5 }],
+  ],
+  mosasaur: [
+    ['mosasaurus', '모사사우루스', 'Mosasaurus', '대표적인 대형 포식자', 20, 350, { head: 1.15, body: .95, teeth: 1.6 }],
+    ['tylosaurus', '틸로사우루스', 'Tylosaurus', '긴 주둥이', 175, 210, { snout: .68, body: .85, tail: 1.3 }],
+    ['platecarpus', '플라테카르푸스', 'Platecarpus', '유선형 몸', 135, 165, { snout: .38, flukeType: 'moon', fluke: .95, eye: 1.05 }],
+    ['clidastes', '클리다스테스', 'Clidastes', '비교적 작은 모사사우루스류', 42, 20, { body: .7, head: .9, fluke: .65, eye: 1.1 }],
+    ['prognathodon', '프로그나토돈', 'Prognathodon', '강력한 턱', 2, 30, { head: 1.35, snoutR: .78, teeth: 1.9, body: 1 }],
+    ['globidens', '글로비덴스', 'Globidens', '둥근 이빨로 조개를 부숴요', 285, 315, { head: 1.2, snout: .34, snoutR: .8, round: 1, body: 1.05 }],
+    ['plotosaurus', '플로토사우루스', 'Plotosaurus', '빠른 수영에 적응', 195, 45, { flukeType: 'moon', fluke: 1.3, body: .92, tail: .9, snout: .6, dorsal: .4 }],
+    ['halisaurus', '할리사우루스', 'Halisaurus', '비교적 작은 형태', 78, 110, { body: .68, neck: .28, head: .85, fluke: .4, flukeType: 'eel' }],
+    ['plesiotylosaurus', '플레시오틸로사우루스', 'Plesiotylosaurus', '큰 머리와 강한 턱', 245, 200, { head: 1.3, snout: .62, teeth: 1.7 }],
+    ['ectenosaurus', '엑테노사우루스', 'Ectenosaurus', '아주 긴 주둥이', 22, 48, { snout: .9, snoutR: .42, body: .8 }],
+    ['hainosaurus', '하이노사우루스', 'Hainosaurus', '아주 긴 몸의 거대 포식자', 228, 260, { tail: 1.5, body: .95, snout: .62, teeth: 1.5 }],
+    ['taniwhasaurus', '타니화사우루스', 'Taniwhasaurus', '남쪽 바다의 사냥꾼', 186, 230, { snout: .58, tail: 1.2, ff: 1, body: .78 }],
+    ['angolasaurus', '앙골라사우루스', 'Angolasaurus', '아프리카에서 발견된 초기 종류', 335, 300, { snout: .4, body: .78, ff: .7, fluke: .6 }],
+    ['eonatator', '에오나타토르', 'Eonatator', '날씬하고 작은 헤엄꾼', 60, 190, { body: .66, head: .85, fluke: .7, snout: .42, eye: 1.2 }],
+    ['plesioplatecarpus', '플레시오플라테카르푸스', 'Plesioplatecarpus', '플라테카르푸스의 가까운 친척', 152, 285, { snout: .36, head: 1.1, crest: 1, fluke: .9 }],
+  ],
+  other: [
+    ['nothosaurus', '노토사우루스', 'Nothosaurus', '반수생 생활에 적응', 92, 60, { neck: .6, teeth: 1.5 }],
+    ['simosaurus', '시모사우루스', 'Simosaurus', '납작한 머리의 트라이아스기 파충류', 38, 15, { neck: .45, head: 1.1, snout: .2, snoutW: 1.3 }],
+    ['placodus', '플라코두스', 'Placodus', '조개를 부수는 이빨', 24, 45, { neck: .12, body: 1.35, snout: .26, snoutR: .7, round: 1, tail: .75 }],
+    ['henodus', '헤노두스', 'Henodus', '거북처럼 넓적한 몸', 155, 120, { neck: .12, shell: 1.7, tail: .4, snout: .12, snoutW: 1.6, teeth: 0 }],
+    ['cyamodus', '키아모두스', 'Cyamodus', '갑옷 같은 등판', 48, 22, { neck: .15, shell: 1.4, tail: .65, snout: .22, round: 1, armor: 1 }],
+    ['atopodentatus', '아토포덴타투스', 'Atopodentatus', '특이한 망치 모양 주둥이', 265, 210, { hammer: 1, neck: .35, snout: .3, body: 1.05, teeth: 0 }],
+    ['tanystropheus', '타니스트로페우스', 'Tanystropheus', '매우 긴 목', 12, 45, { neck: 2.3, head: .65, body: .75, hf: 1.1 }],
+    ['thalattosaurus', '탈라토사우루스', 'Thalattosaurus', '해양 생활에 적응한 파충류', 180, 150, { tail: 1.35, snout: .48, snoutR: .48, body: .8 }],
+    ['askeptosaurus', '아스켑토사우루스', 'Askeptosaurus', '긴 몸과 주둥이', 205, 260, { tail: 1.55, snout: .6, snoutR: .4, body: .68, ff: .55, hf: .55 }],
+    ['metriorhynchus', '메트리오린쿠스', 'Metriorhynchus', '바다 생활에 적응한 악어류', 115, 90, { snout: .75, snoutR: .42, neck: .05, flukeType: 'mosa', fluke: .7, feet: 0, hf: .85, teeth: 1.5 }],
+    ['dakosaurus', '다코사우루스', 'Dakosaurus', '톱니 이빨을 가진 바다 악어류', 0, 220, { snout: .4, snoutR: .78, head: 1.25, neck: .05, flukeType: 'mosa', fluke: .85, feet: 0, teeth: 1.9 }],
+    ['archelon', '아르켈론', 'Archelon', '거대한 고대 바다거북', 140, 35, { neck: .22, shell: 1.35, tail: .25, snout: .2, snoutR: .55, ff: 1.9, hf: .8, feet: 0, teeth: 0, flap: .6, fluke: 0 }],
+    ['keichousaurus', '케이초사우루스', 'Keichousaurus', '손바닥만 한 작은 파충류', 310, 340, { neck: .85, body: .75, head: .75, ff: 1 }],
+    ['pachypleurosaurus', '파키플레우로사우루스', 'Pachypleurosaurus', '작은 머리와 두꺼운 갈비뼈', 70, 100, { neck: .7, head: .68, body: 1, tail: 1.1 }],
+    ['hupehsuchus', '후페수쿠스', 'Hupehsuchus', '등에 갑옷판이 있는 납작 주둥이', 220, 35, { snout: .62, snoutR: .42, snoutW: 1.4, armor: 1, feet: 0, ff: .95, teeth: 0 }],
+  ],
+  mollusk: [
+    ['dactylioceras', '닥틸리오케라스', 'Dactylioceras', '대표적인 암모나이트', 28, 12, { whorls: 3.4, ribs: 30, tube: .8 }],
+    ['belemnites', '벨렘나이트', 'Belemnites', '오징어를 닮은 고대 친척', 342, 15, { kind: 'squid' }],
+    ['perisphinctes', '페리스핀크테스', 'Perisphinctes', '촘촘한 주름의 암모나이트', 200, 225, { whorls: 3, ribs: 26 }],
+    ['parapuzosia', '파라푸조시아', 'Parapuzosia', '거대한 암모나이트', 250, 280, { whorls: 2.2, ribs: 10, tube: 1.15 }],
+    ['asteroceras', '아스테로케라스', 'Asteroceras', '굵은 갈비 무늬의 암모나이트', 12, 40, { whorls: 2.5, ribs: 16 }],
+    ['amaltheus', '아말테우스', 'Amaltheus', '밧줄 같은 테두리의 암모나이트', 160, 45, { whorls: 2.2, ribs: 22, tube: 1.05, keel: 1 }],
+    ['hoplites', '호플리테스', 'Hoplites', '울퉁불퉁한 껍데기의 암모나이트', 300, 330, { whorls: 2.2, ribs: 14, spikes: 1 }],
+    ['scaphites', '스카파이테스', 'Scaphites', '갈고리처럼 풀린 껍데기', 48, 20, { kind: 'hook', ribs: 18 }],
+    ['nipponites', '니포니테스', 'Nipponites', '실타래처럼 꼬인 껍데기', 270, 180, { kind: 'knot', ribs: 40 }],
+    ['baculites', '바쿨리테스', 'Baculites', '곧은 막대 모양 암모나이트', 185, 320, { kind: 'cone', slim: .75, ribs: 18 }],
+    ['cameroceras', '카메로케라스', 'Cameroceras', '거대한 고깔 껍데기의 두족류', 22, 50, { kind: 'cone', slim: 1.2, ribs: 10 }],
+    ['orthoceras', '오르토케라스', 'Orthoceras', '곧은 껍데기의 두족류', 215, 195, { kind: 'cone', slim: .95, ribs: 24 }],
+    ['cymatoceras', '키마토케라스', 'Cymatoceras', '주름진 껍데기의 앵무조개류', 8, 30, { whorls: 1.7, ribs: 20, tube: 1.3 }],
+    ['tusoteuthis', '투소테우티스', 'Tusoteuthis', '백악기의 큰 두족류', 355, 285, { kind: 'squid', tent: 1.5, big: 1 }],
+    ['proteroctopus', '프로테록토푸스', 'Proteroctopus', '쥐라기의 문어 친척', 320, 265, { kind: 'octo', tent: 1.2 }],
+  ],
+};
+
+export const SPECIES = [];
+for (const group of Object.keys(DATA)) for (const [id, name, latin, desc, hue, hue2, shape] of DATA[group])
+  SPECIES.push({ id, name, latin, desc, group, hue, hue2, shape: { ...GROUPS[group].shape, ...shape }, n: SPECIES.length });
+export const speciesById = id => SPECIES.find(s => s.id === id) || SPECIES[0];
