@@ -7,60 +7,82 @@ import { HazardSystem } from '../systems/HazardSystem';
 import { SafeZone } from '../systems/SafeZoneSystem';
 import { FoodSystem } from '../items/FoodSystem';
 import { MapLayout } from '../maps/MapData';
+import { statsOf } from '../characters/DinosaurStats';
+import { skinTier } from '../characters/Skins';
+import { ItemSystem } from '../items/PowerItems';
+import { SkillSystem, has, hasUlt } from '../skills/SkillSystem';
+import { DASH } from '../skills/SkillData';
+import { POWER, difficultyOf, rollPowers } from './Balance';
+import { BossSystem } from '../boss/BossSystem';
+import { BOSS_START, type BossDef } from '../boss/BossData';
 import { newDino, type Cause, type Dino, type Ev } from './GameState';
 
 const shuffle = <T>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+/** star: 내 공룡의 별, level: 지금 도전하는 맵 레벨, boss: 보스전 상대 */
+export interface MatchOpt { star?: number; level?: number; boss?: BossDef }
 
 /** 경기 한 판의 모든 규칙 (화면과 분리되어 있어 그대로 자동 테스트할 수 있다) */
 export class World {
   time = 0; dinos: Dino[] = []; player: Dino; alive: Dino[]; over = false; winner: Dino | null = null; final = false;
   map: MapLayout; zone = new SafeZone(); food = new FoodSystem(this); hazards: HazardSystem; autoPlayer = false; kids: boolean; ai: { think: number; speed: number; hunt: number };
   private hits = new CollisionSystem(this); private queue: Ev[] = [];
-  constructor(mapId: MapId, playerSp: string, diff: Difficulty) {
-    Object.assign(CFG, MAP_RULE[mapId]); this.kids = mapId === 'kids'; this.ai = this.kids ? KIDS.ai : DIFF[diff]; this.map = new MapLayout(mapId);
-    const list = [speciesById(playerSp), ...shuffle(SPECIES.filter(s => s.id !== playerSp))].slice(0, CFG.total), ps: Personality[] = ['hunter', 'runner', 'explorer', 'balanced', 'sneaky'];
+  skills = new SkillSystem(this); items: ItemSystem; boss: BossSystem | null = null; level: number;
+  constructor(mapId: MapId, playerSp: string, diff: Difficulty, opt: MatchOpt = {}) {
+    const star = opt.star ?? 1, lv = this.level = opt.level ?? 1, q = difficultyOf(lv, star);
+    Object.assign(CFG, MAP_RULE[mapId]); this.kids = mapId === 'kids'; this.ai = this.kids ? KIDS.ai : { think: DIFF[diff].think * q.think, speed: DIFF[diff].speed * q.speed, hunt: DIFF[diff].hunt * q.hunt }; this.map = new MapLayout(mapId, lv);
+    const list = opt.boss ? [speciesById(playerSp), opt.boss.sp] : [speciesById(playerSp), ...shuffle(SPECIES.filter(s => s.id !== playerSp))].slice(0, CFG.total), ps: Personality[] = ['hunter', 'runner', 'explorer', 'balanced', 'sneaky'];
     const pers = shuffle(list.map((_, i) => ps[i % 5])), rot = rand(0, TAU);
+    const pw = rollPowers(list.length); // 상대마다 능력치가 조금씩 다르다
     // 해바라기 배치로 서로 멀리 떨어져 시작
     const spots = shuffle(list.map((_, i) => { const r = Math.sqrt((i + 1.5) / (CFG.total + 1)) * CFG.mapR * 0.88, a = rot + i * 2.39996; return this.map.push(Math.sin(a) * r, Math.cos(a) * r, 1.5); }));
-    list.forEach((s, i) => { const d = newDino(i, s, i === 0, newBrain(pers[i]), spots[i].x, spots[i].z); if (i) d.speedMul = this.ai.speed; else if (this.kids) { d.hearts = KIDS.hearts; d.speedMul = KIDS.speed; } this.dinos.push(d); });
+    list.forEach((s, i) => { const d = newDino(i, s, i === 0, newBrain(pers[i]), spots[i].x, spots[i].z, i ? this.kids ? 1 : Math.max(1, Math.min(5, Math.round(q.star + rand(-0.6, 0.6)))) : star, i && !this.kids ? POWER.value[pw[i]] : 0); if (i) d.speedMul = this.ai.speed; else if (this.kids) { d.hearts = KIDS.hearts; d.speedMul = KIDS.speed; } this.dinos.push(d); });
     this.player = this.dinos[0]; this.alive = [...this.dinos];
-    this.hazards = new HazardSystem(this, mapId === 'special'); this.zone.update(0); this.food.fill();
+    if (opt.boss) { const p = this.player, b = this.dinos[1]; p.level = BOSS_START; p.x = 0; p.z = 16; b.level = opt.boss.level; b.x = 0; b.z = -12; b.big = opt.boss.big; b.speedMul = opt.boss.speed; b.noEat = true; b.power = 0; this.boss = new BossSystem(this, b, opt.boss); for (const d of this.dinos) { d.yaw = Math.atan2(-d.x, -d.z); this.grow(d); } }
+    this.hazards = new HazardSystem(this, mapId === 'special'); this.zone.update(0); this.items = new ItemSystem(this, mapId === 'special'); this.food.fill();
   }
   emit(e: Ev) { this.queue.push(e); }
   drain() { const q = this.queue; this.queue = []; return q; }
+  /** 성장 단계가 바뀌면 능력치를 다시 계산한다 */
+  grow(d: Dino) { const s = skinTier(d.level); if (s === d.stage) return; const u = d.sta / d.st.sta; d.stage = s; d.st = statsOf(d.sp, d.star, s, d.power); d.sta = d.st.sta * u; }
+  /** 위험 감지: 멀리 있는 강한 공룡도 알아챈다 */
+  sees(d: Dino, o: Dino) { return o.level > d.level && (has(d, 'sense') || hasUlt(d, 'sense')); }
+  /** 밀어내기 (피해 없음) */
+  knock(d: Dino, x: number, z: number, p: number) { if (has(d, 'steady') || has(d, 'burrow')) return; const dx = d.x - x, dz = d.z - z, l = Math.hypot(dx, dz) || 1, k = p * d.st.knock; d.kx = dx / l * k; d.kz = dz / l * k; }
   step(dt: number) {
     if (this.over) return;
-    this.time += dt; this.zone.rate = this.final ? CFG.finalRate : 1;
+    this.time += dt; this.zone.rate = this.boss ? 1.5 : this.final ? CFG.finalRate : 1;
     if (this.zone.update(dt)) this.emit({ t: 'shrink' });
-    for (const d of this.alive) { if (!d.isPlayer || this.autoPlayer) updateAI(this, d, dt); this.move(d, dt); }
-    this.hazards.update(dt); this.hits.update(); if (this.over) return;
+    this.boss?.update(dt);
+    for (const d of this.alive) { this.grow(d); if (d !== this.boss?.boss && (!d.isPlayer || this.autoPlayer)) updateAI(this, d, dt); this.move(d, dt); }
+    this.hazards.update(dt); this.skills.update(dt); this.items.update(dt); this.hits.update(); if (this.over) return;
     this.food.update(dt); this.zoneDamage(dt);
   }
   private move(d: Dino, dt: number) {
-    d.dashCd -= dt; d.grabCd -= dt; d.stunT -= dt; d.slipT -= dt; d.trapCd -= dt; d.comboT -= dt; d.streakT -= dt; d.safeT -= dt;
+    d.dashCd -= dt; d.skillCd -= dt; d.dashT -= dt; if (d.wantSkill) { d.wantSkill = false; this.skills.use(d); } d.grabCd -= dt; d.stunT -= dt; d.slipT -= dt; d.trapCd -= dt; d.comboT -= dt; d.streakT -= dt; d.safeT -= dt;
     let ix = d.inX, iz = d.inZ; const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; }
-    const air = d.y > 0 || d.vy > 0, stun = d.stunT > 0, mv = stun ? 0 : Math.min(1, l);
-    d.running = d.run && mv > 0.1 && d.sta > 0 && !d.tired && !air;
-    if (d.running) { d.sta -= CFG.staDrain * dt; if (d.sta <= 0) { d.sta = 0; d.tired = true; } } else { d.sta = Math.min(100, d.sta + CFG.staRegen * dt); if (d.sta > 25) d.tired = false; }
-    if (d.wantDash && d.dashCd <= 0 && !stun && !air && d.slipT <= 0) { d.dashCd = CFG.dashCd; d.dashT = CFG.dashTime; const a = mv > 0.1 ? Math.atan2(ix, iz) : d.yaw; d.dashX = Math.sin(a); d.dashZ = Math.cos(a); this.emit({ t: 'dash', d }); }
+    const air = d.y > 0 || d.vy > 0, stun = d.stunT > 0 || has(d, 'curl'), S = d.st, dash = d.dashT > 0, mv = stun ? 0 : Math.min(1, l);
+    d.running = d.run && mv > 0.1 && d.sta > 0 && !d.tired && !air && !has(d, 'burrow');
+    if (d.running) { if (!dash && !has(d, 'tireless')) d.sta -= CFG.staDrain * S.drain * dt; if (d.sta <= 0) { d.sta = 0; d.tired = true; } } else { d.sta = Math.min(S.sta, d.sta + CFG.staRegen * S.regen * dt); if (d.sta > 25) d.tired = false; }
+    if (d.wantDash && this.skills.canDash(d) && !stun && !air && d.slipT <= 0) { const a = mv > 0.1 ? Math.atan2(ix, iz) : d.yaw; this.skills.dash(d, Math.sin(a), Math.cos(a)); }
     d.wantDash = false;
-    const slow = this.map.inWater(d.x, d.z) ? Math.min(d.slow, 0.72) : d.slow; d.slow = 1;
-    if (!air) { const s = d.sp.spd * d.speedMul * slow * (d.running ? CFG.runMul : 1), k = d.slipT > 0 ? 0.5 : 11; d.vx = damp(d.vx, stun ? 0 : ix * s, k, dt); d.vz = damp(d.vz, stun ? 0 : iz * s, k, dt); }
-    let ux = d.vx + d.kx + (air ? 0 : this.hazards.wind.x), uz = d.vz + d.kz + (air ? 0 : this.hazards.wind.z);
-    if (d.dashT > 0) { d.dashT -= dt; ux = d.dashX * CFG.dashSpeed + d.kx; uz = d.dashZ * CFG.dashSpeed + d.kz; }
+    const wet = this.map.inWater(d.x, d.z), slow = has(d, 'steady') ? 1 : wet ? has(d, 'surf') ? 1.25 : Math.min(d.slow, S.water) : d.slow; d.slow = 1;
+    if (!air) { if (d.dashT > 0 && l < 0.1 && !stun) { ix = d.dashX; iz = d.dashZ; } const out = Math.hypot(d.x, d.z), inward = out > 1 && -(ix * d.x + iz * d.z) / out > 0.4; // 안쪽으로 달리는 중인가
+      const s = S.speed * d.speedMul * slow * (d.dashT > 0 ? DASH.mul : d.running ? CFG.runMul : 1) * (has(d, 'haste') ? d.buf.mul ?? 1 : 1) * (has(d, 'homing') && inward ? 1.15 : 1) * (d.outside && inward && hasUlt(d, 'glide') ? 1.12 : 1) * (has(d, 'burrow') ? 0.75 : 1), k = d.slipT > 0 ? 0.5 : 11 * S.turn; d.vx = damp(d.vx, stun ? 0 : ix * s, k, dt); d.vz = damp(d.vz, stun ? 0 : iz * s, k, dt); }
+    const ux = d.vx + d.kx + (air ? 0 : this.hazards.wind.x), uz = d.vz + d.kz + (air ? 0 : this.hazards.wind.z);
     const decay = Math.exp(-4.5 * dt); d.kx *= decay; d.kz *= decay;
     d.x += ux * dt; d.z += uz * dt;
     if (air) { d.vy -= CFG.gravity * dt; d.y += d.vy * dt; if (d.y <= 0) { d.y = 0; d.vy = 0; } }
-    const p = this.map.push(d.x, d.z, d.y > 2.5 ? 0 : 0.75); d.x = p.x; d.z = p.z;
-    d.moving = damp(d.moving, air ? 0 : Math.min(1, Math.hypot(d.vx, d.vz) / d.sp.spd), 12, dt);
-    const fx = d.dashT > 0 ? d.dashX : d.vx, fz = d.dashT > 0 ? d.dashZ : d.vz; if (Math.hypot(fx, fz) > 0.6) d.yaw += clamp(angDiff(d.yaw, Math.atan2(fx, fz)), -11 * dt, 11 * dt);
+    const p = this.map.push(d.x, d.z, d.y > 2.5 || has(d, 'phase') ? 0 : 0.75); d.x = p.x; d.z = p.z;
+    d.moving = damp(d.moving, air ? 0 : Math.min(1, Math.hypot(d.vx, d.vz) / S.cruise), 12, dt);
+    const fx = d.vx, fz = d.vz; if (Math.hypot(fx, fz) > 0.6) d.yaw += clamp(angDiff(d.yaw, Math.atan2(fx, fz)), -11 * dt, 11 * dt);
   }
   private zoneDamage(dt: number) {
     const dying: Dino[] = [];
     for (const d of this.alive) {
       d.outside = !this.zone.inside(d.x, d.z);
       if (!d.outside) { d.hp = Math.min(CFG.hp, d.hp + CFG.hpRegen * dt); continue; }
-      d.hp -= CFG.zoneDmg * dt; if (d.hp <= 0) dying.push(d);
+      if (d === this.boss?.boss || has(d, 'ward')) continue; d.hp -= CFG.zoneDmg * d.st.zone * dt; if (d.hp <= 0) dying.push(d);
     }
     dying.sort((a, b) => a.level - b.level || a.kills - b.kills || a.hp - b.hp); // 동시에 쓰러지면 강한 쪽이 끝까지 남는다
     for (const d of dying) { this.eliminate(d, null, 'zone'); if (this.over) return; }

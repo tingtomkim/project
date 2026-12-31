@@ -1,13 +1,17 @@
 {
   "name": "dinosaur-survival-arena",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
+    "build:store": "tsc --noEmit && vite build --mode store --outDir dist-store",
     "preview": "vite preview --host",
-    "test": "rolldown tests/rules.ts --platform node -f esm -o node_modules/.cache/rules.mjs && node node_modules/.cache/rules.mjs"
+    "test": "rolldown tests/rules.ts --platform node -f esm -o node_modules/.cache/rules.mjs && node node_modules/.cache/rules.mjs",
+    "test:meta": "rolldown tests/meta.ts --platform node -f esm -o node_modules/.cache/meta.mjs && node node_modules/.cache/meta.mjs",
+    "test:balance": "rolldown tests/balance.ts --platform node -f esm -o node_modules/.cache/balance.mjs && node node_modules/.cache/balance.mjs 100",
+    "android:sync": "npm run build:store && cap sync android"
   },
   "dependencies": {
     "firebase": "^13.5.1",

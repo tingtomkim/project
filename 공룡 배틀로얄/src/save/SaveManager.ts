@@ -1,23 +1,14 @@
-import { SPECIES } from '../characters/DinosaurData';
-import { DIFF, MAP_RULE, type Difficulty, type MapId } from '../game/GameConfig';
+import { decode, encode, migrate, newProfile, type Profile } from '../meta/Profile';
 
-export interface SaveData {
-  dino: string; map: MapId; games: number; wins: number; bestLv: number; bestRank: number; won: string[];
-  set: { bgm: number; sfx: number; shake: boolean; quality: 'high' | 'low'; diff: Difficulty };
-}
-const KEY = 'dino-survival-arena-v1', coarse = matchMedia('(pointer:coarse)').matches;
-const fresh = (): SaveData => ({ dino: 'trex', map: 'basic', games: 0, wins: 0, bestLv: 1, bestRank: 20, won: [], set: { bgm: 0.5, sfx: 0.8, shake: true, quality: coarse ? 'low' : 'high', diff: 'normal' } });
-function load(): SaveData {
-  const f = fresh();
-  try {
-    const r = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!r || typeof r !== 'object') return f;
-    const s: SaveData = { ...f, ...r, set: { ...f.set, ...r.set } };
-    if (!SPECIES.some(x => x.id === s.dino)) s.dino = f.dino;
-    if (!MAP_RULE[s.map]) s.map = f.map;
-    if (!DIFF[s.set.diff]) s.set.diff = f.set.diff;
-    if (!Array.isArray(s.won)) s.won = [];
-    return s;
-  } catch { return f; }
+const OLD = 'dino-survival-arena-v1', KEY = 'dino-survival-arena-v2', BAK = KEY + '-backup', coarse = matchMedia('(pointer:coarse)').matches;
+const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+/** 정상본 → 정상 백업 → 검사값이 틀린 원본에서 살릴 수 있는 만큼 → 예전 버전 → 새로 시작 */
+function load(): Profile {
+  let old: unknown = null; try { old = JSON.parse(get(OLD) || 'null'); } catch { /* 예전 저장이 깨짐 */ }
+  return decode(get(KEY), true, coarse) ?? decode(get(BAK), true, coarse) ?? decode(get(KEY), false, coarse) ?? decode(get(BAK), false, coarse) ?? migrate(old, coarse) ?? newProfile(Math.random, undefined, coarse);
 }
 export const save = load();
-export function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* 저장이 막힌 브라우저에서는 메모리로만 */ } }
+export const isTouch = coarse;
+export function persist() {
+  try { const cur = get(KEY); if (cur && decode(cur, true)) localStorage.setItem(BAK, cur); localStorage.setItem(KEY, encode(save)); } catch { /* 저장이 막힌 브라우저에서는 메모리로만 */ }
+}

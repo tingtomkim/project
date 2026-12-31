@@ -47,8 +47,8 @@ export class FoodSystem {
     for (const d of this.w.alive) {
       const grab = d.wantGrab && d.grabCd <= 0 && d.stunT <= 0; d.wantGrab = false; let got = false;
       const slow = this.w.kids && !d.isPlayer; // 유아용 맵의 AI 는 천천히 먹는다
-      if (d.y > 1.5 || (slow && this.w.time < d.eatAt)) continue;
-      const R = bodyR(d.level) + (grab ? CFG.grabR : 0.6);
+      if (d.noEat || d.y > 1.5 || (d.buf.burrow ?? 0) > 0 || (slow && this.w.time < d.eatAt)) continue;
+      const R = bodyR(d.level) + (grab ? CFG.grabR : 0.6) + d.st.reach;
       for (const f of this.list) if (!f.gone && f.flyT >= f.fly && edible(f, d) && (f.x - d.x) ** 2 + (f.z - d.z) ** 2 < R * R) { this.eat(d, f); got = true; if (slow) { d.eatAt = this.w.time + KIDS.eatEvery; break; } }
       if (grab && got) d.grabCd = CFG.grabCd;
     }

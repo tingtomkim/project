@@ -1,0 +1,7 @@
+{
+  "appId": "io.github.tingtomkim.dinoroyale",
+  "appName": "공룡 배틀로얄",
+  "webDir": "dist-store",
+  "backgroundColor": "#10262b",
+  "android": { "allowMixedContent": false }
+}

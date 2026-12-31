@@ -6,6 +6,10 @@ import { SPECIES } from '../src/characters/DinosaurData';
 import { EVENTS, type EventId } from '../src/systems/HazardSystem';
 import { skinTier } from '../src/characters/Skins';
 import type { Dino } from '../src/game/GameState';
+import { SKILLS } from '../src/skills/SkillData';
+import { has } from '../src/skills/SkillSystem';
+import { ITEMS, type ItemId } from '../src/items/PowerItems';
+import { BOSSES, bossOf } from '../src/boss/BossData';
 
 declare const process: { argv: string[]; exit(n: number): never };
 let fail = 0; const ok = (n: string, c: boolean, info: unknown = '') => { if (!c) fail++; console.log(c ? 'PASS' : 'FAIL', n, info); };
@@ -18,7 +22,7 @@ const lab = (map: 'basic' | 'special' = 'basic') => {
 const freeze = (w: World) => w.dinos.forEach(d => { d.brain.gx = d.x; d.brain.gz = d.z; });
 const meet = (w: World, a: Dino, b: Dino, la: number, lb: number) => { a.level = la; b.level = lb; a.x = 0; a.z = 0; b.x = 0.5; b.z = 0; freeze(w); w.step(DT); };
 
-ok('공룡 20종(육10·초10), 먹이 20종+황금', SPECIES.length === 20 && SPECIES.filter(s => s.diet === 'carn').length === 10 && HERB.length === 10 && CARN.length === 10 && FOODS.length === 21);
+ok('공룡 50종(육25·초25), 먹이 20종+황금', SPECIES.length === 50 && SPECIES.filter(s => s.diet === 'carn').length === 25 && HERB.length === 10 && CARN.length === 10 && FOODS.length === 21);
 {
   const w = new World('basic', 'trike', 'normal'); ok('시작 20마리·플레이어 1·전원 LV1·종 중복 없음', w.dinos.length === 20 && w.dinos.filter(d => d.isPlayer).length === 1 && w.dinos.every(d => d.level === 1) && new Set(w.dinos.map(d => d.sp.id)).size === 20 && w.player.sp.id === 'trike');
   let m = 1e9; w.dinos.forEach((a, i) => w.dinos.slice(i + 1).forEach(b => m = Math.min(m, Math.hypot(a.x - b.x, a.z - b.z)))); ok('시작 위치가 떨어져 있음', m > 6, m.toFixed(1));
@@ -38,7 +42,7 @@ for (const diet of ['carn', 'herb'] as const) { let good = true; for (let k = 0;
 { const z = lab().zone; let good = true; for (const [t, k] of STAGES.slice(1)) { while (z.t < t) z.update(DT); good &&= Math.abs(z.r / CFG.mapR - k) < 0.005; } ok('안전구역 60/120/180/240/300초 크기', good); while (z.t < 340) z.update(DT); ok('연장전에는 완전히 닫힘', z.r === 0); }
 {
   const w = lab(), [, a, b] = w.dinos; w.dinos.forEach(d => { d.x *= 0.4; d.z *= 0.4; }); const far = () => { w.zone.t = 200; a.x = 60; a.z = 0; b.x = -60; b.z = 0; b.level = 30; freeze(w); w.step(DT); };
-  for (let i = 0; i < 60; i++) far(); ok('구역 밖 피해는 레벨과 무관', a.hp < 95 && Math.abs(a.hp - b.hp) < 0.01, a.hp.toFixed(1)); for (let i = 0; i < 800; i++) far(); ok('오래 있으면 탈락', !a.alive && !b.alive);
+  for (let i = 0; i < 60; i++) far(); ok('구역 밖 피해는 레벨과 무관', a.hp < 97 && Math.abs((100 - a.hp) / a.st.zone - (100 - b.hp) / b.st.zone) < 0.3, a.hp.toFixed(1)); for (let i = 0; i < 800; i++) far(); ok('오래 있으면 탈락', !a.alive && !b.alive);
 }
 {
   const w = lab('special'), d = w.player; w.hazards.list = []; d.x = d.z = 0; (w.hazards as any).next = 1e9; (w.hazards as any).boltT = 1e9; (w.hazards as any).goldT = 1e9;
@@ -54,12 +58,46 @@ for (const diet of ['carn', 'herb'] as const) { let good = true; for (let k = 0;
   for (let i = 0; i < 3; i++) { p.safeT = 0; w.eliminate(p, b, 'fight'); } ok('유아용: 하트 3개를 다 잃으면 탈락', !p.alive && p.rank === 7); w.eliminate(b, w.dinos[2], 'fight'); ok('유아용: AI 는 하트 없음', !b.alive); }
 ok('변신 단계 9/10/20/30/40/50/99', [9, 10, 20, 30, 40, 50, 99].map(skinTier).join() === '0,1,2,3,4,5,5');
 
+// ── 스킬 ──
+const quiet = (w: World) => { w.dinos.forEach(d => { d.level = 1; }); };
+{
+  const w = lab(), p = w.player; quiet(w); p.level = 29; w.step(DT); p.wantDash = p.wantSkill = true; w.step(DT); ok('LV.29: 스킬 1·2 모두 잠김', p.dashT <= 0 && p.skillCd <= 0 && p.skills === 0);
+  p.level = 30; p.wantDash = p.wantSkill = true; w.step(DT); ok('LV.30: 스킬 1만 열림', p.dashT > 0 && p.skills === 1); p.dashCd = 0; p.level = 40; p.wantSkill = true; w.step(DT); ok('LV.40: 스킬 2 열림', p.skills === 2 && p.skillCd > 0); const c = p.skillCd; p.wantSkill = true; w.step(DT); ok('쿨타임 동안 다시 못 씀', p.skills === 2 && p.skillCd < c);
+}
+{ // 50종 고유 스킬을 실제로 써 본다: 누구도 탈락하거나 체력이 바뀌지 않아야 한다
+  const bad: string[] = [], none: string[] = [];
+  for (const s of SPECIES) {
+    const w = new World('basic', s.id, 'normal'), p = w.player; w.map.solids = []; w.map.waters = []; w.food.list = []; w.food.update = () => {}; w.dinos.forEach((d, i) => { const a = i / 19 * 6.283; d.x = Math.sin(a) * 11; d.z = Math.cos(a) * 11; d.brain.timer = 1e9; d.brain.gx = d.x; d.brain.gz = d.z; d.brain.stuckT = 1e9; d.level = 45; }); p.x = p.z = 0; p.level = 40; p.sta = 40;
+    w.step(DT); w.drain(); const pos = w.dinos.map(d => [d.x, d.z]); p.wantSkill = true; w.step(DT); const ev = w.drain().filter(e => !(e.t === 'skill' && e.d === p)); if (p.skills !== 1) bad.push(s.id + ':미발동');
+    const acted = Object.values(p.buf).some(v => typeof v === 'number' && v > 0) || w.skills.patches.length + w.skills.decoys.length + w.skills.walls.length + w.food.list.length > 0 || ev.length > 0 || p.sta > 41 || w.dinos.some((d, i) => Math.hypot(d.x - pos[i][0], d.z - pos[i][1]) > 0.05); if (!acted) none.push(s.id);
+    for (let i = 0; i < 90; i++) { w.dinos.forEach(d => { d.level = 40; }); w.step(DT); } if (w.alive.length !== 20 || w.dinos.some(d => d.hp < CFG.hp)) bad.push(s.id + ':피해 ' + w.alive.length + ' ' + (p.killer?.sp.id ?? ''));
+  }
+  ok('고유 스킬 50개 모두 발동, 피해·탈락 없음', !bad.length && !none.length, [...bad, ...none.map(x => x + ':효과없음')]);
+}
+{ // 방어는 한 번만: 막은 뒤에는 원래 규칙대로
+  const w = lab(), [, a, b] = w.dinos; quiet(w); a.level = 45; w.step(DT); w.skills.apply(a, ['guard', 'all', 2]); meet(w, a, b, 45, 50); ok('방어 중에는 한 번 버팀', a.alive && b.alive && !has(a, 'guard')); a.safeT = b.safeT = 0; for (let i = 0; i < 60; i++) { a.kx = a.kz = b.kx = b.kz = 0; w.step(DT); } let n = 0; while (a.alive && n++ < 200) meet(w, a, b, 45, 50); ok('막은 다음 충돌에서는 탈락', !a.alive && b.alive);
+  const w2 = lab(), [, c, d] = w2.dinos; quiet(w2); c.level = 45; w2.step(DT); w2.skills.apply(c, ['guard', 'front', 2]); c.yaw = -Math.PI / 2; meet(w2, c, d, 45, 50); ok('앞 방어는 뒤에서 온 충돌을 못 막음', !c.alive);
+  const w3 = lab(), [, e, f] = w3.dinos; quiet(w3); e.level = 45; w3.step(DT); w3.skills.apply(e, ['guard', 'all', 2]); meet(w3, e, f, 45, 20); ok('방어하면서 이기는 충돌은 그대로 이김', e.alive && !f.alive);
+}
+{ const mk = (s: number, l: number) => { const w = new World('basic', 'trex', 'normal', { star: s }), a = w.dinos[0], b = w.dinos[1]; w.map.solids = []; meet(w, a, b, l, l + 1); return !a.alive && b.alive; }; ok('별 5개도 레벨이 낮으면 별 1개에게 짐', [5, 12, 25, 35].every(l => mk(5, l))); }
+{ const w = lab(), p = w.player; let good = true; for (const [l, s] of [[9, 0], [10, 1], [20, 2], [30, 3], [40, 4], [50, 5]]) { p.level = l; w.step(DT); good &&= p.stage === s; } ok('성장 단계 6개가 레벨에 맞춰 바뀜', good); }
+// ── 아이템 ──
+{ const w = new World('basic', 'trex', 'normal'); for (let i = 0; i < 60 * 25; i++) w.items.update(DT); ok('아이템은 아이템전에만 나옴', w.items.list.length === 0); const v = new World('special', 'trex', 'normal'); for (let i = 0; i < 60 * 25; i++) v.items.update(DT); ok('아이템전 아이템 등장', v.items.list.length > 0, v.items.list.length);
+  let good = true; for (const id of Object.keys(ITEMS) as ItemId[]) { const q = lab('special'), p = q.player; quiet(q); q.hazards.list = []; (q.hazards as any).next = (q.hazards as any).boltT = (q.hazards as any).goldT = 1e9; p.item = id; p.wantItem = true; q.step(DT); good &&= p.item === null && p.itemUsed === 1; for (let i = 0; i < 60; i++) q.step(DT); good &&= q.alive.length === 20; } ok('아이템 7종 사용, 피해 없음', good && Object.keys(ITEMS).length === 7); }
+// ── 보스 ──
+for (let i = 0; i < 7; i++) {
+  const b = bossOf(i), w = new World('boss', 'trex', 'normal', { boss: b, level: 100 + i * 100 }), p = w.player; ok(`보스 ${i + 1} ${b.name}: 1대1, 보스가 더 높게 시작`, w.dinos.length === 2 && w.boss!.boss.level > p.level); let bad = 0, moves = new Set<string>();
+  for (let k = 0; k < 60 * 45 && !w.over; k++) { p.x = Math.sin(k / 700) * 14; p.z = Math.cos(k / 700) * 14; p.safeT = 1; w.step(DT); moves.add(w.boss!.move); const q = w.boss!.boss; if (!Number.isFinite(q.x) || Math.hypot(q.x, q.z) > CFG.mapR + 1) bad++; } ok('  패턴을 모두 쓰고 경기장을 벗어나지 않음', !bad && !w.over && b.pattern.every(m => moves.has(m)), [...moves]);
+  const w2 = new World('boss', 'trex', 'normal', { boss: b }), q = w2.boss!.boss; w2.player.level = q.level + 1; w2.player.x = q.x + 0.5; w2.player.z = q.z; w2.step(DT); ok('  더 커져서 부딪히면 승리', w2.over && w2.winner === w2.player);
+}
+void BOSSES; void SKILLS;
+
 // 자동 경기: 플레이어도 AI 로 움직여 처음부터 끝까지 진행
 const N = +(process.argv[2] ?? 20);
 for (const map of ['kids', 'basic', 'special'] as const) {
   const wins: Record<string, number> = {}, at = [0, 0, 0, 0, 0], len: number[] = [], lv: number[] = [], zoneDeaths: number[] = [], lead = [0, 0, 0, 0, 0]; let playerWins = 0, bad = 0, stuck = 0;
   for (let g = 0; g < N; g++) {
-    const w = new World(map, SPECIES[g % 20].id, 'normal'); w.autoPlayer = true; let zd = 0, mark = 0; const last = w.dinos.map(d => ({ x: d.x, z: d.z, t: 0 }));
+    const w = new World(map, SPECIES[(g * 7) % 50].id, 'normal'); w.autoPlayer = true; let zd = 0, mark = 0; const last = w.dinos.map(d => ({ x: d.x, z: d.z, t: 0 }));
     while (!w.over && w.time < 420) {
       w.step(DT);
       for (const e of w.drain()) if (e.t === 'kill') { if (e.cause === 'zone') zd++; else if (e.a!.level <= e.b.level) bad++; }

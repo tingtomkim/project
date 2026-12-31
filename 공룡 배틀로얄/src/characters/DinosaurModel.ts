@@ -5,6 +5,7 @@ import { getRig, getStarGeo, type Rig } from './DinosaurRig';
 import { SKINS, dressUp } from './Skins';
 import type { Species } from './DinosaurData';
 
+const TINT = new THREE.Color();
 const starMat = new THREE.MeshBasicMaterial({ color: 0xffd23a });
 /** eat·hit·roar 는 1→0 으로 줄어드는 진행도, down 은 쓰러진 뒤 흐른 시간(초) */
 export interface AnimState { move: number; run: boolean; dash: boolean; air: boolean; eat: number; hit: number; roar: number; stun: boolean; slip: boolean; tired: boolean; down: number; victory: boolean }
@@ -13,7 +14,7 @@ export const newAnim = (): AnimState => ({ move: 0, run: false, dash: false, air
 /** 공룡 3D 모델 + 절차적 애니메이션. 앞 방향은 +Z */
 export class DinosaurModel {
   root = new THREE.Group(); mat = toon({ emissive: 0xffffff, emissiveIntensity: 0 }); rig: Rig;
-  private tilt = new THREE.Group(); private head: THREE.Group; private tail: THREE.Group; private tail2: THREE.Group;
+  private tilt = new THREE.Group(); private core: THREE.Group; private head: THREE.Group; private tail: THREE.Group; private tail2: THREE.Group;
   private arms: THREE.Group[] = []; private legs: THREE.Group[] = []; private stars: THREE.Group | null = null;
   private phase = rand(0, 10); private time = rand(0, 10);
 
@@ -24,16 +25,24 @@ export class DinosaurModel {
       grp.add(me); grp.position.set(p[0], p[1], p[2]); parent.add(grp); return grp;
     };
     this.root.add(this.tilt); this.root.scale.setScalar(scale);
-    mk(r.body, [0, 0, 0], this.tilt);
+    this.core = mk(r.body, [0, 0, 0], this.tilt);
     this.head = mk(r.head, r.headP, this.tilt); this.tail = mk(r.tail, r.tailP, this.tilt); this.tail2 = mk(r.tail2, r.tail2P, this.tail);
     for (const l of r.legs) this.legs.push(mk(l.g, l.p, this.tilt));
     if (r.armL) this.arms = [mk(r.armL, r.armP, this.tilt), mk(r.armL, [-r.armP[0], r.armP[1], r.armP[2]], this.tilt, true)];
+    this.setSkin(0);
   }
-  tier = 0; private deco: THREE.Object3D[] = [];
-  /** 레벨 변신: 0 기본, 1 유아, 2 형, 3 어른, 4 왕, 5 신 */
-  setSkin(tier: number) { if (tier === this.tier) return; this.tier = tier; for (const o of this.deco) o.removeFromParent(); this.deco = dressUp(tier, this.rig, this.head, this.tilt); this.setFlash(0, 0); }
+  tier = -1; private skinTint = 0xffffff; private deco: THREE.Object3D[] = [];
+  /** 성장 단계: 0 아기 1 성장 2 청년 3 성체 4 왕 5 신. 머리·몸통·꼬리 비율과 색, 장식이 함께 바뀐다 */
+  setSkin(tier: number, wear = true) { if (tier === this.tier) return; this.tier = tier; for (const o of this.deco) o.removeFromParent(); this.deco = wear ? dressUp(tier, this.rig, this.head, this.tilt) : []; const k = SKINS[tier]; this.head.scale.setScalar(this.sp.plan === 'sauropod' ? 1 - (k.head - 1) * 0.7 : k.head); /* 목이 긴 공룡은 아기 때 목이 짧다 */ this.tail.scale.setScalar(k.tail); this.core.scale.set(k.body, 1, 1); this.paint(); this.setFlash(0, 0); }
+  /** 보스는 성장 단계 색 대신 자기 색으로 빛난다 */
+  aura: number | null = null;
+  /** 꾸미기 색 (보스·주간 보상) */
+  setTint(hex: number) { this.skinTint = hex; this.paint(); }
+  private paint() { this.mat.color.setHex(this.skinTint).multiply(TINT.setHex(this.aura === null ? SKINS[Math.max(0, this.tier)].tint : 0xffffff)); }
+  /** 은신·땅굴 표현 */
+  setAlpha(v: number) { const t = v < 0.99; if (this.mat.transparent !== t) { this.mat.transparent = t; this.mat.needsUpdate = true; } this.mat.opacity = v; for (const o of this.deco) o.visible = v > 0.6; }
   /** 잠깐 번쩍임. 없을 때는 변신 단계의 은은한 색을 띤다 */
-  setFlash(hex: number, v: number) { const s = SKINS[this.tier]; if (v < s.power) { hex = s.glow; v = s.power; } this.mat.emissive.setHex(hex); this.mat.emissiveIntensity = v; }
+  setFlash(hex: number, v: number) { const s = SKINS[Math.max(0, this.tier)]; const pw = this.aura === null ? s.power : 0.22; if (v < pw) { hex = this.aura ?? s.glow; v = pw; } this.mat.emissive.setHex(hex); this.mat.emissiveIntensity = v; }
 
   animate(dt: number, s: AnimState) {
     this.time += dt;

@@ -1,6 +1,8 @@
 import { TAU, angDiff, clamp, rand } from '../core/util';
 import type { Dino } from '../game/GameState';
 import type { World } from '../game/World';
+import { UNLOCK } from '../game/Balance';
+import { has, hasUlt } from '../skills/SkillSystem';
 import { edible } from '../items/FoodSystem';
 
 export type Personality = 'hunter' | 'runner' | 'explorer' | 'balanced' | 'sneaky';
@@ -18,21 +20,22 @@ export const newBrain = (p: Personality): Brain => ({ p, state: 'wander', timer:
 
 export function updateAI(w: World, d: Dino, dt: number) {
   const b = d.brain; b.timer -= dt; b.banT -= dt; b.wT -= dt; b.chaseT += dt;
-  if (b.timer <= 0) { b.timer = rand(0.14, 0.28) * w.ai.think; think(w, d); }
-  if (b.state === 'hunt' && b.target?.alive) { const t = b.target; b.gx = t.x + t.vx * 0.2; b.gz = t.z + t.vz * 0.2; }
+  if (b.timer <= 0) { b.timer = rand(0.14, 0.28) * (d.isPlayer ? 1 : w.ai.think); think(w, d); }
+  if (b.state === 'hunt' && b.target?.alive) { const t = b.target, s = w.skills.seen(t); if (s === t) { b.gx = t.x + t.vx * 0.2; b.gz = t.z + t.vz * 0.2; } else { b.gx = s.x; b.gz = s.z; } }
   steer(w, d, dt);
 }
 
 function think(w: World, d: Dino) {
-  const b = d.brain, P = PERSONA[b.p], zone = w.zone, c = Math.hypot(d.x, d.z), k = w.final ? 0.7 : 1.3, huntK = w.ai.hunt, rage = w.time < 15 ? 0 : clamp(w.time / 300, 0.25, 1); // 처음 15초는 사냥하지 않고, 갈수록 공격적
+  const b = d.brain, P = PERSONA[b.p], zone = w.zone, c = Math.hypot(d.x, d.z), k = w.final ? 0.7 : 1.3, huntK = d.isPlayer ? 1 : w.ai.hunt, rage = w.time < 15 ? 0 : clamp(w.time / 300, 0.25, 1); // 처음 15초는 사냥하지 않고, 갈수록 공격적
   let fx = 0, fz = 0, near = 1e9, prey: Dino | null = null, best = 1e9;
   for (const o of w.alive) {
     if (o === d) continue;
-    const dx = o.x - d.x, dz = o.z - d.z, l = Math.hypot(dx, dz) || 0.01;
+    if (w.skills.hidden(o, d)) continue;
+    const see = w.skills.seen(o), dx = see.x - d.x, dz = see.z - d.z, l = Math.hypot(dx, dz) || 0.01, watch = has(d, 'sense') || hasUlt(d, 'sense') ? 1.25 : 1;
     if (o.level > d.level) { // 높은 레벨 → 도망
-      if (l < P.fear * k * (o.brain.target === d || o.isPlayer ? 1.15 : 1)) { const f = 1 / (l * l); fx -= dx / l * f; fz -= dz / l * f; near = Math.min(near, l); }
+      if (l < P.fear * k * watch * (o.big > 1 ? 1.3 : 1) * (o.brain.target === d || o.isPlayer ? 1.15 : 1)) { const f = 1 / (l * l); fx -= dx / l * f; fz -= dz / l * f; near = Math.min(near, l); }
     } else if (o.level < d.level) { // 낮은 레벨 → 추적
-      const R = (P.hunt * rage + (w.final ? 14 : 0)) * (o.isPlayer ? huntK : 1);
+      const R = (P.hunt * rage + (w.final ? 14 : 0)) * (o.isPlayer ? huntK : 1) * o.st.notice;
       if (l > R || (b.banId === o.id && b.banT > 0) || !zone.inside(o.x, o.z, -1)) continue;
       const score = l - Math.min(4, (d.level - o.level) * 0.5) - (b.target === o ? 2 : 0); if (score < best) { best = score; prey = o; }
     }
@@ -45,6 +48,7 @@ function think(w: World, d: Dino) {
     let [tx, tz] = toward(zone.r * 0.75);
     if (near < 5) { const m = Math.hypot(fx, fz) || 1; tx = d.x + fx / m * 4 - d.x / c * 5; tz = d.z + fz / m * 4 - d.z / c * 5; }
     else if (d.hp > 60) for (const f of w.food.list) if (edible(f, d) && Math.hypot(f.x - d.x, f.z - d.z) < 4 && Math.hypot(f.x, f.z) < c) { tx = f.x; tz = f.z; }
+    w.skills.aiUse(d, near, 'zone'); if (d.item && c > zone.r) d.wantItem = d.item === 'zone' || d.item === 'speed';
     return go('zone', tx, tz, c > zone.r);
   }
   // 2) 위협에서 도망
@@ -54,11 +58,12 @@ function think(w: World, d: Dino) {
       const nx = d.x / c, nz = d.z / c, out = ax * nx + az * nz;
       if (out > 0) { const s = Math.sign(ax * -nz + az * nx) || 1; ax += (-nx * out - nz * s * 0.8) * edge; az += (-nz * out + nx * s * 0.8) * edge; }
     }
-    if (near < 4 && d.dashCd <= 0) d.wantDash = Math.random() < 0.5;
+    if (near < 4 && w.skills.canDash(d)) d.wantDash = Math.random() < 0.5; else w.skills.aiUse(d, near, 'flee');
+    if (d.item && near < 6 && Math.random() < 0.35) d.wantItem = d.item !== 'zone' && (d.item !== 'stamina' || d.sta < 40);
     return go('flee', d.x + ax * 10, d.z + az * 10, near < 7.5);
   }
   // 3) 곧 줄어들 구역으로 미리 이동
-  if (c > zone.nextR - 2 && (c - zone.nextR) / d.sp.spd + 7 > zone.toNext) { const [x, z] = toward(zone.nextR * 0.75); return go('zone', x, z, zone.toNext < 6); }
+  if (c > zone.nextR - 2 && (c - zone.nextR) / d.st.cruise + 7 > zone.toNext) { const [x, z] = toward(zone.nextR * 0.75); return go('zone', x, z, zone.toNext < 6); }
   // 4) 먹이·상자 찾기
   let food: { x: number; z: number } | null = null, fs = 1e9, state: State = 'food';
   const safe = (zone.toNext < 10 ? zone.nextR : zone.r) - 1;
@@ -69,16 +74,17 @@ function think(w: World, d: Dino) {
     if (s < fs && s < 60) { fs = s; food = f; }
   }
   for (const h of w.hazards.list) if (h.kind === 'box' && h.t <= 0) { const l = Math.hypot(h.x - d.x, h.z - d.z) - 4; if (l < fs && l < P.food && Math.hypot(h.x, h.z) < safe) { fs = l; food = h; state = 'box'; } }
+  if (!d.item) for (const i of w.items.list) { const l = Math.hypot(i.x - d.x, i.z - d.z) + 2; if (l < fs && l < 14 && Math.hypot(i.x, i.z) < safe) { fs = l; food = i; state = 'box'; } }
   // 5) 사냥이 더 좋으면 추적
   if (prey && best < fs + (b.p === 'hunter' ? 12 : w.final ? 20 : 4)) {
     if (b.target !== prey) { b.target = prey; b.chaseT = 0; }
     if (b.chaseT > P.chase * (w.final ? 3 : 1)) { b.banId = prey.id; b.banT = 5; b.target = null; }
     else {
-      if (best < 4 && d.dashCd <= 0 && Math.abs(angDiff(d.yaw, Math.atan2(prey.x - d.x, prey.z - d.z))) < 0.4) d.wantDash = Math.random() < 0.6;
+      w.skills.aiUse(d, near, 'hunt'); if (best < 4 && d.level >= UNLOCK.skill1 && d.dashCd <= 0 && Math.abs(angDiff(d.yaw, Math.atan2(prey.x - d.x, prey.z - d.z))) < 0.4) d.wantDash = Math.random() < 0.6;
       return go('hunt', prey.x, prey.z, best < 10);
     }
   }
-  if (food) { if (fs < 3.5 && d.grabCd <= 0 && Math.random() < 0.3) d.wantGrab = true; return go(state, food.x, food.z, fs < 12 && d.sta > 70); }
+  if (food) { w.skills.aiUse(d, near, 'food'); if (fs < 3.5 && d.grabCd <= 0 && Math.random() < 0.3) d.wantGrab = true; return go(state, food.x, food.z, fs < 12 && d.sta > 70); }
   if (b.wT <= 0 || Math.hypot(b.wx - d.x, b.wz - d.z) < 2) { const a = rand(0, TAU), r = Math.sqrt(Math.random()) * Math.min(zone.nextR, zone.r) * 0.85; b.wx = Math.sin(a) * r; b.wz = Math.cos(a) * r; b.wT = rand(4, 8); }
   go('wander', b.wx, b.wz, false);
 }
@@ -94,6 +100,7 @@ function steer(w: World, d: Dino, dt: number) {
   const away = (x: number, z: number, R: number, k: number) => { const ox = d.x - x, oz = d.z - z, ol = Math.hypot(ox, oz) || 0.1; if (ol < R) { const f = k * (1.2 - ol / R); dx += ox / ol * f; dz += oz / ol * f; } };
   for (const o of w.alive) if (o !== d && o.level === d.level) away(o.x, o.z, 4, 1.1); // 같은 레벨과는 거리를 두어 뭉치지 않게
   for (const h of w.hazards.avoid()) away(h.x, h.z, h.r, 1.4);
+  for (const p of w.skills.patches) if (p.owner !== d && p.kind !== 'fog') away(p.x, p.z, p.r + 1, 1.2);
   // 끼임 방지
   b.stuckT -= dt; b.detour -= dt;
   if (b.stuckT <= 0) { if (Math.hypot(d.x - b.px, d.z - b.pz) < 0.8 && d.stunT <= 0) { b.detour = rand(0.5, 1); b.detourA = Math.atan2(dx, dz) + rand(1, 2.2) * (Math.random() < 0.5 ? -1 : 1); } b.stuckT = 0.9; b.px = d.x; b.pz = d.z; }

@@ -79,6 +79,8 @@ export class EffectSystem {
   }
   /** 위험 예고 원 */
   warnCircle(x: number, z: number, r: number, dur: number) { const w = this.warn('c'); w.dur = dur; w.o.position.set(x, 0.09, z); w.o.scale.set(r, 1, r); }
+  /** 돌진 예고 길 */
+  warnLine(x: number, z: number, dir: number, len: number, wide: number, dur: number) { const w = this.warn('l'); w.dur = dur; w.o.position.set(x, 0.09, z); w.o.rotation.y = dir; w.o.scale.set(wide, 1, len); }
   shake(v: number) { if (save.set.shake) this.shakeV = Math.max(this.shakeV, v); }
   update(dt: number) {
     this.stars.update(dt); this.chips.update(dt); this.shakeV = Math.max(0, this.shakeV - dt * 2.2 * Math.max(0.4, this.shakeV * 2));

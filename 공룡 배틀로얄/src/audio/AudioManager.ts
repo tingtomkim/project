@@ -48,6 +48,8 @@ const S = {
   level: () => melody('square', [523, 659, 784, 1047, 784, 1047], 0.1, 0.18, 0.15),
   win: () => { melody('square', [523, 523, 523, 698, 880, 784, 880, 1047], 0.14, 0.25, 0.13); melody('triangle', [262, 262, 262, 349, 440, 392, 440, 523], 0.14, 0.25, 0.25); },
   down: () => [500, 420, 340, 240].forEach((f, i) => tone('triangle', f, f * 0.9, 0.2, 0.3, i * 0.14)),
+  merge: () => { hiss(400, 5000, 0.5, 0.3, 2); melody('triangle', [523, 784, 1047, 1568], 0.09, 0.3, 0.3); },
+  unlock: () => { melody('square', [523, 659, 784, 1047, 1319, 1568, 2093], 0.09, 0.35, 0.14); melody('triangle', [262, 330, 392, 523], 0.16, 0.5, 0.3); hiss(800, 6000, 0.9, 0.3, 1); },
   ui: () => tone('triangle', 620, 780, 0.07, 0.22),
   warn: () => melody('square', [700, 700], 0.16, 0.1, 0.12),
 };
@@ -70,6 +72,9 @@ const TRACKS: Record<string, Track> = {
   special: { bpm: 140, root: 60, scale: major, wave: 'square', lead: N('1 3 5 . 8 . 5 3 4 6 8 . 6 . . . 2 4 6 . 9 . 6 4 5 . 7 . 8 . . .'), bass: N('1 . 5 . 1 . 5 . 4 . 8 . 5 . 2 .'), drum: N('1 2 . 2 1 . 2 2') },
   final: { bpm: 156, root: 50, scale: [0, 2, 3, 5, 7, 8, 11], wave: 'square', lead: N('1 1 . 1 3 . 1 . 4 . 3 . 1 . . . 1 1 . 1 5 . 4 . 3 4 3 1 . 1 3 5'), bass: N('1 1 1 1 1 1 1 1 4 4 4 4 3 3 5 5'), drum: N('1 2 1 2 1 1 2 2') },
 };
+/** 테마 음악: 같은 가락을 음계·빠르기·높이를 바꿔 맵마다 다르게 들리게 한다 */
+const SCALE = { major, minor: [0, 2, 3, 5, 7, 8, 10], penta: [0, 2, 4, 7, 9, 12, 14], desert: [0, 1, 4, 5, 7, 8, 11] };
+export function songOf(name: string, m: { bpm: number; root: number; scale: keyof typeof SCALE; song: string }, tempo = 1, key = 0, step = 0) { if (!TRACKS[name]) { const b = TRACKS[m.song]; const turn = (a: number[]) => [...a.slice(step * 8 % a.length), ...a.slice(0, step * 8 % a.length)]; TRACKS[name] = { ...b, bpm: m.bpm * tempo, root: m.root + key, scale: SCALE[m.scale], wave: step % 2 ? (b.wave === 'square' ? 'triangle' : 'square') : b.wave, lead: turn(b.lead) }; } return name; }
 let cur = '', step = 0, next = 0;
 export function bgm(name: string) { if (cur !== name) { cur = name; step = 0; next = 0; } }
 function tick() {

@@ -5,50 +5,63 @@ import type { World } from './game/World';
 import { BattleScene } from './scenes/BattleScene';
 import { Showcase } from './scenes/Showcase';
 import { persist, save } from './save/SaveManager';
-import { Screens, type App } from './ui/Screens';
+import { ONLINE, Screens, type App } from './ui/Screens';
 import { buildThumbs } from './ui/Thumbs';
 import { openTogether, type Together } from './net/together';
 import { MAPS } from './maps/MapData';
 import type { MapId } from './game/GameConfig';
+import { bossOf } from './boss/BossData';
+import { songOf } from './audio/AudioManager';
+import { bossReady, nextLevel, placeOf, trackOf } from './meta/MapProgress';
+import { finishMatch, type MatchReward } from './meta/RewardSystem';
+import { refresh } from './meta/MissionSystem';
+import { skinTier } from './characters/Skins';
 
 const $ = (id: string) => document.getElementById(id)!;
 const ui = $('ui'), ov = $('ov') as HTMLCanvasElement;
 
-function boot() {
+async function boot() {
   const renderer = new THREE.WebGLRenderer({ canvas: $('gl') as HTMLCanvasElement, antialias: true, preserveDrawingBuffer: false });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-  buildThumbs(renderer);
-  const show = new Showcase(); let battle: BattleScene | null = null, recorded = false, stage = true; // stage: 무대 화면을 보여 줄지
+  ui.innerHTML = '<div class="splash"><b>공룡 배틀로얄</b><span>공룡들을 깨우는 중...</span><i><u></u></i></div>'; const fill = ui.querySelector<HTMLElement>('u')!; await buildThumbs(renderer, v => fill.style.width = `${v * 100}%`); ui.innerHTML = '';
+  const show = new Showcase(); let battle: BattleScene | null = null, reward: MatchReward | null = null, replay: () => void = () => app.play(), stage = true; // stage: 무대 화면을 보여 줄지
 
   const size = () => {
     const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, save.set.quality === 'high' ? 1.75 : 1.1);
     renderer.setPixelRatio(pr); renderer.setSize(w, h, false); show.resize(w, h); battle?.resize(w, h, Math.min(2, devicePixelRatio || 1));
   };
   const end = () => { battle?.dispose(); battle = null; stage = true; };
-  const record = (w: World) => {
-    if (recorded) return; recorded = true; const p = w.player; save.games++; save.bestLv = Math.max(save.bestLv, p.level); if (!w.kids) save.bestRank = Math.min(save.bestRank, p.rank || 20);
-    if (w.winner === p) { save.wins++; if (!save.won.includes(p.sp.id)) save.won.push(p.sp.id); } persist();
+  /** 경기 하나의 보상은 한 번만 */
+  const record = (w: World, kidsBoss: boolean) => {
+    if (reward) return reward; const p = w.player, win = w.winner === p; refresh(save);
+    reward = finishMatch(save, { mode: w.boss ? 'boss' : w.map.id, dino: p.sp.id, win, rank: p.rank || 20, level: p.level, food: p.ate, kills: p.kills, time: win ? w.time : p.diedAt, skills: p.skills, items: p.itemUsed, stage: skinTier(p.level) }, kidsBoss); persist(); return reward;
+  };
+  const start = (map: MapId, boss: boolean, practice = false) => {
+      end(); screens.close(); reward = null; stage = false; unlockAudio(); replay = () => boss ? app.play(map) : app.play(map, practice && bossReady(trackOf(save, map)));
+      const c = coop, t = trackOf(save, map), pl = placeOf(t), def = boss ? bossOf(t.boss) : undefined, kids = map === 'kids';
+      const song = pl.theme || pl.cycle ? songOf(`t${pl.theme}-${pl.cycle}`, pl.def.music, pl.mood.tempo, pl.mood.key, pl.cycle) : undefined;
+      battle = new BattleScene(ov, ui, { map: boss ? 'boss' : map, dino: save.dino, diff: kids ? 'easy' : save.set.diff, star: save.owned[save.dino]?.star ?? 1, level: nextLevel(t), tint: save.tint, boss: def, song }, {
+        over(w) {
+          const r = record(w, kids); if (w.winner === w.player) stage = true; else sfx('warn');
+          if (c && coop === c) { const p = w.player; c.finish(p.level, w.winner === p ? '🏆 우승!' : `${p.rank}위`); return; }
+          screens.result(w, w.over ? null : () => { /* 남은 경기를 구경 */ }, r);
+        },
+        pause() { if (!battle || battle.paused || (!battle.world.player.alive && document.querySelector('.result'))) return; battle.paused = true; screens.pause(); },
+      });
+      if (def && kids) { battle.world.player.hearts = 3; battle.world.boss!.boss.speedMul *= 0.8; }
+      size();
   };
   // 친구와 함께하기: 같은 맵에서 동시에 시작, 친구 공룡이 이름표를 달고 보이고, 끝나면 레벨로 순위
   let coop: Together | null = null;
   const leaveCoop = () => { coop?.leave(); coop = null; };
   const app: App = {
-    play(map?: MapId) {
-      end(); screens.close(); recorded = false; stage = false; unlockAudio();
-      const c = coop;
-      battle = new BattleScene(ov, ui, { map: map ?? save.map, dino: save.dino, diff: save.set.diff }, {
-        over(w) {
-          record(w); if (w.winner === w.player) stage = true; else sfx('warn');
-          if (c && coop === c) { const p = w.player; c.finish(p.level, w.winner === p ? '🏆 우승!' : `${p.rank}위`); return; }
-          screens.result(w, w.over ? null : () => { /* 남은 경기를 구경 */ });
-        },
-        pause() { if (!battle || battle.paused || (!battle.world.player.alive && document.querySelector('.result'))) return; battle.paused = true; screens.pause(); },
-      });
-      size();
-    },
-    show(id, mode, x, y, tier = 0) { show.set(id, mode, tier); show.shift = { x, y }; show.apply(); },
+    play(map: MapId = save.map, practice = false) { if (!coop && !practice && bossReady(trackOf(save, map))) app.boss(map === 'kids'); else start(map, false, practice); },
+    boss(kids) { end(); const t = trackOf(save, kids ? 'kids' : 'basic'), b = bossOf(t.boss); show.boss(b); sfx('roar'); bgm('final'); screens.bossIntro(b, () => start(kids ? 'kids' : save.map === 'kids' ? 'basic' : save.map, true)); },
+    again() { replay(); },
+    show(id, mode, x, y, tier = 0, tint = 0xffffff, far = 1) { show.far = far; show.set(id, mode, tier, tint); show.shift = { x, y }; show.apply(); },
     quality: size,
     friends() {
+      if (!ONLINE) return;
       leaveCoop(); screens.close();
       coop = openTogether({
         game: 'dino-royale', title: '공룡 배틀로얄', startText: '🦖 함께 시작!', scoreName: '레벨',
@@ -82,4 +95,4 @@ function boot() {
   });
   Object.assign(window, { __br: { get battle() { return battle; }, renderer, app, screens, save } }); // 테스트용
 }
-try { boot(); } catch (e) { console.error(e); ui.innerHTML = '<p class="fatal">이 기기에서는 3D 화면을 켤 수 없어요. 다른 브라우저로 열어 주세요.</p>'; }
+boot().catch(e => { console.error(e); ui.innerHTML = '<p class="fatal">이 기기에서는 3D 화면을 켤 수 없어요. 다른 브라우저로 열어 주세요.</p>'; });

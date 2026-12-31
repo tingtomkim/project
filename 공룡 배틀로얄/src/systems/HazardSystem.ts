@@ -1,6 +1,7 @@
 import { CFG } from '../game/GameConfig';
 import { TAU, clamp, pick, rand } from '../core/util';
 import type { Dino } from '../game/GameState';
+import { has, hasUlt } from '../skills/SkillSystem';
 import type { World } from '../game/World';
 
 export type HazardKind = 'pad' | 'banana' | 'pumpkin' | 'shroom' | 'log' | 'mud' | 'wind' | 'box';
@@ -22,7 +23,7 @@ export class HazardSystem {
   wind = { x: 0, z: 0 };
   private next: number; private bag: EventId[] = []; private tick = 0; private boltT = 8; private goldT = 14;
   constructor(private w: World, public special: boolean) {
-    this.next = special ? 22 : w.kids ? 20 : 80; if (!special) return;
+    this.next = special ? 22 : w.kids ? 20 : w.boss ? 1e9 : 80; if (!special) return;
     const N: [HazardKind, number, number][] = [['pad', 7, 1.5], ['banana', 7, 2.4], ['pumpkin', 9, 0.9], ['shroom', 6, 1.5], ['log', 5, 3.2], ['mud', 6, 3.6], ['wind', 4, 5], ['box', 6, 0.9]];
     for (const [k, n, r] of N) for (let i = 0; i < n; i++) this.place(k, r);
   }
@@ -38,15 +39,16 @@ export class HazardSystem {
     const o: { x: number; z: number; r: number }[] = [];
     for (const h of this.list) if (h.kind === 'pumpkin' && h.fuse > 0) o.push({ x: h.x, z: h.z, r: BLAST + 0.5 }); else if (h.kind === 'log') o.push({ x: h.x, z: h.z, r: 4 });
     for (const b of this.bolts) o.push({ x: b.x, z: b.z, r: b.r + 1 });
+    if (this.w.boss?.safe) o.push(this.w.boss.safe);
     return o;
   }
   /** 하늘로 튀어 오르기. 착지점이 안전구역 밖이면 중앙 쪽으로 */
-  private launch(d: Dino, a: number, dist: number, h: number) {
+  launch(d: Dino, a: number, dist: number, h: number) {
     let x = Math.sin(a), z = Math.cos(a);
     if (Math.hypot(d.x + x * dist, d.z + z * dist) > this.w.zone.r - 2) { const c = Math.hypot(d.x, d.z) || 1; x = -d.x / c; z = -d.z / c; dist = Math.min(dist, c); }
     d.vy = Math.sqrt(2 * CFG.gravity * h); const T = 2 * d.vy / CFG.gravity; d.vx = x * dist / T; d.vz = z * dist / T; d.y = 0.05; d.dashT = 0; d.kx = d.kz = 0; d.yaw = Math.atan2(x, z);
   }
-  private knock(d: Dino, x: number, z: number, p: number) { const dx = d.x - x, dz = d.z - z, l = Math.hypot(dx, dz) || 1; d.kx = dx / l * p; d.kz = dz / l * p; }
+  private knock(d: Dino, x: number, z: number, p: number) { this.w.knock(d, x, z, p); }
   start(id: EventId) {
     if (this.event) this.stop();
     const e = EVENTS[id], R = this.w.zone.r * 0.9; this.event = { id, name: e.name, t: 0, dur: e.dur }; this.tick = 0; this.w.emit({ t: 'event', name: e.name });
@@ -95,23 +97,23 @@ export class HazardSystem {
     this.bolts.push({ x, z, r: 3.2, t: BOLT }); this.w.emit({ t: 'boltWarn', x, z, r: 3.2, dur: BOLT });
   }
   private updateBolts(dt: number) {
-    for (const b of this.bolts) if ((b.t -= dt) <= 0) { this.w.emit({ t: 'bolt', x: b.x, z: b.z, r: b.r }); for (const d of this.w.alive) if (d.y < 3 && Math.hypot(d.x - b.x, d.z - b.z) < b.r) { d.stunT = 1.3; d.vx = d.vz = 0; } }
+    for (const b of this.bolts) if ((b.t -= dt) <= 0) { this.w.emit({ t: 'bolt', x: b.x, z: b.z, r: b.r }); for (const d of this.w.alive) if (d.y < 3 && Math.hypot(d.x - b.x, d.z - b.z) < b.r && !has(d, 'steady')) { d.stunT = 1.3 * d.st.knock; d.vx = d.vz = 0; } }
     this.bolts = this.bolts.filter(b => b.t > 0);
   }
   private touch(d: Dino, dt: number) {
-    if (d.y > 1) return;
+    if (d.y > 1 || has(d, 'burrow')) return;
     for (const h of this.list) {
       const dx = d.x - h.x, dz = d.z - h.z, l = Math.hypot(dx, dz); if (l > h.r + 3) continue;
       switch (h.kind) {
         case 'pad': if (l < h.r && d.trapCd <= 0) { d.trapCd = 1.6; this.launch(d, d.yaw, 16, 4.5); this.w.emit({ t: 'launch', d, kind: 'pad' }); return; } break;
         case 'shroom': if (l < h.r && d.trapCd <= 0) { d.trapCd = 1.6; this.launch(d, rand(0, TAU), 11, 6); this.w.emit({ t: 'launch', d, kind: 'shroom' }); return; } break;
-        case 'banana': if (l < h.r && d.slipT <= 0 && d.trapCd <= 0 && d.moving > 0.3) { d.slipT = 1.1; d.trapCd = 2.2; const v = Math.hypot(d.vx, d.vz) || 1; d.vx = d.vx / v * 10; d.vz = d.vz / v * 10; this.w.emit({ t: 'slip', d }); } break;
+        case 'banana': if (l < h.r && d.slipT <= 0 && d.trapCd <= 0 && d.moving > 0.3 && !has(d, 'steady')) { d.slipT = 1.1 * d.st.knock; d.trapCd = 2.2; const v = Math.hypot(d.vx, d.vz) || 1; d.vx = d.vx / v * 10; d.vz = d.vz / v * 10; this.w.emit({ t: 'slip', d }); } break;
         case 'pumpkin': if (l < 3 && h.t <= 0 && h.fuse <= 0) h.fuse = FUSE; break;
         case 'log': { // 막대(선분)와의 거리
           const ux = Math.sin(h.dir), uz = Math.cos(h.dir), s = clamp(dx * ux + dz * uz, -h.r, h.r), px = h.x + ux * s, pz = h.z + uz * s;
           if (Math.hypot(d.x - px, d.z - pz) < 1.1 && d.trapCd <= 0) { d.trapCd = 0.7; this.knock(d, px, pz, 15); this.w.emit({ t: 'log', d }); } break;
         }
-        case 'mud': if (l < h.r) d.slow = Math.min(d.slow, 0.5); break;
+        case 'mud': if (l < h.r && !hasUlt(d, 'sure')) d.slow = Math.min(d.slow, 0.5); break;
         case 'wind': if (l < h.r) { d.x += Math.sin(h.dir) * 4.5 * dt; d.z += Math.cos(h.dir) * 4.5 * dt; } break;
         case 'box': if (l < h.r + 0.9 && h.t <= 0) { h.t = 22; this.w.emit({ t: 'box', x: h.x, z: h.z }); this.w.food.scatter(d.sp.diet, h.x, h.z, 3); if (h.life < 1e6) h.life = 0; } break;
       }
