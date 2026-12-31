@@ -25,7 +25,7 @@ import { TINTS } from '../meta/RewardSystem';
 import { UNLOCK } from '../game/Balance';
 import type { BossDef } from '../boss/BossData';
 
-const STEP = 1 / 60, STAR = [0xffd23a, 0xfff2a8, 0xff9f4a], O = new THREE.Object3D(), C = new THREE.Color(), V = new THREE.Vector3();
+const STEP = 1 / 60, STAR = [0xffd23a, 0xfff2a8, 0xff9f4a], O = new THREE.Object3D(), C = new THREE.Color(), W1 = new THREE.Color(0xffffff), V = new THREE.Vector3();
 let glowTex: THREE.Texture | null = null;
 function glow() {
   if (!glowTex) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!, g = x.createRadialGradient(64, 64, 4, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(0.35, 'rgba(255,255,255,.35)'); g.addColorStop(0.7, 'rgba(255,255,255,.07)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); glowTex = new THREE.CanvasTexture(c); }
@@ -71,7 +71,7 @@ class DinoView {
 export class BattleScene {
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(42, 1, 1, 260); world: World; fx: EffectSystem; hud: GameHUD; input: Input;
   time = 0; paused = false; ready = 3.6; focus: Dino; ended = false;
-  private sv: SkillView; private views: DinoView[]; private map: MapView; private hz: HazardView; private foods = new Map<string, THREE.InstancedMesh>(); private discs: THREE.InstancedMesh; private ring: THREE.Mesh;
+  private sv: SkillView; private views: DinoView[]; private map: MapView; private hz: HazardView; private foods = new Map<string, THREE.InstancedMesh>(); private discs: THREE.InstancedMesh; private rims: THREE.InstancedMesh; private ring: THREE.Mesh;
   private ghosts: { m: THREE.Mesh; d: Dino; t: number; x: number; y: number; z: number }[] = []; private acc = 0; private zoom = 1; private cx = 0; private cz = 0; private lastCount = 4; private endT = 0; private bolts: { m: THREE.Mesh; t: number }[] = []; private warnT = 0;
   private w = 1; private h = 1; private ctx: CanvasRenderingContext2D; private portrait = false;
 
@@ -82,6 +82,7 @@ export class BattleScene {
     this.views = w.dinos.map(d => new DinoView(d, this));
     for (const f of FOODS) { const m = new THREE.InstancedMesh(foodGeo(f.id), sharedMat, 90); m.frustumCulled = false; m.castShadow = true; m.count = 0; this.scene.add(m); this.foods.set(f.id, m); }
     const dg = new THREE.PlaneGeometry(1, 1); dg.rotateX(-Math.PI / 2); this.discs = new THREE.InstancedMesh(dg, new THREE.MeshBasicMaterial({ map: glow(), transparent: true, depthWrite: false }), 260); this.discs.frustumCulled = false; this.scene.add(this.discs);
+    const rm = new THREE.RingGeometry(0.74, 1, 36); rm.rotateX(-Math.PI / 2); this.rims = new THREE.InstancedMesh(rm, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.95, depthWrite: false, fog: false }), 260); this.rims.frustumCulled = false; this.rims.renderOrder = 3; this.scene.add(this.rims);
     const rg = new THREE.RingGeometry(0.86, 1, 40); rg.rotateX(-Math.PI / 2); this.ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: 0.85, depthWrite: false })); this.scene.add(this.ring);
     this.input = new Input(c => { if ((c === 'Escape' || c === 'KeyP') && !this.ended) this.cb.pause(); });
     this.hud = new GameHUD(ui, this, this.input, () => this.cb.pause());
@@ -184,14 +185,21 @@ export class BattleScene {
     return out.set(f.fx + (f.x - f.fx) * u, gy + (f.fly ? hop : 0), f.fz + (f.z - f.fz) * u);
   }
   private updateFoods(dt: number) {
-    const w = this.world, p = w.player, T = this.time; let n = 0; for (const m of this.foods.values()) m.count = 0;
+    const w = this.world, p = w.player, T = this.time; let n = 0, r = 0; for (const m of this.foods.values()) m.count = 0;
     for (const f of w.food.list) {
       const m = this.foods.get(f.kind.id)!; if (m.count >= 90) continue;
       this.foodPos(f, V); const mine = !p.alive || edible(f, p), gold = f.kind.diet === 'gold', k = f.kind.size * (mine ? 1.25 : 0.85);
       O.position.set(V.x, V.y + 0.12 + (mine ? Math.abs(Math.sin(T * 2.5 + f.x)) * 0.25 : 0), V.z); O.rotation.set(0, mine ? T * (gold ? 2.5 : 1) + f.x : f.x, 0); O.scale.setScalar(k); O.updateMatrix(); m.setMatrixAt(m.count++, O.matrix);
-      if (mine && n < 260) { const s = (gold ? 4 : 2.6) + Math.sin(T * 4 + f.z) * 0.3; O.position.set(f.x, w.map.height(f.x, f.z) + 0.1, f.z); O.rotation.set(0, 0, 0); O.scale.set(s, 1, s); O.updateMatrix(); this.discs.setMatrixAt(n, O.matrix); this.discs.setColorAt(n, C.setHex(gold ? 0xffc21a : 0xfffbd0)); n++; if (f.drop && Math.random() < dt * 1.2) this.fx.burst(f.x, 0.8, f.z, STAR, 1, 'star', 2, 0.16); }
+      if (r < 260) { // 초식 = 초록, 육식 = 빨강 반짝이 테두리 (내가 먹을 수 있는 쪽은 더 크고 밝게)
+        const herb = f.kind.diet === 'herb', tw = 0.5 + 0.5 * Math.sin(T * 6 + f.x * 3 + f.z), s = (gold ? 1.7 : mine ? 1.35 : 1.05) * f.kind.size * (1 + tw * 0.12), gy = w.map.height(f.x, f.z) + 0.13;
+        O.position.set(V.x, f.fly ? V.y + 0.13 : gy, V.z); O.rotation.set(0, 0, 0); O.scale.set(s, 1, s); O.updateMatrix(); this.rims.setMatrixAt(r, O.matrix);
+        C.setHex(gold ? 0xffd23a : herb ? 0x18e040 : 0xff1630).lerp(W1, tw * (mine ? 0.55 : 0.25)); if (!mine) C.multiplyScalar(0.8); this.rims.setColorAt(r++, C); // 반짝: 흰빛이 들어왔다 빠진다
+        if (mine && !gold && Math.random() < dt * 0.5 && this.project(f.x, 0.5, f.z).on) this.fx.burst(f.x, gy + 0.6, f.z, herb ? [0x6bff7a, 0xd8ffd0] : [0xff4a5a, 0xffd0d0], 1, 'star', 1.5, 0.12);
+      }
+      if (mine && n < 260) { const s = (gold ? 4 : 2.6) + Math.sin(T * 4 + f.z) * 0.3; O.position.set(f.x, w.map.height(f.x, f.z) + 0.1, f.z); O.rotation.set(0, 0, 0); O.scale.set(s, 1, s); O.updateMatrix(); this.discs.setMatrixAt(n, O.matrix); this.discs.setColorAt(n, C.setHex(gold ? 0xffc21a : f.kind.diet === 'herb' ? 0x9dff9a : 0xff8a8a)); n++; if (f.drop && Math.random() < dt * 1.2) this.fx.burst(f.x, 0.8, f.z, STAR, 1, 'star', 2, 0.16); }
     }
     for (const m of this.foods.values()) m.instanceMatrix.needsUpdate = true;
+    this.rims.count = r; this.rims.instanceMatrix.needsUpdate = true; if (this.rims.instanceColor) this.rims.instanceColor.needsUpdate = true;
     this.discs.count = n; this.discs.instanceMatrix.needsUpdate = true; if (this.discs.instanceColor) this.discs.instanceColor.needsUpdate = true;
     // 입으로 날아가는 먹이
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
@@ -255,7 +263,7 @@ export class BattleScene {
   }
   dispose() {
     for (const id of [...this.pals.keys()]) this.setFriend(id, null);
-    this.gone = true; this.input.dispose(); this.hud.dispose(); this.map.dispose(); this.hz.dispose(); this.sv.dispose(); for (const v of this.views) v.dispose(); for (const m of this.foods.values()) m.dispose(); this.discs.dispose(); this.ctx.clearRect(0, 0, this.w, this.h);
+    this.gone = true; this.input.dispose(); this.hud.dispose(); this.map.dispose(); this.hz.dispose(); this.sv.dispose(); for (const v of this.views) v.dispose(); for (const m of this.foods.values()) m.dispose(); this.discs.dispose(); this.rims.dispose(); this.ctx.clearRect(0, 0, this.w, this.h);
   }
 }
 let bg: THREE.BufferGeometry | null = null;

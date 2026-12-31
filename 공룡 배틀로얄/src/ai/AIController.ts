@@ -1,7 +1,6 @@
 import { TAU, angDiff, clamp, rand } from '../core/util';
 import type { Dino } from '../game/GameState';
 import type { World } from '../game/World';
-import { UNLOCK } from '../game/Balance';
 import { has, hasUlt } from '../skills/SkillSystem';
 import { edible } from '../items/FoodSystem';
 
@@ -80,7 +79,7 @@ function think(w: World, d: Dino) {
     if (b.target !== prey) { b.target = prey; b.chaseT = 0; }
     if (b.chaseT > P.chase * (w.final ? 3 : 1)) { b.banId = prey.id; b.banT = 5; b.target = null; }
     else {
-      w.skills.aiUse(d, near, 'hunt'); if (best < 4 && d.level >= UNLOCK.skill1 && d.dashCd <= 0 && Math.abs(angDiff(d.yaw, Math.atan2(prey.x - d.x, prey.z - d.z))) < 0.4) d.wantDash = Math.random() < 0.6;
+      w.skills.aiUse(d, near, 'hunt'); if (best < 4 && w.skills.canDash(d) && Math.abs(angDiff(d.yaw, Math.atan2(prey.x - d.x, prey.z - d.z))) < 0.4) d.wantDash = Math.random() < 0.6;
       return go('hunt', prey.x, prey.z, best < 10);
     }
   }

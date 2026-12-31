@@ -1,11 +1,18 @@
 /** 장기 성장·난이도 수치 모음. 경기 규칙 수치는 GameConfig.ts */
 import { clamp } from '../core/util';
+import { regionOf } from './Regions';
 
 /** 별 하나가 오를 때마다 더해지는 값 (작게 유지해 별 5개도 질 수 있게 한다) */
 export const STAR = { max: 5, speed: 0.003, swift: 0.006, sta: 5, regen: 0.04, cd: 0.03, skill: 0.05 };
 /** 성장 단계가 되는 레벨과 잠금 해제 */
 export const UNLOCK = { skill1: 30, skill2: 40, ult: 50 };
 
+/** 상대 공룡이 쓸 수 있는 기술 (맵 레벨 기준)
+ *  0: 걷기만 (맵 LV.1~30) · 1: 달리기 (LV.31~, 평화의 숲) · 2: 달리기 + 스킬 1개(순간 가속) (야생의 숲~)
+ *  3: 모든 스킬·궁극 능력 (위험한 밀림~) · 죽음의 계곡부터는 상대가 내 능력치·별을 그대로 따라온다 */
+export const FOE = { runFrom: 31, dashRegion: 1, allRegion: 2, mirrorRegion: 3 };
+export const foeTier = (mapLevel: number) => { const r = regionOf(mapLevel); return r >= FOE.allRegion ? 3 : r >= FOE.dashRegion ? 2 : mapLevel >= FOE.runFrom ? 1 : 0; };
+export const foeMirror = (mapLevel: number) => regionOf(mapLevel) >= FOE.mirrorRegion;
 /** 맵 난이도: 맵 레벨과 내 공룡의 별에 따라 0(쉬움)~1(최고)로 아주 조금씩 오른다 */
 export const MAP_DIFF = { perLevel: 0.0045, levelCap: 0.7, perStar: 0.05, speed: [0.95, 1.0], think: [1.35, 0.8], hunt: [0.8, 1.15], foeStar: [1, 3.4] };
 export function difficultyOf(mapLevel: number, star: number) {

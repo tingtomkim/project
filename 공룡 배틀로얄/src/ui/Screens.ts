@@ -7,13 +7,14 @@ import type { World } from '../game/World';
 import { FOODS } from '../items/FoodData';
 import { ITEMS } from '../items/PowerItems';
 import { MAPS } from '../maps/MapData';
-import { MOODS, PER_THEME, THEMES, lookAt, placeAt } from '../maps/Themes';
+import { PER_CYCLE, PER_THEME, THEMES, lookAt, placeAt } from '../maps/Themes';
 import { DASH, SKILLS } from '../skills/SkillData';
 import { bossOf, type BossDef } from '../boss/BossData';
 import { pick } from '../core/util';
 import { isTouch, persist, save } from '../save/SaveManager';
 import { applyVolume, sfx } from '../audio/AudioManager';
 import { META } from '../meta/MetaConfig';
+import type { Track } from '../meta/Profile';
 import { NEED, canMerge, canStar, exploring, maxStage, merge, mergeAll, mergeables, needOf, recycle, starCost, starUp, surplus, useWild, valueOf, wish } from '../meta/CardSystem';
 import { bossNow, bossReady, climbing, nextLevel, placeOf, regionNow, toNextTheme, topRegion, trackOf } from '../meta/MapProgress';
 import { attend, buyWild, canAttend, claim, claimAll, missionBadge, missionText, ready, refresh, shopLeft, streakBonus } from '../meta/MissionSystem';
@@ -113,7 +114,7 @@ export class Screens {
       e.querySelector('.cards')!.innerHTML = SPECIES.filter(s => s.diet === this.tab).sort((a, b) => +!!save.owned[b.id] - +!!save.owned[a.id] || valueOf(save, b.id) - valueOf(save, a.id)).map(s => { const o = save.owned[s.id]; return `<button class="card ${s.diet} ${o ? '' : 'lock'} ${s.id === cur ? 'on' : ''}" data-a="pick" data-v="${s.id}"><img src="${dinoThumb(s.id)}" alt=""><b>${s.name}</b>${o ? stars(o.star) : `<small>🔒 ${valueOf(save, s.id)}/${NEED}</small>`}</button>`; }).join('');
     };
     const info = () => {
-      const s = speciesById(cur), o = save.owned[cur]; this.app.show(s.id, 'idle', this.tall ? 0 : 0.27, this.tall ? 0.19 : this.low ? 0.21 : 0.16, 0, o ? TINTS[save.tint].color : 0x222222, this.tall ? 1.1 : this.low ? 2.3 : 1.35);
+      const s = speciesById(cur), o = save.owned[cur]; this.app.show(s.id, 'idle', this.tall ? 0 : 0.27, this.tall ? 0.19 : this.low ? 0.21 : 0.16, 0, o ? TINTS[save.tint].color : 0x222222, this.tall ? (innerHeight < 800 ? 0.8 : 0.95) : this.low ? 2.3 : 1.35); // 휴대폰 세로: 공룡이 정보 창을 가리지 않게 작게
       e.querySelector('.detail')!.innerHTML = `<div class="h"><h3>${s.name}</h3><span class="tag ${s.diet}">${DIET_NAME[s.diet]}</span>${o ? stars(o.star) : '🔒'}</div><p>${s.desc}</p>${this.meters(s, o?.star ?? 1)}<p>${skill(s.id).icon} <b>${skill(s.id).name}</b></p><div class="two"><button class="btn" data-a="more">자세히</button>${o ? '<button class="btn big" data-a="go">이 공룡으로 시작</button>' : `<button class="btn" disabled>카드 ${needOf(save, s.id)}장 더 필요</button>`}</div>`;
     };
     list(); info();
@@ -194,18 +195,24 @@ export class Screens {
     const e = this.open('solid compare', `${this.top('능력치 비교')}<div class="scroll"><div class="vs"><div><img src="${dinoThumb(a)}" alt=""><select data-s="0">${opts(a)}</select></div><b>VS</b><div><img src="${dinoThumb(b)}" alt=""><select data-s="1">${opts(b)}</select></div></div><table>${txt('별', stars(save.owned[a]?.star ?? 1), stars(save.owned[b]?.star ?? 1))}${row('이동 속도', x.speed, y.speed, v => v.toFixed(2))}${row('스테미나', x.sta, y.sta, F)}${row('회복 속도', x.regen, y.regen, P)}${row('가속 쿨타임', DASH.cd * x.cd, DASH.cd * y.cd, v => v.toFixed(1) + '초', true)}${row('스킬 쿨타임', skill(a).cd * x.cd, skill(b).cd * y.cd, v => v.toFixed(1) + '초', true)}${txt('고유 스킬', skill(a).name, skill(b).name)}${txt('성장 특성', TRAIT[A.trait], TRAIT[B.trait])}${txt('궁극 능력', ULT[A.ult].name, ULT[B.ult].name)}</table><p class="note light">청년 공룡(LV.20) 기준이에요. 별 1개에서는 이동 속도가 모두 같아요.</p></div>`, { back: () => back() });
     e.querySelectorAll('select').forEach(q => q.addEventListener('change', () => { this.from = back; this.compare(...(q.dataset.s === '0' ? [q.value, b] : [a, q.value]) as [string, string]); }));
   }
-  // ── 11. 맵 지도: 난이도 지역 5곳 ──
+  // ── 11. 맵 지도: 지역 5곳 × 테마 10종 + 보스 ──
   maps() { if (save.map === 'kids') this.themes(); else this.world(regionNow(save)); }
+  /** 한 지역(바퀴)의 테마 10칸과 보스 칸 */
+  private themeCards(t: Track, cyc: number) {
+    const b = bossOf(cyc), here = Math.floor((nextLevel(t) - 1) / PER_CYCLE) === cyc, ready = bossReady(t) && here, beat = t.boss > cyc;
+    return `<div class="themes">${THEMES.map((d, i) => { const lo = cyc * PER_CYCLE + i * PER_THEME + 1, open = t.lv >= lo - 1 && (cyc <= t.boss), now = open && nextLevel(t) >= lo && nextLevel(t) <= lo + PER_THEME - 1 && !ready, done = Math.max(0, Math.min(PER_THEME, t.lv - lo + 1)); return `<div class="theme ${open ? '' : 'lock'} ${now ? 'now' : ''}" style="${sky(lo)}"><span>${open ? d.icon : '🔒'}</span><b>${placeAt(lo).name}</b><small>LV.${lo}~${lo + PER_THEME - 1}</small><small>${open ? d.desc : t.lv < lo - 1 ? `${lo - 1 - t.lv}승 더 필요해요` : '보스를 이겨야 열려요'}</small>${bar(done / PER_THEME)}</div>`; }).join('')}
+      <div class="theme boss ${ready ? 'now' : beat ? '' : 'lock'}"><span>${ready ? '⚔️' : beat ? '👑' : '🔒'}</span><b>${ready || beat ? b.name : '???'}</b><small>${b.title}</small><small>${beat ? '이겼어요!' : ready ? '이기면 다음 지역이 열려요!' : '10개 테마를 모두 끝내면 나타나요'}</small></div></div>`;
+  }
   private world(cur: number) {
     const t = trackOf(save, save.map), top = topRegion(t), r = REGIONS[cur], open = cur <= top, next = REGIONS[cur + 1], boss = bossReady(t) && cur === top, back = () => this.menu(); this.from = () => this.world(cur);
-    const pos = [[24, 84, 9, 66], [70, 68, 29, 32], [28, 50, 50, 66], [71, 32, 71, 32], [34, 17, 91, 62]], way = (x: number, y: number) => pos.map((p, i) => { if (!i) return `M${p[x]} ${p[y]}`; const q = pos[i - 1]; return x ? `C${(q[x] + p[x]) / 2} ${q[y]} ${(q[x] + p[x]) / 2} ${p[y]} ${p[x]} ${p[y]}` : `C${q[x]} ${(q[y] + p[y]) / 2} ${p[x]} ${(q[y] + p[y]) / 2} ${p[x]} ${p[y]}`; }).join(' ');
-    const road = (c: string, x: number, y: number) => `<svg class="road ${c}" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${way(x, y)}"/><path class="dot" d="${way(x, y)}"/></svg>`;
-    const state = !open ? (r.boss > t.boss && t.lv >= r.need ? '보스를 이기면 열려요' : `${r.need - t.lv}승 더 하면 열려요${r.boss > t.boss ? ' (보스도 이겨야 해요)' : ''}`) : cur < top ? '이미 지나온 곳이에요. 골드를 모을 수 있어요' : boss ? '보스가 길을 막고 있어요!' : next ? `${next.name}까지 ${next.need - t.lv}승` : `맵 LV.${nextLevel(t)} 도전 중`;
-    const lo = r.need, hi = next?.need ?? lo + 100, prog = !open ? t.lv / r.need : cur < top ? 1 : (t.lv - lo) / (hi - lo);
-    this.open('solid world', `${this.top('맵 지도', `<span class="purse">${ICON.coin}${save.gold}</span>`)}<div class="wmap">${road('p', 0, 1)}${road('l', 2, 3)}${pos.map((q, i) => [[96 - q[0], q[1] - 3, q[2] - 7, 100 - q[3]], [q[0] > 50 ? 48 : 58, q[1] + 6, q[2] + 6, 104 - q[3]]].map((d, j) => `<span class="deco" style="--px:${d[0]}%;--py:${d[1]}%;--lx:${d[2]}%;--ly:${d[3]}%;--s:${j ? 26 : 38}px">${zicon(i)}</span>`).join('')).join('')}${REGIONS.map((q, i) => `<button class="node ${i > top ? 'lock' : ''} ${i === cur ? 'on' : ''}" data-a="pick" data-v="${i}" aria-label="${q.name}" style="--px:${pos[i][0]}%;--py:${pos[i][1]}%;--lx:${pos[i][2]}%;--ly:${pos[i][3]}%;--c:${q.color}">${zicon(i)}${i > top ? `<i class="lk">${ICON.lock}</i>` : ''}${i === top ? `<img class="here" src="${dinoThumb(save.dino)}" alt="">` : ''}</button>`).join('')}</div>
-      <div class="winfo"><div class="wt"><h3>${r.name}</h3><p>${r.desc}</p><p class="wchips"><i>${ICON.coin}×${r.gold}</i><i>${ICON.grow}${r.cap ? `${r.cap}개까지` : '없음'}</i>${cur >= SKILL_REGION ? `<i>${ICON.dice}스킬 변경</i>` : ''}</p>${bar(prog, 'g')}<small>${state}</small></div><div class="wb"><button class="btn big" data-a="go" ${open ? '' : 'disabled'}>${boss ? '보스 도전' : '시작'}</button><button class="btn small" data-a="themes">테마</button></div></div>
+    const cyc = cur === REGIONS.length - 1 ? Math.max(cur, Math.floor((nextLevel(t) - 1) / PER_CYCLE)) : cur;
+    const state = !open ? (t.lv >= r.need ? '보스를 이기면 열려요' : `${r.need - t.lv}승 더 하고 보스를 이기면 열려요`) : cur < top ? '이미 지나온 곳이에요. 골드를 모을 수 있어요' : boss ? '보스가 길을 막고 있어요!' : next ? `${next.name}까지 ${next.need - t.lv}승 + 보스` : `맵 LV.${nextLevel(t)} 도전 중`;
+    const lo = r.need, hi = next?.need ?? lo + PER_CYCLE, prog = !open ? Math.min(1, t.lv / Math.max(1, r.need)) : cur < top ? 1 : (t.lv - lo) / (hi - lo);
+    this.open('solid world', `${this.top('맵 지도', `<span class="purse">${ICON.coin}${save.gold}</span>`)}
+      <div class="winfo" style="--c:${r.color}"><div class="wt"><h3>${zicon(cur)} ${r.name}</h3><p>${r.desc}</p><p class="wchips"><i>${ICON.coin}×${r.gold}</i><i>${ICON.grow}${r.cap ? `${r.cap}개까지` : '없음'}</i>${cur >= SKILL_REGION ? `<i>${ICON.dice}스킬 변경</i>` : ''}</p>${bar(prog, 'g')}<small>${state}</small></div><div class="wb"><button class="btn big" data-a="go" ${open ? '' : 'disabled'}>${boss ? '보스 도전' : '시작'}</button></div></div>
+      <div class="scroll wthemes">${this.themeCards(t, cyc)}</div>
       <nav class="zones">${REGIONS.map((q, i) => `<button data-a="pick" data-v="${i}" class="${i === cur ? 'on' : ''} ${i > top ? 'lock' : ''}" style="--c:${q.color}">${i > top ? ICON.lock : zicon(i)}<b>${q.name.replace(' ', ' <br>')}</b></button>`).join('')}</nav>`,
-      { back, pick: v => { const i = +v; if (i <= top) { save.region = i; persist(); } this.world(i); }, go: () => this.app.play(), themes: () => this.themes() });
+      { back, pick: v => { const i = +v; if (i <= top) { save.region = i; persist(); } this.world(i); }, go: () => this.app.play() });
   }
   // ── 골드로 성장: 능력치 찍기 · 스킬 바꾸기 ──
   growth() {
@@ -216,11 +223,10 @@ export class Screens {
       <div class="sheet"><div class="skhead"><img src="${dinoThumb(p.dino)}" alt=""><div><small>${s.name}의 스킬</small><b>${k.icon} ${k.name}</b></div></div><p>${k.desc}</p>${can ? `<button class="btn big dicebtn" data-a="roll" ${p.gold >= META.reroll ? '' : 'disabled'}>${ICON.dice}<span>스킬 랜덤 변경</span><span class="price">${ICON.coin}${META.reroll}</span></button>${sk ? '<button class="btn small" data-a="orig">원래 스킬로 되돌리기 (무료)</button>' : ''}` : `<div class="locked">${ICON.lock}<p><b>위험한 밀림</b>부터 바꿀 수 있어요</p></div>`}</div></div>`,
       { back, up: q => { const [key, c] = q.split(':'); if (buyUp(p, key as UpKey, +c)) { persist(); sfx('rare'); } this.growth(); }, orig: () => { delete p.owned[p.dino].skill; persist(); this.growth(); }, roll: () => { const q = reroll(p, p.dino); persist(); if (!q) return; sfx('unlock'); this.growth(); this.note(`새 스킬: ${SKILLS[q].icon} ${SKILLS[q].name}`); this.el?.querySelector('.skhead')?.classList.add('fresh'); } });
   }
-  // ── 12. 테마 해금 ──
+  // ── 12. 유아용 맵: 테마 해금 ──
   private themes() {
-    const t = trackOf(save, save.map), cyc = Math.floor((nextLevel(t) - 1) / 100), kids = save.map === 'kids', b = bossOf(cyc);
-    this.open('solid mapsview', `${this.top(`${kids ? '유아용 맵' : '테마'}`, `이긴 횟수 ${t.lv}`)}<div class="scroll"><p class="note light">이길 때마다 맵 레벨이 1 올라요. ${cyc + 1}번째 여행: <b>${MOODS[cyc % MOODS.length].name}</b></p><div class="themes">${THEMES.map((d, i) => { const lo = cyc * 100 + i * 10 + 1, open = t.lv >= lo - 1, now = nextLevel(t) >= lo && nextLevel(t) <= lo + 9, done = Math.max(0, Math.min(10, t.lv - lo + 1)); return `<div class="theme ${open ? '' : 'lock'} ${now ? 'now' : ''}" style="${sky(lo)}"><span>${open ? d.icon : '🔒'}</span><b>${placeAt(lo).name}</b><small>LV.${lo}~${lo + 9}</small><small>${open ? d.desc : `${lo - 1 - t.lv}승 더 필요해요`}</small>${bar(done / 10)}</div>`; }).join('')}
-      <div class="theme boss ${bossReady(t) ? 'now' : 'lock'}"><span>${bossReady(t) ? '⚔️' : '🔒'}</span><b>${bossReady(t) ? b.name : '???'}</b><small>${b.title}</small><small>${bossReady(t) ? '이기면 새로운 여행이 열려요!' : '10개 테마를 모두 끝내면 나타나요'}</small></div></div></div>`, { back: () => kids ? this.menu() : this.maps() });
+    const t = trackOf(save, save.map), cyc = Math.floor((nextLevel(t) - 1) / PER_CYCLE);
+    this.open('solid mapsview', `${this.top('유아용 맵', `이긴 횟수 ${t.lv}`)}<div class="scroll"><p class="note light">이길 때마다 맵 레벨이 1 올라요. ${cyc + 1}번째 여행</p>${this.themeCards(t, cyc)}</div>`, { back: () => this.menu() });
   }
   // ── 15·16. 일일 · 주간 미션 ──
   missions(k: 'daily' | 'weekly') {
@@ -258,7 +264,7 @@ export class Screens {
   result(w: World, watch: (() => void) | null, r: MatchReward | null) {
     const p = w.player, win = w.winner === p, boss = w.boss, stat = (n: string, v: string | number) => `<div><span>${n}</span><b>${v}</b></div>`, why = win ? '' : p.killer ? `LV.${p.killerLv} ${p.killer.sp.name}에게 잡혔어요` : '빨간 선을 넘어서 탈락했어요';
     if (win) this.app.show(p.sp.id, 'win', this.tall ? 0 : 0.22, this.tall ? 0.2 : 0, skinTier(p.level), TINTS[save.tint].color);
-    const g = r?.gift, news = r ? [r.region ? `🔓 '${REGIONS[r.region].name}' 지역이 열렸어요!${r.region === 1 ? ' 이제 능력치를 찍을 수 있어요' : r.region === SKILL_REGION ? ' 이제 스킬을 바꿀 수 있어요' : ''}` : '', !r.mapUp && win && !boss && !w.kids && !climbing(save) ? '지나온 지역이라 맵 레벨은 그대로예요' : '', r.mapUp ? `🗺️ 맵 LV.${r.level} 달성!` : '', r.opened && !r.bossOpen ? `🎉 새 테마 ${placeAt(r.level + 1).def.icon} ${placeAt(r.level + 1).name} 해금!` : '', r.bossOpen && win && !boss ? '⚔️ 보스가 나타났어요!' : '', r.bossGift ? `🌏 LV.${r.level + 1} 새로운 여행 '${placeAt(r.level + 1).mood.name}' 해금!` : '', r.tint ? `🎨 꾸미기 색 '${TINTS[r.tint].name}' 획득!` : '', r.event ? '🎈 주말 이벤트 카드 +1' : '', ...r.titles.map(t => `🏅 칭호 '${t}'`)].filter(Boolean) : [];
+    const g = r?.gift, news = r ? [r.region ? `🔓 '${REGIONS[r.region].name}' 지역이 열렸어요!${r.region === 1 ? ' 이제 능력치를 찍을 수 있어요' : r.region === SKILL_REGION ? ' 이제 스킬을 바꿀 수 있어요' : ''}` : '', !r.mapUp && win && !boss && !w.kids && !climbing(save) ? '지나온 지역이라 맵 레벨은 그대로예요' : '', r.mapUp ? `🗺️ 맵 LV.${r.level} 달성!` : '', r.opened && !r.bossOpen ? `🎉 새 테마 ${placeAt(r.level + 1).def.icon} ${placeAt(r.level + 1).name} 해금!` : '', r.bossOpen && win && !boss ? '⚔️ 보스가 나타났어요!' : '', r.bossGift ? `🌏 LV.${r.level + 1} '${placeAt(r.level + 1).name}' 해금!` : '', r.tint ? `🎨 꾸미기 색 '${TINTS[r.tint].name}' 획득!` : '', r.event ? '🎈 주말 이벤트 카드 +1' : '', ...r.titles.map(t => `🏅 칭호 '${t}'`)].filter(Boolean) : [];
     const sum = (k: 'wild' | 'gold') => (g?.[k] ?? 0) + (r?.themeGift?.[k] ?? 0) + (r?.bossGift?.[k] ?? 0), all: Gift = { list: [...(g?.list ?? []), ...(r?.themeGift?.list ?? []), ...(r?.bossGift?.list ?? [])], wild: sum('wild'), gold: sum('gold') }, canM = mergeables(save).length;
     this.open(`result ${win ? 'win' : 'lose'}`, `<div class="panel"><h1>${boss ? (win ? '보스 격파!' : '도전 실패') : win ? 'SURVIVOR <br>WINNER!' : 'GAME OVER'}</h1><p class="sub">${boss ? (win ? `${boss.def.name}을(를) 이겼어요!` : `${why}<br><small>💡 ${boss.def.tip}</small>`) : win ? `${p.sp.name}, 최후의 1마리!` : `<b>${p.rank}위</b> / ${w.dinos.length}마리 · ${why}`}</p>${w.winner && !win && !boss ? `<p class="sub">우승: ${w.winner.sp.name} LV.${w.winner.level}</p>` : ''}
       ${news.length ? `<p class="news">${news.map(n => `<span>${n}</span>`).join('')}</p>` : ''}${r ? this.gift(all) : ''}

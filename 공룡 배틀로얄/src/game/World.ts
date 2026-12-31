@@ -12,7 +12,7 @@ import { skinTier } from '../characters/Skins';
 import { ItemSystem } from '../items/PowerItems';
 import { SkillSystem, has, hasUlt } from '../skills/SkillSystem';
 import { DASH } from '../skills/SkillData';
-import { POWER, difficultyOf, rollPowers } from './Balance';
+import { POWER, difficultyOf, foeMirror, foeTier, rollPowers } from './Balance';
 import { NO_UP, REGIONS, regionOf, rollUp, type Up } from './Regions';
 import { BossSystem } from '../boss/BossSystem';
 import { BOSS_START, type BossDef } from '../boss/BossData';
@@ -34,10 +34,10 @@ export class World {
     Object.assign(CFG, MAP_RULE[mapId]); this.kids = mapId === 'kids'; this.ai = this.kids ? KIDS.ai : { think: DIFF[diff].think * q.think, speed: DIFF[diff].speed * q.speed, hunt: DIFF[diff].hunt * q.hunt }; this.map = new MapLayout(mapId, lv);
     const list = opt.boss ? [speciesById(playerSp), opt.boss.sp] : [speciesById(playerSp), ...shuffle(SPECIES.filter(s => s.id !== playerSp))].slice(0, CFG.total), ps: Personality[] = ['hunter', 'runner', 'explorer', 'balanced', 'sneaky'];
     const pers = shuffle(list.map((_, i) => ps[i % 5])), rot = rand(0, TAU);
-    const foe = REGIONS[regionOf(lv)].foe, pw = rollPowers(list.length); // 상대마다 능력치가 조금씩 다르다
+    const foe = REGIONS[regionOf(lv)].foe, pw = rollPowers(list.length), tier = foeTier(lv), mirror = !this.kids && foeMirror(lv); // 상대마다 능력치가 조금씩 다르다
     // 해바라기 배치로 서로 멀리 떨어져 시작
     const spots = shuffle(list.map((_, i) => { const r = Math.sqrt((i + 1.5) / (CFG.total + 1)) * CFG.mapR * 0.88, a = rot + i * 2.39996; return this.map.push(Math.sin(a) * r, Math.cos(a) * r, 1.5); }));
-    list.forEach((s, i) => { const d = newDino(i, s, i === 0, newBrain(pers[i]), spots[i].x, spots[i].z, i ? this.kids ? 1 : Math.max(1, Math.min(5, Math.round(q.star + rand(-0.6, 0.6)))) : star, i && !this.kids ? POWER.value[pw[i]] : 0); if (i) d.speedMul = this.ai.speed; else if (this.kids) { d.hearts = KIDS.hearts; d.speedMul = KIDS.speed; } if (!this.kids) { d.up = i ? rollUp(foe) : opt.up ?? NO_UP; d.st = statsOf(s, d.star, 0, d.power, d.up); d.sta = d.st.sta; } if (!i && opt.skill) d.skill = opt.skill; this.dinos.push(d); });
+    list.forEach((s, i) => { const d = newDino(i, s, i === 0, newBrain(pers[i]), spots[i].x, spots[i].z, i ? this.kids ? 1 : mirror ? star : Math.max(1, Math.min(5, Math.round(q.star + rand(-0.6, 0.6)))) : star, i && !this.kids ? POWER.value[pw[i]] : 0); if (i) { d.speedMul = this.ai.speed; d.tier = opt.boss ? 3 : tier; } else if (this.kids) { d.hearts = KIDS.hearts; d.speedMul = KIDS.speed; } if (!this.kids) { d.up = i ? mirror ? { ...(opt.up ?? NO_UP) } : rollUp(foe) : opt.up ?? NO_UP; d.st = statsOf(s, d.star, 0, d.power, d.up); d.sta = d.st.sta; } if (!i && opt.skill) d.skill = opt.skill; this.dinos.push(d); });
     this.player = this.dinos[0]; this.alive = [...this.dinos];
     if (opt.boss) { const p = this.player, b = this.dinos[1]; p.level = BOSS_START; p.x = 0; p.z = 16; b.level = opt.boss.level; b.x = 0; b.z = -12; b.big = opt.boss.big; b.speedMul = opt.boss.speed; b.noEat = true; b.power = 0; this.boss = new BossSystem(this, b, opt.boss); for (const d of this.dinos) { d.yaw = Math.atan2(-d.x, -d.z); this.grow(d); } }
     this.hazards = new HazardSystem(this, mapId === 'special'); this.zone.update(0); this.items = new ItemSystem(this, mapId === 'special'); this.food.fill();
@@ -63,7 +63,7 @@ export class World {
     d.dashCd -= dt; d.skillCd -= dt; d.dashT -= dt; if (d.wantSkill) { d.wantSkill = false; this.skills.use(d); } d.grabCd -= dt; d.stunT -= dt; d.slipT -= dt; d.trapCd -= dt; d.comboT -= dt; d.streakT -= dt; d.safeT -= dt;
     let ix = d.inX, iz = d.inZ; const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; }
     const air = d.y > 0 || d.vy > 0, stun = d.stunT > 0 || has(d, 'curl'), S = d.st, dash = d.dashT > 0, mv = stun ? 0 : Math.min(1, l);
-    d.running = d.run && mv > 0.1 && d.sta > 0 && !d.tired && !air && !has(d, 'burrow');
+    d.running = d.run && d.tier >= 1 && mv > 0.1 && d.sta > 0 && !d.tired && !air && !has(d, 'burrow');
     if (d.running) { if (!dash && !has(d, 'tireless')) d.sta -= CFG.staDrain * S.drain * dt; if (d.sta <= 0) { d.sta = 0; d.tired = true; } } else { d.sta = Math.min(S.sta, d.sta + CFG.staRegen * S.regen * dt); if (d.sta > 25) d.tired = false; }
     if (d.wantDash && this.skills.canDash(d) && !stun && !air && d.slipT <= 0) { const a = mv > 0.1 ? Math.atan2(ix, iz) : d.yaw; this.skills.dash(d, Math.sin(a), Math.cos(a)); }
     d.wantDash = false;

@@ -11,15 +11,15 @@ export interface Decoy { x: number; z: number; yaw: number; t: number; owner: Di
 type Timed = 'guard' | 'curl' | 'stealth' | 'bush' | 'sense' | 'burrow' | 'phase' | 'surf' | 'tireless' | 'ward' | 'homing' | 'steady' | 'trail' | 'haste';
 export type Buffs = Partial<Record<Timed, number>> & { arc?: 'front' | 'back' | 'side' | 'all'; mul?: number; trailR?: number; trailT?: number };
 export const has = (d: Dino, k: Timed) => (d.buf[k] ?? 0) > 0;
-export const hasUlt = (d: Dino, k: string) => d.stage >= 5 && d.sp.ult === k;
+export const hasUlt = (d: Dino, k: string) => d.stage >= 5 && d.tier >= 3 && d.sp.ult === k;
 const TIMED: Timed[] = ['guard', 'curl', 'stealth', 'bush', 'sense', 'burrow', 'phase', 'surf', 'tireless', 'ward', 'homing', 'steady', 'trail', 'haste'];
 
 /** 스킬 실행. 상대를 직접 탈락시키는 효과는 하나도 없다 */
 export class SkillSystem {
   patches: Patch[] = []; walls: Wall[] = []; decoys: Decoy[] = [];
   constructor(private w: World) { }
-  canDash = (d: Dino) => d.level >= UNLOCK.skill1 && d.dashCd <= 0;
-  canSkill = (d: Dino) => d.level >= UNLOCK.skill2 && d.skillCd <= 0;
+  canDash = (d: Dino) => d.tier >= 2 && d.level >= UNLOCK.skill1 && d.dashCd <= 0;
+  canSkill = (d: Dino) => d.tier >= 3 && d.level >= UNLOCK.skill2 && d.skillCd <= 0;
   use(d: Dino) {
     const s = SKILLS[d.skill]; if (!s || !this.canSkill(d) || d.stunT > 0 || d.y > 0) return false;
     d.skillCd = d.skillMax = s.cd * d.st.cd; d.skills++; for (const f of s.fx) this.apply(d, f, d.st.skill); this.w.emit({ t: 'skill', d, name: s.name }); return true;

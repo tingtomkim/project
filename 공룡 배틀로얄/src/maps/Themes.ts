@@ -1,6 +1,6 @@
 /** 맵 테마 10종과 회차별 분위기. 맵 레벨 10마다 테마가 바뀌고, 10종이 끝나면 분위기를 바꿔 반복한다 */
 import type { PropKind } from './MapData';
-import { regionOf } from '../game/Regions';
+import { REGIONS, regionOf } from '../game/Regions';
 
 export type Weather = 'none' | 'leaf' | 'petal' | 'dust' | 'snow' | 'ember' | 'mist' | 'rain' | 'spark';
 export interface ThemeDef {
@@ -42,10 +42,12 @@ export const PER_THEME = 10, PER_CYCLE = 100;
 export interface Place { level: number; theme: number; cycle: number; def: ThemeDef; mood: Mood; name: string; region: number }
 /** 지역 분위기: 4번째·5번째 지역은 어떤 테마든 색과 날씨를 덧입힌다 */
 const ZONE: ({ tint: number; mix: number; sky: number; skyMix: number; water: number; weather: Weather; light: number } | null)[] = [null, null, null, { tint: 0x7a5236, mix: 0.45, sky: 0xc98a52, skyMix: 0.6, water: 0x6f7f3a, weather: 'dust', light: 0.95 }, { tint: 0x4a0f12, mix: 0.62, sky: 0x4a0d10, skyMix: 0.8, water: 0xff5a14, weather: 'ember', light: 0.92 }];
+/** 바퀴(지역)별 테마 이름: 초원 → 야생의 초원 → 위험한 초원 … 지옥 다음 바퀴부터는 숫자를 붙인다 */
+export function themeName(theme: number, cycle: number) { const r = REGIONS[Math.min(cycle, REGIONS.length - 1)], n = cycle - REGIONS.length + 2; return `${r.pre ? r.pre + ' ' : ''}${THEMES[theme].name}${n > 1 ? ' ' + n : ''}`; }
 /** kids: 유아용은 언제나 밝은 맵 */
 export function placeAt(level: number, kids = false): Place {
   const lv = Math.max(1, Math.floor(level)), i = Math.floor((lv - 1) / PER_THEME), theme = i % THEMES.length, cycle = Math.floor(i / THEMES.length), def = THEMES[theme], mood = MOODS[cycle % MOODS.length];
-  return { level: lv, region: kids ? 0 : regionOf(lv), theme, cycle, def, mood, name: cycle ? `${mood.name} ${def.name}` : def.name };
+  return { level: lv, region: kids ? 0 : regionOf(lv), theme, cycle, def, mood, name: themeName(theme, cycle) };
 }
 export interface MapLook { ground: number[]; sky: number; leaf: number; leaf2: number; rock: number; water: number; shore: number; sun: number; light: number; fog: [number, number]; weather: Weather }
 export function lookAt(p: Place): MapLook {

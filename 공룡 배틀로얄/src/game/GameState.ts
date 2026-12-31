@@ -16,6 +16,7 @@ export interface Dino {
   alive: boolean; rank: number; diedAt: number; killer: Dino | null; killerLv: number; outside: boolean;
   hearts: number; safeT: number; eatAt: number; // 유아용 맵: 하트, 무적 시간, 다음에 먹을 수 있는 시각(AI)
   star: number; stage: number; power: number; up: Up; skill: string; st: Stats; buf: Buffs; instinct: boolean; big: number; noEat: boolean; // 별, 성장 단계, 개체 차이, 골드로 찍은 능력치, 고유 스킬, 능력치, 스킬 효과, 본능 사용 여부, 보스 크기
+  tier: number; // 쓸 수 있는 기술: 0 걷기만 · 1 달리기 · 2 + 순간 가속 · 3 모두 (Balance.foeTier)
   wantSkill: boolean; skillCd: number; skillMax: number; dashMax: number; skills: number; wantItem: boolean; item: ItemId | null; itemUsed: number;
   dashT: number; dashCd: number; dashX: number; dashZ: number; grabCd: number;
   stunT: number; slipT: number; slow: number; trapCd: number;
@@ -33,6 +34,6 @@ export type Ev =
 
 export const newDino = (id: number, sp: Species, isPlayer: boolean, brain: Brain, x: number, z: number, star = 1, power = 0): Dino => ({
   id, sp, isPlayer, brain, x, z, y: 0, vx: 0, vz: 0, vy: 0, yaw: Math.atan2(-x, -z), kx: 0, kz: 0, inX: 0, inZ: 0, run: false, wantDash: false, wantGrab: false, moving: 0, running: false,
-  level: 1, ate: 0, kills: 0, sta: 100, star, power, up: NO_UP, skill: sp.id, stage: 0, st: statsOf(sp, star, 0, power), buf: {}, instinct: false, big: 1, noEat: false, wantSkill: false, skillCd: 0, skillMax: 1, dashMax: 1, skills: 0, wantItem: false, item: null, itemUsed: 0, tired: false, speedMul: 1, alive: true, rank: 0, diedAt: 0, killer: null, killerLv: 0, outside: false, hearts: 1, safeT: 0, eatAt: 0,
+  level: 1, ate: 0, kills: 0, sta: 100, star, power, up: NO_UP, skill: sp.id, stage: 0, st: statsOf(sp, star, 0, power), buf: {}, instinct: false, big: 1, noEat: false, tier: 3, wantSkill: false, skillCd: 0, skillMax: 1, dashMax: 1, skills: 0, wantItem: false, item: null, itemUsed: 0, tired: false, speedMul: 1, alive: true, rank: 0, diedAt: 0, killer: null, killerLv: 0, outside: false, hearts: 1, safeT: 0, eatAt: 0,
   dashT: 0, dashCd: 0, dashX: 0, dashZ: 0, grabCd: 0, stunT: 0, slipT: 0, slow: 1, trapCd: 0, combo: 0, comboT: 0, streak: 0, streakT: 0,
 });

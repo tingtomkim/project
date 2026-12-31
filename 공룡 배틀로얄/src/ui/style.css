@@ -280,3 +280,33 @@ kbd{font:inherit;background:var(--cream);color:var(--ink);border-radius:6px;padd
 @media(max-height:520px) and (min-aspect-ratio:1/1){.uprow>div{grid-template-columns:auto auto;justify-content:start;gap:0 8px;align-items:baseline}.uprow>div b{grid-column:1/-1}.grow .sheet{gap:6px}.uphead b{font-size:18px}.goods{align-items:center}}
 .grow .sheet{grid-template-columns:minmax(0,1fr)}.btn.dicebtn{font-size:clamp(16px,4.9vw,20px);padding:9px 8px;gap:8px}.notice{width:max-content}
 .result .panel>.btn.big{position:sticky;bottom:4px;z-index:2}
+/* ── 휴대폰 자동 맞춤 ──
+   --z: main.ts 가 화면 크기로 계산 (작은 휴대폰일수록 작아짐). 메뉴 화면 전체를 같은 비율로 줄여 글자·버튼이 잘리지 않게 한다 */
+.screen{zoom:var(--z,1)}
+.top{min-width:0}.top h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.top .r{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;min-width:0}
+/* 공룡 선택: 카드 이름이 길어도 칸 안에 */
+.card{min-width:0}.card b{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.03em}
+.select .detail .two{display:flex;flex-wrap:wrap;gap:8px}.select .detail .two .btn{flex:1 1 auto;min-width:0;white-space:nowrap}
+@media(max-aspect-ratio:1/1){
+  .select{grid-template-rows:auto clamp(150px,28vh,300px) auto minmax(0,1fr)}
+  .select .top{grid-template-columns:auto 1fr auto}.select .top .r{grid-column:auto}
+  .cards{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}.card img{max-width:88px}.card b{font-size:13px}
+}
+@media(max-aspect-ratio:1/1) and (max-height:760px){
+  .select{grid-template-rows:auto clamp(120px,22vh,200px) auto minmax(0,1fr)}
+  .select .detail{grid-template-columns:1fr;gap:6px}.select .detail .h{flex-wrap:wrap}
+}
+@media(max-height:520px) and (min-aspect-ratio:1/1){
+  .select .cards{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:7px}.select .card img{max-width:min(84px,19vh)}.select .card{padding:3px 3px 6px}
+  .select .tabs button{min-height:38px;font-size:16px;padding:3px 12px}
+}
+/* 맵 지도: 위 정보 · 가운데 테마 11칸 · 아래 지역 5곳 */
+.world .winfo{border-left:10px solid var(--c)}.wt h3{display:flex;align-items:center;gap:6px}.wt h3 svg{width:28px;height:28px}
+.wthemes{width:100%;flex:1}.wthemes .themes{margin-top:0;padding:2px 2px 8px}
+@media(max-aspect-ratio:1/1){
+  .wthemes .themes{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.wthemes .theme{min-height:104px;padding:7px 10px;border-width:3px;border-radius:14px}.wthemes .theme span{font-size:26px}.wthemes .theme b{font-size:17px}.wthemes .theme small{font-size:12px}
+  .world .winfo{padding:7px 10px;gap:8px}.world .wt h3{font-size:19px}.world .wt p{font-size:13px}.world .wb .big{font-size:19px;padding:8px 16px}
+}
+@media(max-height:520px) and (min-aspect-ratio:1/1){
+  .wthemes .themes{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.wthemes .theme{min-height:96px;padding:6px 10px;border-width:3px}.wthemes .theme span{font-size:24px}.wthemes .theme b{font-size:16px}.wthemes .theme small{font-size:12px}
+}

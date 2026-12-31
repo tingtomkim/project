@@ -30,5 +30,12 @@ const B: Record<string, (g: Geo) => void> = {
   chunk: g => { g.cyl(0.4, 0.4, 0.6, 0x9c5a2c, 0, 0.5, 0, 0, 0, P / 2, 12).ball(0.22, 0.42, 0.42, 0xb06a35, 0.28, 0.5, 0).ball(0.22, 0.42, 0.42, 0xb06a35, -0.28, 0.5, 0).cyl(0.09, 0.09, 1.3, BONE, 0, 0.5, 0, 0, 0, P / 2); for (const s of [-1, 1]) g.ball(0.14, 0.14, 0.14, 0xfffaf0, s * 0.66, 0.58, 0).ball(0.14, 0.14, 0.14, 0xfffaf0, s * 0.66, 0.42, 0); },
   gold: g => { g.add(getStarGeo().clone(), 0xffd23a, 0, 0.6, 0, 0, 0, 0, 0.55, 0.55, 0.8).add(getStarGeo().clone(), 0xfff2a8, 0, 0.6, 0, 0, 0, 0, 0.34, 0.34, 1); },
 };
+/** 식성 받침: 초식은 초록 잎 두 장, 육식은 빨간 테두리 접시 → 멀리서도 한눈에 구분 */
+const HERB_IDS = new Set(['grass', 'apple', 'mushroom', 'carrot', 'banana', 'watermelon', 'pumpkin', 'grape', 'flower', 'cabbage']);
+const base = (g: Geo, id: string) => {
+  if (id === 'gold') return;
+  if (HERB_IDS.has(id)) { for (const s of [-1, 1]) g.ball(0.58, 0.05, 0.3, s > 0 ? 0x2fd34f : 0x22b844, s * 0.32, 0.03, s * 0.08, 0, s * 0.5, 0).box(0.62, 0.02, 0.04, 0xb8ff9a, s * 0.32, 0.075, s * 0.08, 0, s * 0.5, 0, 0.01); }
+  else g.cyl(0.66, 0.6, 0.08, 0xff2b3a, 0, 0.04, 0, 0, 0, 0, 20).cyl(0.52, 0.52, 0.09, 0xfff4ec, 0, 0.05, 0, 0, 0, 0, 20);
+};
 const cache = new Map<string, THREE.BufferGeometry>();
-export function foodGeo(id: string) { let g = cache.get(id); if (!g) { const b = new Geo(); B[id](b); cache.set(id, g = b.build()); } return g; }
+export function foodGeo(id: string) { let g = cache.get(id); if (!g) { const b = new Geo(); base(b, id); B[id](b); cache.set(id, g = b.build()); } return g; }

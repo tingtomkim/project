@@ -30,6 +30,8 @@ async function boot() {
 
   const size = () => {
     const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, save.set.quality === 'high' ? 1.75 : isTouch ? 1.4 : 1.1) * fit;
+    // 메뉴 자동 맞춤: 기준 화면(세로 400×780, 가로 820×400)보다 작은 휴대폰이면 메뉴 전체를 같은 비율로 줄여 잘리지 않게 한다
+    const z = Math.max(0.72, Math.min(1, h > w ? Math.min(w / 400, h / 780) : Math.min(w / 820, h / 400))); document.documentElement.style.setProperty('--z', z.toFixed(3));
     renderer.setPixelRatio(pr); renderer.setSize(w, h, false); show.resize(w, h); battle?.resize(w, h, Math.min(2, devicePixelRatio || 1)); screens.relayout();
   };
   /** 휴대폰: 경기를 시작할 때 주소창을 숨기고 화면을 꽉 채운다 */
