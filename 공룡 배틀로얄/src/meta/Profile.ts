@@ -36,6 +36,7 @@ export function repair(raw: unknown, low = false, rnd: Rnd = Math.random): Profi
   const r = obj(raw); if (r.v !== 2) return null; const own = obj(r.owned), ids = Object.keys(own).filter(i => IDS.has(i)), first = IDS.has(r.starter) ? r.starter : ids[0], f = newProfile(rnd, first, low), S = obj(r.set), M = obj(r.maps);
   for (const i of ids) { const o = obj(own[i]); f.owned[i] = { star: int(o.star, 1, 1, 5), games: int(o.games, 0), wins: int(o.wins, 0), best: int(o.best, 1, 1), xp: int(o.xp, 0) }; if (IDS.has(o.skill) && o.skill !== i) f.owned[i].skill = o.skill; }
   for (const [i, c] of Object.entries(obj(r.cards))) if (IDS.has(i) && Array.isArray(c)) f.cards[i] = Array.from({ length: 6 }, (_, k) => int(c[k], 0, 0, 9999));
+  for (const [i, c] of Object.entries(f.cards)) if (!f.owned[i] && c[4] + c[5] > 0) { f.owned[i] = newOwned(); if (c[4]) c[4]--; else { c[5]--; c[4]++; } } // 머지 5번 → 4번으로 줄어 이미 해금 단계인 카드
   const seen = new Set([f.starter]); f.order = [...strs(r.order), ...f.order].filter(i => IDS.has(i) && !seen.has(i) && !!seen.add(i));
   f.dino = f.owned[r.dino] ? r.dino : f.starter; f.map = MODES.includes(r.map) ? r.map : 'basic'; f.wild = int(r.wild, 0); f.gold = int(r.gold, 0);
   for (const k of ['main', 'kids'] as const) { const t = obj(M[k]); f.maps[k] = { lv: int(t.lv, 0), boss: int(t.boss, 0) }; const max = (f.maps[k].boss + 1) * 100; f.maps[k].lv = Math.min(max, f.maps[k].lv); }
