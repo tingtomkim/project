@@ -17,6 +17,7 @@
 ## 모으기
 - 처음에는 무작위 1마리만. 카드 2장씩 5번 머지(기본 32장)하면 새 공룡이 열린다.
 - 이길 때마다 맵 레벨 +1, 10레벨마다 새 테마, 100승 뒤에는 보스 1대1.
+- 난이도 지역 5곳: 평화의 숲 → 야생의 숲(20승, 골드로 능력치) → 위험한 밀림(60승, 골드로 스킬 랜덤 변경) → 죽음의 계곡(100승과 보스) → 지옥의 세계(190승).
 
 ## 조작
 | PC | 기능 | 모바일 |
@@ -31,9 +32,9 @@
 ## 구조 (Three.js + TypeScript + Vite)
 | 폴더 | 내용 |
 |---|---|
-| `src/game` | `GameConfig.ts` 경기 수치, `Balance.ts` 별·난이도, `World.ts` 경기 규칙 (화면과 분리) |
+| `src/game` | `GameConfig.ts` 경기 수치, `Regions.ts` 난이도 지역, `Balance.ts` 별·난이도, `World.ts` 경기 규칙 (화면과 분리) |
 | `src/characters`, `src/skills` | 공룡 50종 데이터·외형·능력치, 스킬 |
 | `src/systems`, `src/items`, `src/ai`, `src/boss` | 안전구역·충돌·이벤트, 먹이·아이템, AI, 보스 |
-| `src/meta`, `src/save` | 카드·별·미션·출석·맵 레벨·보상, 저장(백업·이전 버전 이어받기) |
+| `src/meta`, `src/save` | `Growth.ts` 능력치·스킬 변경, 카드·별·미션·출석·맵 레벨·보상, 저장(백업·이전 버전 이어받기) |
 | `src/maps` | 테마 10종 × 회차별 분위기, 배치와 3D |
 | `src/scenes`, `src/ui`, `src/effects`, `src/audio` | 장면, 화면, 효과, 소리(합성) |

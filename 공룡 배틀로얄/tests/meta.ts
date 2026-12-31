@@ -9,7 +9,9 @@ import { addCard, canStar, cardsOf, draw, exploring, lockedIds, merge, mergeAll,
 import { decode, encode, migrate, newProfile, repair, type Profile } from '../src/meta/Profile';
 import { attend, buyWild, claim, claimAll, ready, refresh, type MatchSum } from '../src/meta/MissionSystem';
 import { finishMatch } from '../src/meta/RewardSystem';
-import { bossReady, nextLevel } from '../src/meta/MapProgress';
+import { bossReady, nextLevel, playLevel, regionNow, topRegion } from '../src/meta/MapProgress';
+import { buyUp, canReroll, reroll, skillOf, upCap, upPrice } from '../src/meta/Growth';
+import { REGIONS, regionOf, upSum } from '../src/game/Regions';
 import { BOSSES, bossOf } from '../src/boss/BossData';
 
 declare const process: { exit(n: number): never };
@@ -57,6 +59,16 @@ const M = (o: Partial<MatchSum> = {}): MatchSum => ({ mode: 'basic', dino: 'trex
   ok('보스 5종, 다시 만나면 더 강함', BOSSES.length === 5 && uniq(BOSSES.map(b => b.name)) && bossOf(5).level > bossOf(0).level);
 }
 { let good = true, hi = 0, n = 0; for (let i = 0; i < 3000; i++) { const a = rollPowers(19), h = a.filter(x => x === 'high').length; good &&= h >= 1 && h <= 2; hi += h; n += a.filter(x => x === 'normal').length; } ok('높은 능력치 공룡은 한 판에 1~2마리, 보통이 과반', good && n / 57000 > 0.5, { 평균높음: hi / 3000, 보통비율: +(n / 57000).toFixed(2) }); let prev = -1, step = 0, up = true; for (let l = 0; l <= 200; l++) { const v = difficultyOf(l, 1).v; up &&= v >= prev; step = Math.max(step, l ? v - prev : 0); prev = v; } ok('난이도는 조금씩만 오름', up && step < 0.006 && difficultyOf(1, 5).v - difficultyOf(1, 1).v <= 0.21); }
+// ── 지역·능력치·스킬 변경 ──
+{
+  const wd = new Date(2027, 0, 6), p = newProfile(rng(8), 'trex'); p.gold = 1e6; ok('평화의 숲에서는 능력치·스킬 변경 불가', !buyUp(p, 'spd') && upCap(p) === 0 && reroll(p, 'trex') === null && p.gold === 1e6);
+  for (let i = 0; i < 19; i++) finishMatch(p, M(), false, wd); const r = finishMatch(p, M(), false, wd); ok('20승에 야생의 숲이 열리고 자동으로 고름', r.region === 1 && p.region === 1 && regionOf(nextLevel(p.maps.main)) === 1);
+  let n = 0; while (buyUp(p, 'spd')) n++; ok('야생의 숲은 100개까지, 1개에 0.1', n === 100 && upPrice(p) === null && Math.abs(statsOf(S('trex'), 1, 0, 0, p.up).speed / BASE_SPEED - 1.1) < 1e-9 && Math.abs(statsOf(S('trex'), 1, 0, 0, { sta: 1, cd: 0, spd: 0 }).sta - 100.1) < 1e-9); ok('야생의 숲에서는 스킬 변경 불가', !canReroll(p));
+  p.region = 0; const g = p.gold, q = finishMatch(p, M({ region: regionNow(p) }), false, wd); ok('아래 지역에서 이기면 맵 레벨은 그대로, 골드는 그 지역 배율', !q.mapUp && p.maps.main.lv === 20 && p.gold - g === 63 && Array.from({ length: 200 }, () => playLevel(p)).every(l => l >= 1 && l <= 20)); p.region = 1;
+  for (let i = 0; i < 40; i++) finishMatch(p, M(), false, wd); ok('60승에 위험한 밀림, 능력치 200개', topRegion(p.maps.main) === 2 && upCap(p) === 200); const a = p.gold, k = reroll(p, 'trex', rng(3)); ok('스킬 변경은 골드를 쓰고 다른 스킬로 바뀜', !!k && k !== 'trex' && skillOf(p, 'trex') === k && a - p.gold === 300 && skillOf(decode(encode(p), true)!, 'trex') === k);
+  p.gold = 299; ok('골드가 모자라면 변경 불가', reroll(p, 'trex') === null && p.gold === 299); for (let i = 0; i < 60; i++) finishMatch(p, M(), false, wd); ok('보스를 이겨야 죽음의 계곡', topRegion(p.maps.main) === 2); ok('보스 승리로 죽음의 계곡', finishMatch(p, M({ mode: 'boss' }), false, wd).region === 3 && upCap(p) === 300);
+  for (let i = 0; i < 90; i++) finishMatch(p, M(), false, wd); ok('190승에 지옥의 세계', topRegion(p.maps.main) === 4 && p.region === 4); const old = JSON.parse(JSON.stringify(p)); delete old.region; delete old.up; old.owned.trex.skill = 'nope'; const f = repair(old)!; ok('예전 저장에는 갈 수 있는 가장 높은 지역을 줌', f.region === 4 && upSum(f.up) === 0 && skillOf(f, 'trex') === 'trex');
+}
 // ── 미션·출석 ──
 {
   const p = newProfile(rng(6), 'trex'), d = new Date(2027, 0, 4); refresh(p, d); ok('일일 5개·주간 5개', p.daily.list.length === 5 && p.weekly.list.length === 5 && uniq(p.daily.list.map(m => m.id)) && !p.daily.list.some(m => m.id === 'herb'));
@@ -73,28 +85,32 @@ function valueSum(p: Profile) { return Object.keys(p.cards).reduce((s, i) => s +
   const o = migrate({ dino: 'stego', map: 'special', games: 30, wins: 12, bestLv: 61, bestRank: 1, won: ['trex', 'stego'], set: { bgm: 0.2, diff: 'hard' } })!; ok('예전 저장 이어받기', o.dino === 'stego' && !!o.owned.trex && Object.keys(o.owned).length === 2 && o.wins === 12 && o.maps.main.lv === 12 && o.set.diff === 'hard' && o.set.bgm === 0.2 && lockedIds(o).length === 48); ok('빈 저장은 새로 시작', migrate(null) === null && repair({ v: 9 }) === null);
 }
 // ── 30일 수집 시뮬레이션 ──
-const TYPES = { 서툴게: { games: 8, win: 0.2 }, 가볍게: { games: 4, win: 0.3 }, 보통: { games: 8, win: 0.4 }, 열심히: { games: 14, win: 0.5 } }, RUNS = 60;
-const out: Record<string, unknown> = {};
+const TYPES = { 서툴게: { games: 8, win: 0.2 }, 가볍게: { games: 4, win: 0.3 }, 보통: { games: 8, win: 0.4 }, 열심히: { games: 14, win: 0.5 } }, RUNS = 40, SPEND = 0.6;
+const out: Record<string, unknown> = {}, zones: Record<string, unknown> = {};
+let hell = 0, full: number[] = [];
 for (const [name, t] of Object.entries(TYPES)) {
-  const done: number[] = [], at30: number[] = [], first: number[] = [], w1: number[] = [], w2: number[] = [], stars: number[] = [], boss: number[] = [], last: string[] = [], per: number[] = [];
+  const done: number[] = [], at30: number[] = [], first: number[] = [], w1: number[] = [], w2: number[] = [], stars: number[] = [], boss: number[] = [], last: string[] = [], per: number[] = [], reach: number[][] = [[], [], [], [], []], pts: number[][] = [[], [], [], [], []];
   for (let r = 0; r < RUNS; r++) {
-    const rnd = rng(r * 7919 + 13), p = newProfile(rnd), R = Math.random; Math.random = rnd; let fin = 0, f1 = 0, start = 0;
-    for (let day = 1; day <= 70; day++) {
+    const rnd = rng(r * 7919 + 13), p = newProfile(rnd), R = Math.random; Math.random = rnd; let zone = 0, fin = 0, f1 = 0, start = 0;
+    for (let day = 1; day <= 120; day++) {
       const now = new Date(2027, 0, 3 + day); refresh(p, now); attend(p, now);
       for (let g = 0; g < t.games; g++) {
-        if (bossReady(p.maps.main)) { finishMatch(p, M({ mode: 'boss', dino: p.dino, win: rnd() < 0.5 }), false, now); continue; }
+        if (bossReady(p.maps.main)) { finishMatch(p, M({ mode: 'boss', dino: p.dino, win: rnd() < 0.5 }), false, now); const z = topRegion(p.maps.main); if (z > zone) { reach[z].push(day); pts[z].push(upSum(p.up)); zone = z; } continue; }
         const ids = Object.keys(p.owned), want = p.daily.list.some(m => m.id === 'herb' && m.n < 1) ? 'herb' : 'carn', dino = ids.filter(i => S(i).diet === want)[0] ?? ids[g % ids.length], win = rnd() < t.win, len = win ? 200 : 60 + rnd() * 150;
-        finishMatch(p, M({ mode: g % 3 === 2 ? 'special' : 'basic', dino: g ? ids[g % ids.length] : dino, win, rank: win ? 1 : 8, time: len, food: Math.round(len * 0.2), kills: win ? 4 : 1, skills: len > 130 ? 5 : 0, items: g % 3 === 2 ? 3 : 0, stage: len > 110 ? 3 : 1 }), false, now, rnd);
+        finishMatch(p, M({ mode: g % 3 === 2 ? 'special' : 'basic', dino: g ? ids[g % ids.length] : dino, win, rank: win ? 1 : 8, time: len, food: Math.round(len * 0.2), kills: win ? 4 : 1, skills: len > 130 ? 5 : 0, items: g % 3 === 2 ? 3 : 0, stage: len > 110 ? 3 : 1 }), false, now, rnd); const z = topRegion(p.maps.main); if (z > zone) { reach[z].push(day); pts[z].push(upSum(p.up)); zone = z; }
       }
-      for (const k of ['daily', 'weekly'] as const) for (const m of p[k].list) claim(p, k, m.id); claimAll(p); while (p.gold >= 40 && lockedIds(p).length && buyWild(p, now)); // 해금이 끝나기 전에는 골드로 카드를 산다
+      for (const k of ['daily', 'weekly'] as const) for (const m of p[k].list) claim(p, k, m.id); claimAll(p); for (let b = p.gold * SPEND; b >= (upPrice(p) ?? 1e9);) { b -= upPrice(p)!; buyUp(p, (['sta', 'cd', 'spd'] as const)[Math.floor(rnd() * 3)]); } /* 그날 골드의 일부는 능력치에 */ while (p.gold >= 40 && lockedIds(p).length && buyWild(p, now)); // 해금이 끝나기 전에는 골드로 카드를 산다
       const goal = exploring(p).sort((a, b) => needOf(p, a) - needOf(p, b))[0]; if (goal) useWild(p, goal, p.wild); for (const s of SPECIES) mergeAll(p, s.id); for (const i of Object.keys(p.owned)) while (starUp(p, i)) mergeAll(p, i);
       const n = Object.keys(p.owned).length; if (n > 1 && !f1) f1 = day; if (day === 7) w1.push(n); if (day === 14) w2.push(n); if (day === 30) { at30.push(n); start = valueSum(p); } if (n === 50 && !fin) fin = day;
+      if (day === 70) { stars.push(Object.values(p.owned).filter(o => o.star === 5).length); boss.push(p.maps.main.boss); per.push(p.maps.main.lv); }
     }
-    void start; done.push(fin || 99); first.push(f1); stars.push(Object.values(p.owned).filter(o => o.star === 5).length); boss.push(p.maps.main.boss); last.push(lockedIds(p).join()); per.push(p.maps.main.lv); Math.random = R;
+    void start; done.push(fin || 99); first.push(f1); last.push(lockedIds(p).join()); Math.random = R;
   }
   const avg = (a: number[]) => +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(1); done.sort((a, b) => a - b);
+  zones[name] = Object.fromEntries(REGIONS.flatMap((q, i) => i ? [[q.name, reach[i].length < RUNS / 2 ? '120일+' : `${avg(reach[i])}일 · ${avg(pts[i])}개`]] : [])); if (name === '보통') { hell = avg(reach[4]); full = [pts[2], pts[3], pts[4]].map(avg); }
   out[name] = { 하루경기: t.games, 승률: t.win, 첫해금일: avg(first), 공룡7일: avg(w1), 공룡14일: avg(w2), 공룡30일: avg(at30), '50종완성일_중앙': done[RUNS >> 1], 가장늦음: done[RUNS - 1], '70일_별5': avg(stars), '70일_맵레벨': avg(per), 보스: avg(boss) };
 }
-console.table(out); const N = out['보통'] as any;
+console.table(out); console.table(zones); const N = out['보통'] as any;
 ok('30일 수집: 보통 플레이로 27~32일에 50종 완성', N['50종완성일_중앙'] >= 27 && N['50종완성일_중앙'] <= 32 && N['가장늦음'] <= 34); ok('가볍게 해도 45일 안에 완성', (out['가볍게'] as any)['가장늦음'] <= 45); ok('열심히 해도 20일 이상은 즐김', (out['열심히'] as any)['50종완성일_중앙'] >= 20); ok('첫 새 공룡은 이틀 안', N['첫해금일'] <= 2);
+ok('보통 플레이로 지옥의 세계까지 약 2달', hell >= 52 && hell <= 68, hell); ok('지역을 떠날 때 능력치가 한도(100·200·300) 가까이', full.every((n, i) => n >= (i + 1) * 100 * 0.8 && n <= (i + 1) * 100), full);
 console.log(fail ? `실패 ${fail}건` : '모두 통과'); process.exit(fail ? 1 : 0);

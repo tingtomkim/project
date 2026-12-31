@@ -1,5 +1,6 @@
 /** 맵 테마 10종과 회차별 분위기. 맵 레벨 10마다 테마가 바뀌고, 10종이 끝나면 분위기를 바꿔 반복한다 */
 import type { PropKind } from './MapData';
+import { regionOf } from '../game/Regions';
 
 export type Weather = 'none' | 'leaf' | 'petal' | 'dust' | 'snow' | 'ember' | 'mist' | 'rain' | 'spark';
 export interface ThemeDef {
@@ -38,13 +39,17 @@ export const mixHex = (a: number, b: number, k: number) => [16, 8, 0].reduce((o,
 const spin = (c: number, n: number) => { if (!n) return c; const [r, g, b] = [ch(c, 16), ch(c, 8), ch(c, 0)], k = Math.min(0.75, 0.22 * n), q = n % 2 ? [g, b, r] : [b, r, g]; return mixHex(c, (q[0] << 16) | (q[1] << 8) | q[2], k); };
 
 export const PER_THEME = 10, PER_CYCLE = 100;
-export interface Place { level: number; theme: number; cycle: number; def: ThemeDef; mood: Mood; name: string }
-export function placeAt(level: number): Place {
+export interface Place { level: number; theme: number; cycle: number; def: ThemeDef; mood: Mood; name: string; region: number }
+/** 지역 분위기: 4번째·5번째 지역은 어떤 테마든 색과 날씨를 덧입힌다 */
+const ZONE: ({ tint: number; mix: number; sky: number; skyMix: number; water: number; weather: Weather; light: number } | null)[] = [null, null, null, { tint: 0x7a5236, mix: 0.45, sky: 0xc98a52, skyMix: 0.6, water: 0x6f7f3a, weather: 'dust', light: 0.95 }, { tint: 0x4a0f12, mix: 0.62, sky: 0x4a0d10, skyMix: 0.8, water: 0xff5a14, weather: 'ember', light: 0.92 }];
+/** kids: 유아용은 언제나 밝은 맵 */
+export function placeAt(level: number, kids = false): Place {
   const lv = Math.max(1, Math.floor(level)), i = Math.floor((lv - 1) / PER_THEME), theme = i % THEMES.length, cycle = Math.floor(i / THEMES.length), def = THEMES[theme], mood = MOODS[cycle % MOODS.length];
-  return { level: lv, theme, cycle, def, mood, name: cycle ? `${mood.name} ${def.name}` : def.name };
+  return { level: lv, region: kids ? 0 : regionOf(lv), theme, cycle, def, mood, name: cycle ? `${mood.name} ${def.name}` : def.name };
 }
 export interface MapLook { ground: number[]; sky: number; leaf: number; leaf2: number; rock: number; water: number; shore: number; sun: number; light: number; fog: [number, number]; weather: Weather }
 export function lookAt(p: Place): MapLook {
   const { def: d, mood: o } = p, n = Math.floor(p.cycle / MOODS.length), c = (x: number, k = 1) => spin(mixHex(x, o.tint, o.mix * k), n);
-  return { ground: d.ground.map(x => c(x)), sky: spin(mixHex(d.sky, o.sky, o.skyMix), n), leaf: c(d.leaf, 1.1), leaf2: c(d.leaf2, 0.9), rock: c(d.rock, 0.7), water: c(d.water, 0.5), shore: c(d.shore, 0.7), sun: o.sun, light: o.light, fog: d.weather === 'mist' ? [Math.min(o.fog[0], 34), Math.min(o.fog[1], 92)] : o.fog, weather: o.weather ?? d.weather };
+  const base: MapLook = { ground: d.ground.map(x => c(x)), sky: spin(mixHex(d.sky, o.sky, o.skyMix), n), leaf: c(d.leaf, 1.1), leaf2: c(d.leaf2, 0.9), rock: c(d.rock, 0.7), water: c(d.water, 0.5), shore: c(d.shore, 0.7), sun: o.sun, light: o.light, fog: d.weather === 'mist' ? [Math.min(o.fog[0], 34), Math.min(o.fog[1], 92)] : o.fog, weather: o.weather ?? d.weather }, z = ZONE[p.region]; if (!z) return base;
+  const q = (x: number, k = 1) => mixHex(x, z.tint, z.mix * k); return { ...base, ground: base.ground.map((x, i) => q(x, 1 - i * 0.12)), sky: mixHex(base.sky, z.sky, z.skyMix), leaf: q(base.leaf), leaf2: q(base.leaf2, 0.85), rock: q(base.rock, 0.8), water: mixHex(base.water, z.water, 0.8), shore: q(base.shore), light: base.light * z.light, weather: z.weather };
 }

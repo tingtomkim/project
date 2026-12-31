@@ -13,14 +13,15 @@ import { ItemSystem } from '../items/PowerItems';
 import { SkillSystem, has, hasUlt } from '../skills/SkillSystem';
 import { DASH } from '../skills/SkillData';
 import { POWER, difficultyOf, rollPowers } from './Balance';
+import { NO_UP, REGIONS, regionOf, rollUp, type Up } from './Regions';
 import { BossSystem } from '../boss/BossSystem';
 import { BOSS_START, type BossDef } from '../boss/BossData';
 import { newDino, type Cause, type Dino, type Ev } from './GameState';
 
 const shuffle = <T>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-/** star: 내 공룡의 별, level: 지금 도전하는 맵 레벨, boss: 보스전 상대 */
-export interface MatchOpt { star?: number; level?: number; boss?: BossDef }
+/** star: 내 공룡의 별, level: 지금 도전하는 맵 레벨, boss: 보스전 상대, up: 골드로 찍은 능력치, skill: 바꾼 스킬 */
+export interface MatchOpt { star?: number; level?: number; boss?: BossDef; up?: Up; skill?: string }
 
 /** 경기 한 판의 모든 규칙 (화면과 분리되어 있어 그대로 자동 테스트할 수 있다) */
 export class World {
@@ -33,10 +34,10 @@ export class World {
     Object.assign(CFG, MAP_RULE[mapId]); this.kids = mapId === 'kids'; this.ai = this.kids ? KIDS.ai : { think: DIFF[diff].think * q.think, speed: DIFF[diff].speed * q.speed, hunt: DIFF[diff].hunt * q.hunt }; this.map = new MapLayout(mapId, lv);
     const list = opt.boss ? [speciesById(playerSp), opt.boss.sp] : [speciesById(playerSp), ...shuffle(SPECIES.filter(s => s.id !== playerSp))].slice(0, CFG.total), ps: Personality[] = ['hunter', 'runner', 'explorer', 'balanced', 'sneaky'];
     const pers = shuffle(list.map((_, i) => ps[i % 5])), rot = rand(0, TAU);
-    const pw = rollPowers(list.length); // 상대마다 능력치가 조금씩 다르다
+    const foe = REGIONS[regionOf(lv)].foe, pw = rollPowers(list.length); // 상대마다 능력치가 조금씩 다르다
     // 해바라기 배치로 서로 멀리 떨어져 시작
     const spots = shuffle(list.map((_, i) => { const r = Math.sqrt((i + 1.5) / (CFG.total + 1)) * CFG.mapR * 0.88, a = rot + i * 2.39996; return this.map.push(Math.sin(a) * r, Math.cos(a) * r, 1.5); }));
-    list.forEach((s, i) => { const d = newDino(i, s, i === 0, newBrain(pers[i]), spots[i].x, spots[i].z, i ? this.kids ? 1 : Math.max(1, Math.min(5, Math.round(q.star + rand(-0.6, 0.6)))) : star, i && !this.kids ? POWER.value[pw[i]] : 0); if (i) d.speedMul = this.ai.speed; else if (this.kids) { d.hearts = KIDS.hearts; d.speedMul = KIDS.speed; } this.dinos.push(d); });
+    list.forEach((s, i) => { const d = newDino(i, s, i === 0, newBrain(pers[i]), spots[i].x, spots[i].z, i ? this.kids ? 1 : Math.max(1, Math.min(5, Math.round(q.star + rand(-0.6, 0.6)))) : star, i && !this.kids ? POWER.value[pw[i]] : 0); if (i) d.speedMul = this.ai.speed; else if (this.kids) { d.hearts = KIDS.hearts; d.speedMul = KIDS.speed; } if (!this.kids) { d.up = i ? rollUp(foe) : opt.up ?? NO_UP; d.st = statsOf(s, d.star, 0, d.power, d.up); d.sta = d.st.sta; } if (!i && opt.skill) d.skill = opt.skill; this.dinos.push(d); });
     this.player = this.dinos[0]; this.alive = [...this.dinos];
     if (opt.boss) { const p = this.player, b = this.dinos[1]; p.level = BOSS_START; p.x = 0; p.z = 16; b.level = opt.boss.level; b.x = 0; b.z = -12; b.big = opt.boss.big; b.speedMul = opt.boss.speed; b.noEat = true; b.power = 0; this.boss = new BossSystem(this, b, opt.boss); for (const d of this.dinos) { d.yaw = Math.atan2(-d.x, -d.z); this.grow(d); } }
     this.hazards = new HazardSystem(this, mapId === 'special'); this.zone.update(0); this.items = new ItemSystem(this, mapId === 'special'); this.food.fill();
@@ -44,7 +45,7 @@ export class World {
   emit(e: Ev) { this.queue.push(e); }
   drain() { const q = this.queue; this.queue = []; return q; }
   /** 성장 단계가 바뀌면 능력치를 다시 계산한다 */
-  grow(d: Dino) { const s = skinTier(d.level); if (s === d.stage) return; const u = d.sta / d.st.sta; d.stage = s; d.st = statsOf(d.sp, d.star, s, d.power); d.sta = d.st.sta * u; }
+  grow(d: Dino) { const s = skinTier(d.level); if (s === d.stage) return; const u = d.sta / d.st.sta; d.stage = s; d.st = statsOf(d.sp, d.star, s, d.power, d.up); d.sta = d.st.sta * u; }
   /** 위험 감지: 멀리 있는 강한 공룡도 알아챈다 */
   sees(d: Dino, o: Dino) { return o.level > d.level && (has(d, 'sense') || hasUlt(d, 'sense')); }
   /** 밀어내기 (피해 없음) */

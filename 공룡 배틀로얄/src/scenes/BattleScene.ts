@@ -1,3 +1,4 @@
+import type { Up } from '../game/Regions';
 import * as THREE from 'three';
 import { bgm, eatSound, sfx } from '../audio/AudioManager';
 import { DinosaurModel, newAnim } from '../characters/DinosaurModel';
@@ -74,8 +75,8 @@ export class BattleScene {
   private ghosts: { m: THREE.Mesh; d: Dino; t: number; x: number; y: number; z: number }[] = []; private acc = 0; private zoom = 1; private cx = 0; private cz = 0; private lastCount = 4; private endT = 0; private bolts: { m: THREE.Mesh; t: number }[] = []; private warnT = 0;
   private w = 1; private h = 1; private ctx: CanvasRenderingContext2D; private portrait = false;
 
-  constructor(private ov: HTMLCanvasElement, ui: HTMLElement, public opt: { map: MapId; dino: string; diff: Difficulty; star?: number; level?: number; tint?: string; boss?: BossDef; song?: string }, private cb: { over(w: World): void; pause(): void }) {
-    const w = this.world = new World(opt.map, opt.dino, opt.diff, { star: opt.star, level: opt.level, boss: opt.boss }); this.focus = w.player; this.ctx = ov.getContext('2d')!;
+  constructor(private ov: HTMLCanvasElement, ui: HTMLElement, public opt: { map: MapId; dino: string; diff: Difficulty; star?: number; level?: number; tint?: string; boss?: BossDef; song?: string; up?: Up; skill?: string }, private cb: { over(w: World): void; pause(): void }) {
+    const w = this.world = new World(opt.map, opt.dino, opt.diff, { star: opt.star, level: opt.level, boss: opt.boss, up: opt.up, skill: opt.skill }); this.focus = w.player; this.ctx = ov.getContext('2d')!;
     this.fx = new EffectSystem(this.scene); this.map = new MapView(this.scene, w.map); this.hz = new HazardView(this.scene, w, this.fx);
     this.sv = new SkillView(this.scene, w, this.fx, q => this.view(q.owner).model.root.scale.x);
     this.views = w.dinos.map(d => new DinoView(d, this));

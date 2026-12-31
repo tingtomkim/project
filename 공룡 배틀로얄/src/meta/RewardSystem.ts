@@ -2,7 +2,8 @@ import { SPECIES } from '../characters/DinosaurData';
 import { bossOf } from '../boss/BossData';
 import { META } from './MetaConfig';
 import { addCard, draw } from './CardSystem';
-import { bossReady, trackOf, winBoss, winMap } from './MapProgress';
+import { bossReady, topRegion, trackOf, winBoss, winMap } from './MapProgress';
+import { REGIONS } from '../game/Regions';
 import { track, type MatchSum } from './MissionSystem';
 import type { Profile } from './Profile';
 
@@ -26,16 +27,18 @@ export function grant(p: Profile) {
   const out: string[] = []; for (const [n, f] of TITLES) if (!p.titles.includes(n) && f(p)) { p.titles.push(n); out.push(n); }
   const tint = (id: string, ok: boolean) => { if (ok && !p.tints.includes(id)) p.tints.push(id); }; tint('dawn', p.attend.count >= 7); tint('forest', Object.keys(p.owned).length >= 10); return out;
 }
-export interface MatchReward { gift: Gift; event: number; mapUp: boolean; opened: boolean; themeGift: Gift | null; bossGift: Gift | null; bossOpen: boolean; tint: string; titles: string[]; level: number }
+export interface MatchReward { gift: Gift; event: number; mapUp: boolean; opened: boolean; themeGift: Gift | null; bossGift: Gift | null; bossOpen: boolean; tint: string; titles: string[]; level: number; region: number } // region: 새로 열린 지역 (없으면 0)
 /** 한 판이 끝났을 때의 모든 보상을 한 번에 처리한다 */
 export function finishMatch(p: Profile, m: MatchSum, kidsBoss = false, now = new Date(), rnd = Math.random): MatchReward {
   const t = trackOf(p, m.mode === 'boss' && kidsBoss ? 'kids' : m.mode), day = now.getDay(), weekend = m.win && (day === 0 || day === 6) ? META.weekend : 0;
   p.games++; p.bestLv = Math.max(p.bestLv, m.level); if (m.mode === 'basic' || m.mode === 'special') p.bestRank = Math.min(p.bestRank, m.rank); if (m.win) p.wins++;
   const o = p.owned[m.dino]; if (o) { o.games++; if (m.win) o.wins++; o.best = Math.max(o.best, m.level); o.xp += 10 + m.kills * 2 + (m.win ? 20 : 0); }
-  const out: MatchReward = { gift: {}, event: weekend, mapUp: false, opened: false, themeGift: null, bossGift: null, bossOpen: false, tint: '', titles: [], level: 0 };
+  const out: MatchReward = { gift: {}, event: weekend, mapUp: false, opened: false, themeGift: null, bossGift: null, bossOpen: false, tint: '', titles: [], level: 0, region: 0 };
+  const kids = t === p.maps.kids, was = topRegion(p.maps.main), at = Math.min(was, m.region ?? was), mul = kids ? 1 : REGIONS[at].gold; // 아래 지역에서 이기면 맵 레벨은 그대로
   if (m.mode === 'boss') { if (m.win && bossReady(t)) { const b = bossOf(t.boss); winBoss(t); if (!p.tints.includes(b.tint)) { p.tints.push(b.tint); out.tint = b.tint; } out.bossGift = give(p, META.boss, rnd); } }
-  else if (m.win) { const r = winMap(t); out.mapUp = r.up; out.opened = r.opened; if (r.opened) out.themeGift = give(p, { cards: META.theme }, rnd); out.bossOpen = bossReady(t); }
-  out.gift = give(p, { cards: m.win ? META.win.cards + weekend : 0, gold: META.play.gold + m.kills * META.play.perKill + (m.win ? META.win.gold : 0) }, rnd);
+  else if (m.win && (kids || at === was)) { const r = winMap(t); out.mapUp = r.up; out.opened = r.opened; if (r.opened) out.themeGift = give(p, { cards: META.theme }, rnd); out.bossOpen = bossReady(t); }
+  out.gift = give(p, { cards: m.win ? META.win.cards + weekend : 0, gold: Math.round((META.play.gold + m.kills * META.play.perKill + (m.win ? META.win.gold : 0)) * mul) }, rnd);
+  const top = topRegion(p.maps.main); if (top > was) out.region = p.region = top;
   track(p, m); out.titles = grant(p); out.level = t.lv; return out;
 }
 /** 숙련도 등급 */

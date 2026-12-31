@@ -4,7 +4,7 @@ import type { Mission, Profile } from './Profile';
 import { give, type Gift } from './RewardSystem';
 
 /** 한 판의 결과 요약 (경기 → 성장 시스템) */
-export interface MatchSum { mode: 'kids' | 'basic' | 'special' | 'boss'; dino: string; win: boolean; rank: number; level: number; food: number; kills: number; time: number; skills: number; items: number; stage: number }
+export interface MatchSum { mode: 'kids' | 'basic' | 'special' | 'boss'; dino: string; win: boolean; rank: number; level: number; food: number; kills: number; time: number; skills: number; items: number; stage: number; region?: number }
 type Kind = { text: (n: number) => string; goal: number; add: (m: MatchSum) => number };
 const D: Record<string, Kind> = {
   win: { text: () => '경기에서 1번 우승하기', goal: 1, add: m => +m.win }, play: { text: n => `경기 ${n}판 하기`, goal: 3, add: () => 1 },

@@ -19,7 +19,7 @@ export class MapLayout {
   solids: Circle[] = []; props: Prop[] = []; waters: Circle[] = []; hills: Hill[] = [];
   place: Place;
   constructor(public id: MapId, level = 1) {
-    const p = this.place = placeAt(level), plain = p.theme === 0 && p.cycle === 0;
+    const p = this.place = placeAt(level, id === 'kids'), plain = p.theme === 0 && p.cycle === 0;
     if (id === 'boss') this.arena(p);
     else if (!plain && id !== 'kids') this.themed(p, id === 'special' ? 0.6 : 1);
     else if (id === 'kids') { // 장애물이 거의 없는 작고 알록달록한 동산

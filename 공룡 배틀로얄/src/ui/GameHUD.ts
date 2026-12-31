@@ -12,7 +12,7 @@ export class GameHUD {
   private el = document.createElement('div'); private tick = 0; private timers: Record<string, number> = {}; private help = 0;
   private $ = (s: string) => this.el.querySelector(s) as HTMLElement;
   constructor(ui: HTMLElement, private g: BattleScene, private input: Input, pause: () => void) {
-    const p = g.world.player, sk = SKILLS[p.sp.id], items = g.world.map.id === 'special', b = g.world.boss, total = g.world.dinos.length;
+    const p = g.world.player, sk = SKILLS[p.skill], items = g.world.map.id === 'special', b = g.world.boss, total = g.world.dinos.length;
     this.el.className = 'hud' + (items ? ' items' : '');
     this.el.innerHTML = `
       <div class="warnfx"></div>

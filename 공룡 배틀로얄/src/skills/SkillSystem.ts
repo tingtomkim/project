@@ -21,7 +21,7 @@ export class SkillSystem {
   canDash = (d: Dino) => d.level >= UNLOCK.skill1 && d.dashCd <= 0;
   canSkill = (d: Dino) => d.level >= UNLOCK.skill2 && d.skillCd <= 0;
   use(d: Dino) {
-    const s = SKILLS[d.sp.id]; if (!s || !this.canSkill(d) || d.stunT > 0 || d.y > 0) return false;
+    const s = SKILLS[d.skill]; if (!s || !this.canSkill(d) || d.stunT > 0 || d.y > 0) return false;
     d.skillCd = d.skillMax = s.cd * d.st.cd; d.skills++; for (const f of s.fx) this.apply(d, f, d.st.skill); this.w.emit({ t: 'skill', d, name: s.name }); return true;
   }
   dash(d: Dino, x: number, z: number) { d.dashCd = d.dashMax = DASH.cd * d.st.cd; d.dashT = DASH.time; d.dashX = x; d.dashZ = z; d.skills++; this.w.emit({ t: 'dash', d }); }
@@ -92,7 +92,7 @@ export class SkillSystem {
   }
   /** AI 판단: 상황에 맞을 때만 쓴다 */
   aiUse(d: Dino, near: number, mode: 'flee' | 'zone' | 'food' | 'hunt') {
-    if (!this.canSkill(d)) return; const kinds = SKILLS[d.sp.id]?.fx.map(f => f[0]) ?? [], any = (...k: string[]) => kinds.some(x => k.includes(x)), q = rand(0, 1);
+    if (!this.canSkill(d)) return; const kinds = SKILLS[d.skill]?.fx.map(f => f[0]) ?? [], any = (...k: string[]) => kinds.some(x => k.includes(x)), q = rand(0, 1);
     if (mode === 'flee' ? near < 6.5 && q < 0.55 : mode === 'zone' ? any('ward', 'homing', 'haste', 'tireless', 'rest') && q < 0.3 : mode === 'food' ? any('forage', 'magnet') && !any('guard', 'curl') && q < 0.1 : any('tireless', 'rest') && d.sta < 30 && q < 0.2) d.wantSkill = true;
   }
 }
