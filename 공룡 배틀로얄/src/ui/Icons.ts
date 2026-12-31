@@ -1,0 +1,18 @@
+/** 모바일 메뉴용 그림 아이콘. 글씨 없이도 뜻이 보이도록 직접 그린 SVG (기기마다 다른 이모지를 쓰지 않는다) */
+const K = '#10262b', st = `stroke="${K}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"`;
+const svg = (body: string) => `<svg viewBox="0 0 64 64" aria-hidden="true"><g ${st}>${body}</g></svg>`;
+const star = (x: number, y: number, r: number, fill: string) => `<path fill="${fill}" d="M${Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * 0.46 : r; return `${(x + Math.cos(a) * q).toFixed(1)} ${(y + Math.sin(a) * q).toFixed(1)}`; }).join('L')}Z"/>`;
+const paw = (x: number, y: number, k: number, fill: string) => `<g transform="translate(${x} ${y}) scale(${k})" fill="${fill}" stroke-width="${3 / k}"><path d="M0 14C-9 14-11 5-6 0L-13-9C-14-13-9-15-7-11L-3-4L-3-15C-3-19 3-19 3-15L3-4L7-11C9-15 14-13 13-9L6 0C11 5 9 14 0 14Z"/></g>`;
+export const ICON = {
+  mission: svg(`<circle cx="30" cy="35" r="23" fill="#ff4b5c"/><circle cx="30" cy="35" r="15" fill="#fff"/><circle cx="30" cy="35" r="7" fill="#ff4b5c"/><path d="M30 35L50 15" fill="none"/><path fill="#ffd23a" d="M46 18L47 8L55 3L56 9L62 10L56 18Z"/>`),
+  attend: svg(`<rect x="7" y="12" width="50" height="46" rx="8" fill="#fff"/><path fill="#ff7a2f" d="M7 26V20Q7 12 15 12H49Q57 12 57 20V26Z"/><path d="M20 6V17M44 6V17" fill="none"/><path d="M20 42L29 50L45 33" fill="none" stroke="#2f9a55" stroke-width="7"/>`),
+  shop: svg(`<rect x="11" y="28" width="42" height="30" rx="3" fill="#ffe9b8"/><rect x="18" y="38" width="13" height="20" fill="#c98a45"/><rect x="36" y="38" width="11" height="10" fill="#8fe0ff"/><path fill="#ff4b5c" d="M10 8H54L60 25Q60 33 53 33Q46 33 46 26Q46 33 39 33Q32 33 32 26Q32 33 25 33Q18 33 18 26Q18 33 11 33Q4 33 4 25Z"/><path fill="#fff" d="M21 8H32V26Q32 33 25 33Q18 33 18 26ZM43 8H54L60 25Q60 33 53 33Q46 33 46 26Z"/>`),
+  mode: svg(`<path fill="#8a6bff" d="M18 18H46C56 18 61 32 61 44C61 54 51 56 46 48L43 43H21L18 48C13 56 3 54 3 44C3 32 8 18 18 18Z"/><path d="M19 25V37M13 31H25" fill="none" stroke="#fff" stroke-width="5"/><circle cx="42" cy="34" r="3.6" fill="#ffd23a" stroke-width="2"/><circle cx="50" cy="27" r="3.6" fill="#ff7a8a" stroke-width="2"/>`),
+  map: svg(`<path fill="#9be06a" d="M5 17L22 10V50L5 57Z"/><path fill="#fff3c9" d="M22 10L42 17V57L22 50Z"/><path fill="#7fd0ff" d="M42 17L59 10V50L42 57Z"/><path fill="#ff4b5c" d="M34 4C44 4 49 11 49 18C49 27 34 40 34 40C34 40 19 27 19 18C19 11 24 4 34 4Z"/><circle cx="34" cy="18" r="5" fill="#fff"/>`),
+  dex: svg(`<path fill="#2f9a55" d="M8 12Q8 5 15 5H54V52H15Q8 52 8 58Z"/><path fill="#fff" d="M15 52H54V59H15Q8 59 8 55.5Q8 52 15 52Z"/>${paw(32, 30, 0.95, '#ffd23a')}`),
+  cards: svg(`<rect x="8" y="10" width="28" height="40" rx="5" fill="#5fb8ff" transform="rotate(-14 22 30)"/><rect x="26" y="12" width="30" height="43" rx="5" fill="#fff8e6" transform="rotate(8 41 33)"/>${star(41, 34, 11, '#ffb400')}`),
+  gear: svg(`<path fill="#cfd8dc" d="M27 5H37L39 13L46 16L53 12L60 21L55 27V36L60 43L53 52L46 48L39 51L37 59H27L25 51L18 48L11 52L4 43L9 36V27L4 21L11 12L18 16L25 13Z"/><circle cx="32" cy="32" r="9" fill="#5a7a86"/>`),
+  coin: svg(`<circle cx="32" cy="32" r="26" fill="#ffc21a"/><circle cx="32" cy="32" r="18" fill="#ffe07a" stroke="#d98a00"/>${paw(32, 33, 0.72, '#d98a00')}`),
+  wild: svg(`<rect x="13" y="5" width="38" height="54" rx="7" fill="#c58fff"/>${star(32, 32, 15, '#ffe14a')}`),
+  friends: svg(`<circle cx="22" cy="20" r="11" fill="#ffd9b0"/><circle cx="44" cy="22" r="10" fill="#ffd9b0"/><path fill="#5fb8ff" d="M32 56C32 40 58 38 60 56Z"/><path fill="#ff7a2f" d="M4 57C5 36 39 36 40 57Z"/>`),
+};

@@ -44,7 +44,7 @@ export class SkillSystem {
       case 'blink': {
         const t = this.threat(d), base = t ? Math.atan2(d.x - t.x, d.z - t.z) : d.yaw; let best = -1e9, bx = d.x, bz = d.z;
         for (let i = -2; i <= 2; i++) { const a = base + i * 0.6, p = w.map.push(d.x + Math.sin(a) * f[1], d.z + Math.cos(a) * f[1], 0.75), s = (t ? Math.hypot(p.x - t.x, p.z - t.z) : 0) - (w.zone.inside(p.x, p.z, 1) ? 0 : 50) - (w.alive.some(o => o.level > d.level && Math.hypot(o.x - p.x, o.z - p.z) < 3.5) ? 40 : 0); /* 강한 공룡 옆에는 내려서지 않는다 */ if (s > best) { best = s; bx = p.x; bz = p.z; } }
-        w.emit({ t: 'blink', x: d.x, z: d.z }); d.x = bx; d.z = bz; break;
+        w.emit({ t: 'blink', x: d.x, z: d.z }); d.x = bx; d.z = bz; if (!w.zone.inside(bx, bz)) w.hold(d); break;
       }
       case 'gust': for (const o of others(f[1])) w.knock(o, d.x, d.z, f[2]); w.emit({ t: 'gust', x: d.x, z: d.z, r: f[1] }); break;
       case 'scare': for (const o of others(f[1])) lose(o, f[2] * k + 1.5); break;

@@ -56,7 +56,7 @@ export class World {
     this.boss?.update(dt);
     for (const d of this.alive) { this.grow(d); if (d !== this.boss?.boss && (!d.isPlayer || this.autoPlayer)) updateAI(this, d, dt); this.move(d, dt); }
     this.hazards.update(dt); this.skills.update(dt); this.items.update(dt); this.hits.update(); if (this.over) return;
-    this.food.update(dt); this.zoneDamage(dt);
+    this.food.update(dt); this.zoneOut();
   }
   private move(d: Dino, dt: number) {
     d.dashCd -= dt; d.skillCd -= dt; d.dashT -= dt; if (d.wantSkill) { d.wantSkill = false; this.skills.use(d); } d.grabCd -= dt; d.stunT -= dt; d.slipT -= dt; d.trapCd -= dt; d.comboT -= dt; d.streakT -= dt; d.safeT -= dt;
@@ -68,30 +68,33 @@ export class World {
     d.wantDash = false;
     const wet = this.map.inWater(d.x, d.z), slow = has(d, 'steady') ? 1 : wet ? has(d, 'surf') ? 1.25 : Math.min(d.slow, S.water) : d.slow; d.slow = 1;
     if (!air) { if (d.dashT > 0 && l < 0.1 && !stun) { ix = d.dashX; iz = d.dashZ; } const out = Math.hypot(d.x, d.z), inward = out > 1 && -(ix * d.x + iz * d.z) / out > 0.4; // 안쪽으로 달리는 중인가
-      const s = S.speed * d.speedMul * slow * (d.dashT > 0 ? DASH.mul : d.running ? CFG.runMul : 1) * (has(d, 'haste') ? d.buf.mul ?? 1 : 1) * (has(d, 'homing') && inward ? 1.15 : 1) * (d.outside && inward && hasUlt(d, 'glide') ? 1.12 : 1) * (has(d, 'burrow') ? 0.75 : 1), k = d.slipT > 0 ? 0.5 : 11 * S.turn; d.vx = damp(d.vx, stun ? 0 : ix * s, k, dt); d.vz = damp(d.vz, stun ? 0 : iz * s, k, dt); }
+      const s = S.speed * d.speedMul * slow * (d.dashT > 0 ? DASH.mul : d.running ? CFG.runMul : 1) * (has(d, 'haste') ? d.buf.mul ?? 1 : 1) * (has(d, 'homing') && inward ? 1.15 : 1) * (inward && out > this.zone.r * 0.6 && hasUlt(d, 'glide') ? 1.12 : 1) * (has(d, 'burrow') ? 0.75 : 1), k = d.slipT > 0 ? 0.5 : 11 * S.turn; d.vx = damp(d.vx, stun ? 0 : ix * s, k, dt); d.vz = damp(d.vz, stun ? 0 : iz * s, k, dt); }
     const ux = d.vx + d.kx + (air ? 0 : this.hazards.wind.x), uz = d.vz + d.kz + (air ? 0 : this.hazards.wind.z);
     const decay = Math.exp(-4.5 * dt); d.kx *= decay; d.kz *= decay;
-    d.x += ux * dt; d.z += uz * dt;
+    const ox = d.x, oz = d.z, sx = ox + d.vx * dt, sz = oz + d.vz * dt; d.x += ux * dt; d.z += uz * dt;
     if (air) { d.vy -= CFG.gravity * dt; d.y += d.vy * dt; if (d.y <= 0) { d.y = 0; d.vy = 0; } }
     const p = this.map.push(d.x, d.z, d.y > 2.5 || has(d, 'phase') ? 0 : 0.75); d.x = p.x; d.z = p.z;
+    if (!this.zone.inside(d.x, d.z) && this.zone.inside(ox, oz) && (air || stun || d.slipT > 0 || this.zone.inside(sx, sz))) this.hold(d); // 밀리거나 날아가서는 선을 넘지 않는다. 스스로 넘을 때만 탈락
     d.moving = damp(d.moving, air ? 0 : Math.min(1, Math.hypot(d.vx, d.vz) / S.cruise), 12, dt);
     const fx = d.vx, fz = d.vz; if (Math.hypot(fx, fz) > 0.6) d.yaw += clamp(angDiff(d.yaw, Math.atan2(fx, fz)), -11 * dt, 11 * dt);
   }
-  private zoneDamage(dt: number) {
+  /** 빨간 선 바로 안쪽에 세운다 */
+  hold(d: Dino) { const l = Math.hypot(d.x, d.z) || 1, r = Math.max(0, this.zone.r - 0.05); d.x *= r / l; d.z *= r / l; }
+  /** 빨간 선을 넘으면 바로 탈락 */
+  private zoneOut() {
     const dying: Dino[] = [];
     for (const d of this.alive) {
       d.outside = !this.zone.inside(d.x, d.z);
-      if (!d.outside) { d.hp = Math.min(CFG.hp, d.hp + CFG.hpRegen * dt); continue; }
-      if (d === this.boss?.boss || has(d, 'ward')) continue; d.hp -= CFG.zoneDmg * d.st.zone * dt; if (d.hp <= 0) dying.push(d);
+      if (d.outside && d !== this.boss?.boss && !has(d, 'ward')) dying.push(d);
     }
-    dying.sort((a, b) => a.level - b.level || a.kills - b.kills || a.hp - b.hp); // 동시에 쓰러지면 강한 쪽이 끝까지 남는다
+    dying.sort((a, b) => a.level - b.level || a.kills - b.kills); // 동시에 넘으면 강한 쪽이 끝까지 남는다
     for (const d of dying) { this.eliminate(d, null, 'zone'); if (this.over) return; }
   }
   /** 탈락 처리: 순위 기록 → 먹이 드롭 → 우승 판정 */
   eliminate(b: Dino, a: Dino | null, cause: Cause) {
     if (!b.alive || this.over) return;
     if (b.hearts > 1) { // 유아용 맵: 하트를 하나 잃고 다시 도전
-      b.hearts--; b.safeT = KIDS.safe; b.hp = CFG.hp;
+      b.hearts--; b.safeT = KIDS.safe;
       if (a) { const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1; b.kx = dx / l * 18; b.kz = dz / l * 18; } else { b.x = b.z = 0; }
       this.emit({ t: 'heart', d: b }); return;
     }

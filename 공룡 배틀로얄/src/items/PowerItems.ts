@@ -13,7 +13,7 @@ export const ITEMS: Record<ItemId, { name: string; icon: string; color: number; 
   camo: { name: '나뭇잎 망토', icon: '🍃', color: 0x4fae34, desc: '3.5초 동안 상대가 못 봐요', fx: [['stealth', 3.5]] },
   sense: { name: '부엉이 안경', icon: '🦉', color: 0xc78fff, desc: '강한 공룡의 위치가 보여요', fx: [['sense', 12]] },
   trap: { name: '끈끈이 젤리', icon: '🍮', color: 0xff8f4a, desc: '뒤쪽 바닥을 미끄럽게 만들어요', fx: [['slick', 4, 8]] },
-  zone: { name: '안전 나침반', icon: '🧭', color: 0x35d6ff, desc: '구역 밖에서 버티고 안쪽으로 빨라져요', fx: [['ward', 8], ['homing', 8]] },
+  zone: { name: '안전 나침반', icon: '🧭', color: 0x35d6ff, desc: '잠시 빨간 선을 넘어도 괜찮고 안쪽으로 빨라져요', fx: [['ward', 8], ['homing', 8]] },
 };
 const IDS = Object.keys(ITEMS) as ItemId[];
 export interface Drop { id: ItemId; x: number; z: number; gone: boolean }

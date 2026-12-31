@@ -43,13 +43,13 @@ function think(w: World, d: Dino) {
   const go = (s: State, x: number, z: number, run: boolean) => { b.state = s; b.gx = x; b.gz = z; b.run = run; if (s !== 'hunt') b.target = null; };
   const toward = (r: number) => { const q = Math.max(0, r) / Math.max(0.1, c); return [d.x * q, d.z * q] as const; }; // 중앙에서 r 만큼 떨어진 곳
 
-  // 1) 안전구역 밖이면 무조건 안으로 (가는 길의 먹이만)
-  if (c > zone.r - 1.5 && c > 2) {
+  // 1) 빨간 선에 가까우면 무조건 안으로 (넘으면 바로 탈락)
+  if (c > zone.r - Math.min(2.4, zone.r * 0.3) && c > 1) {
     let [tx, tz] = toward(zone.r * 0.75);
     if (near < 5) { const m = Math.hypot(fx, fz) || 1; tx = d.x + fx / m * 4 - d.x / c * 5; tz = d.z + fz / m * 4 - d.z / c * 5; }
-    else if (d.hp > 60) for (const f of w.food.list) if (edible(f, d) && Math.hypot(f.x - d.x, f.z - d.z) < 4 && Math.hypot(f.x, f.z) < c) { tx = f.x; tz = f.z; }
+    else for (const f of w.food.list) if (edible(f, d) && Math.hypot(f.x - d.x, f.z - d.z) < 4 && Math.hypot(f.x, f.z) < c) { tx = f.x; tz = f.z; }
     w.skills.aiUse(d, near, 'zone'); if (d.item && c > zone.r) d.wantItem = d.item === 'zone' || d.item === 'speed';
-    return go('zone', tx, tz, c > zone.r);
+    return go('zone', tx, tz, zone.shrinking || c > zone.r - 1);
   }
   // 2) 위협에서 도망
   if (near < 1e8) {
@@ -106,5 +106,12 @@ function steer(w: World, d: Dino, dt: number) {
   if (b.stuckT <= 0) { if (Math.hypot(d.x - b.px, d.z - b.pz) < 0.8 && d.stunT <= 0) { b.detour = rand(0.5, 1); b.detourA = Math.atan2(dx, dz) + rand(1, 2.2) * (Math.random() < 0.5 ? -1 : 1); } b.stuckT = 0.9; b.px = d.x; b.pz = d.z; }
   const want = b.detour > 0 ? b.detourA : Math.atan2(dx, dz);
   b.dir += clamp(angDiff(b.dir, want), -7 * dt, 7 * dt); // 자연스럽게 방향 전환
-  d.inX = Math.sin(b.dir); d.inZ = Math.cos(b.dir); d.run = b.run && (d.running ? d.sta > 2 : d.sta > 30);
+  d.inX = Math.sin(b.dir); d.inZ = Math.cos(b.dir);
+  // 선 앞에서는 바깥으로 가는 힘을 지우고 선을 따라 돈다
+  const c = Math.hypot(d.x, d.z), R = w.zone.r; if (c > 0.5 && !has(d, 'ward')) {
+    const nx = d.x / c, nz = d.z / c, out = d.inX * nx + d.inZ * nz, v = d.st.speed * d.speedMul * (b.run ? 1.42 : 1), gap = R - Math.min(w.zone.shrinking ? 2.2 : 1.5, R * 0.3) - c;
+    if (out > 0 && gap < out * v * 0.25) { const ix = d.inX - nx * (out + 0.25), iz = d.inZ - nz * (out + 0.25), m = Math.hypot(ix, iz) || 1; d.inX = ix / m; d.inZ = iz / m; b.dir = Math.atan2(d.inX, d.inZ); }
+    if (out > 0.2 && R - c < 8) d.wantDash = false;
+  }
+  d.run = b.run && (d.running ? d.sta > 2 : d.sta > 30);
 }

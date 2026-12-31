@@ -10,6 +10,7 @@ import { MAPS } from '../maps/MapData';
 import { MOODS, PER_THEME, THEMES, lookAt, placeAt } from '../maps/Themes';
 import { DASH, SKILLS } from '../skills/SkillData';
 import { bossOf, type BossDef } from '../boss/BossData';
+import { pick } from '../core/util';
 import { persist, save } from '../save/SaveManager';
 import { applyVolume, sfx } from '../audio/AudioManager';
 import { META } from '../meta/MetaConfig';
@@ -19,6 +20,7 @@ import { attend, buyWild, canAttend, claim, claimAll, missionBadge, missionText,
 import { TINTS, grant, mastery, type Gift, type MatchReward } from '../meta/RewardSystem';
 import { dinoThumb, foodThumb, skinThumb } from './Thumbs';
 import { mmss } from './GameHUD';
+import { ICON } from './Icons';
 import kidsImg from '../assets/map-kids.jpg';
 import basicImg from '../assets/map-basic.jpg';
 import specialImg from '../assets/map-special.jpg';
@@ -45,9 +47,14 @@ export class Screens {
     this.ui.append(e); if (old) { const s = e.querySelector('.scroll,.cards'); if (s) s.scrollTop = old; } return e;
   }
   private top(title: string, right = this.purse()) { return `<div class="top"><button class="btn small" data-a="back">← 뒤로</button><h2>${title}</h2><span class="r">${right}</span></div>`; }
-  private purse() { return `<span class="purse">🪙 ${save.gold}</span><span class="purse">🃏 만능 ${save.wild}</span>`; }
+  private purse() { return `<span class="purse">${ICON.coin}${save.gold}</span><span class="purse">${ICON.wild}${save.wild}</span>`; }
   private get tall() { return innerHeight > innerWidth; }
   private get low() { return innerHeight < 520; }
+  /** 휴대폰 화면(세로 또는 낮은 가로): 그림 메뉴를 쓴다 */
+  private get mobile() { return this.tall || this.low; }
+  private lay = '';
+  /** 화면을 돌리면 로비를 새 모양에 맞춰 다시 그린다 */
+  relayout() { if (this.el?.classList.contains('lobby') && this.lay !== `${this.tall}${this.low}`) this.menu(); }
   /** 화면 위에 잠깐 뜨는 알림 */
   note(s: string) { const e = document.createElement('div'); e.className = 'notice'; e.textContent = s; this.ui.append(e); setTimeout(() => e.remove(), 2300); }
   private gift(g: Gift) {
@@ -59,22 +66,35 @@ export class Screens {
 
   // ── 1. 메인 로비 ──
   menu() {
-    const late = refresh(save); grant(save); persist(); const p = save, s = speciesById(p.dino), o = p.owned[p.dino], t = trackOf(p, p.map), pl = placeOf(t), n = Object.keys(p.owned).length, mg = mergeables(p).length, boss = bossReady(t), dm = missionBadge(p, 'daily') + missionBadge(p, 'weekly'), cards = Object.keys(p.cards).reduce((q, i) => q + p.cards[i].reduce((a, b) => a + b, 0), 0), badge = (k: number | boolean) => k ? `<em class="badge">${k === true ? '!' : k}</em>` : '', ex = exploring(p)[0];
-    this.app.show(p.dino, 'idle', this.tall ? 0 : 0.01, this.tall ? -0.035 : this.low ? 0 : 0.04, 0, TINTS[p.tint].color, this.tall ? 1.55 : this.low ? 1.3 : 1.05); this.from = () => this.menu();
-    this.open('lobby', `<header><div class="brand"><b>공룡 배틀로얄</b><small>${p.title}</small></div><div class="r">${this.purse()}<button class="btn small" data-a="set" aria-label="설정">⚙️</button></div></header>
+    const late = refresh(save); grant(save); persist(); const p = save, s = speciesById(p.dino), o = p.owned[p.dino], t = trackOf(p, p.map), pl = placeOf(t), n = Object.keys(p.owned).length, mg = mergeables(p).length, boss = bossReady(t), dm = missionBadge(p, 'daily') + missionBadge(p, 'weekly'), cards = Object.keys(p.cards).reduce((q, i) => q + p.cards[i].reduce((a, b) => a + b, 0), 0), badge = (k: number | boolean) => k ? `<em class="badge">${k === true ? '!' : k}</em>` : '', ex = exploring(p)[0], acts: Acts = { play: () => this.app.play(), friends: () => this.app.friends(), select: () => this.select(), modes: () => this.modes(), maps: () => this.maps(), dex: () => this.dex(), cards: () => this.cards(), set: () => this.settings(), hero: () => this.detail(p.dino), daily: () => this.missions('daily'), attend: () => this.attendance(), shop: () => this.shop() };
+    this.app.show(p.dino, 'idle', this.tall ? -0.03 : 0.01, this.tall ? 0.035 : this.low ? 0 : 0.04, 0, TINTS[p.tint].color, s.plan === 'sauropod' && this.mobile ? 1.08 : this.tall ? 1.5 : this.low ? 1.35 : 1.05); this.from = () => this.menu(); this.lay = `${this.tall}${this.low}`;
+    const ib = (a: string, name: string, icon: string, extra = '') => `<button class="ib" data-a="${a}" aria-label="${name}" title="${name}">${icon}${extra}</button>`;
+    if (this.mobile) this.open('lobby mob', `<header><span class="pill">${ICON.coin}${p.gold}</span><span class="pill">${ICON.wild}${p.wild}</span>${ib('set', '설정', ICON.gear)}</header>
+      <nav class="colL">${ib('modes', `게임 모드: ${MAPS.find(m => m.id === p.map)!.name}`, ICON.mode, `<i class="now">${{ kids: '🍼', basic: '⚔️', special: '🎁', boss: '' }[p.map]}</i>`)}</nav>
+      <nav class="colR">${ib('daily', '미션', ICON.mission, badge(dm))}${ib('attend', '출석', ICON.attend, badge(canAttend(p)))}${ib('shop', '구매', ICON.shop)}</nav>
+      <button class="status" data-a="hero"><b>${s.name}</b>${stars(o.star)}<span class="chips"><i>🏆 ${o.wins}승</i><i>💪 LV.${o.best}</i><i>🌱 ${mastery(o.xp).name}</i></span><small>${this.quip(s, o, boss)}</small></button>
+      <div class="playrow"><button class="btn mapbtn" data-a="maps">${ICON.map}<span>맵<small>LV.${nextLevel(t)}</small></span></button><button class="btn big start" data-a="play">${boss ? '보스 도전' : '게임 시작'}</button></div>
+      <nav class="dock">${ib('select', '공룡 선택', `<img src="${dinoThumb(p.dino)}" alt="">`)}${ib('dex', '공룡 도감', ICON.dex)}${ib('cards', '카드 보관함', ICON.cards, badge(mg))}</nav>`, acts);
+    else this.open('lobby', `<header><div class="brand"><b>공룡 배틀로얄</b><small>${p.title}</small></div><div class="r">${this.purse()}<button class="btn small" data-a="set" aria-label="설정">⚙️</button></div></header>
       <div class="lobbyL"><button class="mapbox" data-a="maps" style="${sky(nextLevel(t))}"><span>맵 LV.${nextLevel(t)}</span><b>${pl.def.icon} ${pl.name}</b><small>${boss ? '⚔️ 보스가 기다려요!' : `다음 테마까지 ${toNextTheme(t)}승`}</small>${bar(boss ? 1 : (t.lv % PER_THEME) / PER_THEME)}</button>
         <button class="infobox" data-a="dex"><span>📖 공룡 도감</span><b>${n} / 50종</b>${bar(n / 50, 'g')}${ex ? `<small>찾는 중: ${speciesById(ex).name} ${valueOf(p, ex)}/${NEED}</small>` : '<small>모든 공룡을 만났어요!</small>'}</button>
         <button class="infobox" data-a="cards"><span>🃏 카드 보관함</span><b>${cards}장${badge(mg)}</b><small>${mg ? `머지할 수 있는 공룡 ${mg}종` : '승리하면 카드 1장!'}</small></button></div>
       <div class="lobbyC"><button class="heroname" data-a="hero"><b>${s.name}</b> ${stars(o.star)}<small>숙련도 ${mastery(o.xp).name} · 우승 ${o.wins}번 · 최고 LV.${o.best}</small></button></div>
       <div class="lobbyR"><button class="btn" data-a="attend">📅 출석 보상${badge(canAttend(p))}</button><button class="btn" data-a="daily">🎯 미션${badge(dm)}</button><button class="btn" data-a="select">🦖 공룡 선택</button>${ONLINE ? '<button class="btn" data-a="friends">👫 친구와 함께</button>' : ''}</div>
       <footer><button class="btn modebtn" data-a="modes"><small>게임 모드</small>${MAPS.find(m => m.id === p.map)!.name}</button><button class="btn big start" data-a="play">${boss ? '⚔️ 보스 도전' : '게임 시작'}</button></footer>`,
-      { play: () => this.app.play(), friends: () => this.app.friends(), select: () => this.select(), modes: () => this.modes(), maps: () => this.maps(), dex: () => this.dex(), cards: () => this.cards(), set: () => this.settings(), hero: () => this.detail(p.dino), daily: () => this.missions('daily'), attend: () => this.attendance() });
+      acts);
     if ((late.cards ?? 0) + (late.wild ?? 0) > 0) this.note(`어제 못 받은 보상을 넣어 두었어요: 카드 ${late.cards}장, 만능 ${late.wild}장`);
     if (!p.tutorial) this.hello();
   }
+  /** 로비 공룡 밑의 짧은 한마디 */
+  private quip(s: Species, o: { games: number; wins: number; best: number }, boss: boolean) {
+    const l = [s.desc.replace(/ \(.*/, '')]; if (boss) return '보스가 콧김을 뿜으며 기다려요!';
+    l.push(!o.games ? '첫 경기를 앞두고 두근두근!' : !o.wins ? `${o.games}전 0승, 오늘은 다르다!` : o.wins / o.games >= 0.5 && o.games > 3 ? '이 구역 최고의 말썽꾼!' : `왕관 ${o.wins}개째 수집 중!`);
+    if (o.games) l.push(o.best >= 50 ? '신이 되어 본 공룡이에요' : o.best >= 30 ? '어른까지 커 본 몸이에요' : '아직 더 클 수 있어요!'); return pick(l);
+  }
   private hello() {
     save.tutorial = true; persist(); const s = speciesById(save.dino);
-    this.open('pop', `<div class="panel"><h2>첫 공룡을 만났어요!</h2><img class="bigimg" src="${dinoThumb(s.id)}" alt=""><p class="sub"><b>${s.name}</b></p><p class="note">먹이를 먹고 자라 마지막 한 마리가 되면 <b>공룡 카드</b>를 받아요. 같은 카드 2장을 다섯 번 합치면 새 공룡이 열려요. 부딪히면 레벨이 높은 쪽이 이기니 큰 공룡은 피하세요!</p><button class="btn big" data-a="ok">모험 시작</button></div>`, { ok: () => this.menu() });
+    this.open('pop', `<div class="panel"><h2>첫 공룡을 만났어요!</h2><img class="bigimg" src="${dinoThumb(s.id)}" alt=""><p class="sub"><b>${s.name}</b></p><p class="note">먹이를 먹고 자라 마지막 한 마리가 되면 <b>공룡 카드</b>를 받아요. 같은 카드 2장을 다섯 번 합치면 새 공룡이 열려요. 부딪히면 레벨이 높은 쪽이 이기니 큰 공룡은 피하세요. <b>빨간 선</b>을 넘으면 바로 탈락이에요!</p><button class="btn big" data-a="ok">모험 시작</button></div>`, { ok: () => this.menu() });
   }
   // ── 2. 공룡 선택 ──
   select() {
@@ -95,8 +115,14 @@ export class Screens {
   private meters(s: Species, star: number) { const t = statsOf(s, star, 2), m = (n: string, v: number, txt: string) => `<div class="meter"><span>${n}</span>${bar(v)}<small>${txt}</small></div>`; return m('스테미나', t.sta / 165, String(Math.round(t.sta))) + m('스킬 회복', (1.4 - t.cd) / 0.8, `${(SKILLS[s.id].cd * t.cd).toFixed(1)}초`) + m('숨 고르기', t.regen / 1.4, `${Math.round(t.regen * 100)}%`); }
   // ── 3. 게임 모드 ──
   modes() {
-    const draw = () => { const t = trackOf(save, save.map), b = bossReady(t); this.open('solid maps', `${this.top('게임 모드')}<div class="mapcards">${MAPS.map(m => { const q = trackOf(save, m.id); return `<button class="mapcard ${m.id === save.map ? 'on' : ''}" data-a="pick" data-v="${m.id}"><img src="${IMG[m.id]}" alt=""><div><h3>${m.name}</h3><p>${m.desc}</p><p class="tip">${m.tip}</p><p class="tip">맵 LV.${nextLevel(q)} ${placeOf(q).def.icon} ${placeOf(q).name}</p></div></button>`; }).join('')}</div><div class="two center">${b ? '<button class="btn" data-a="prac">연습 경기</button>' : ''}<button class="btn big" data-a="go">${b ? '⚔️ 보스 도전' : '이 모드로 시작'}</button></div>`,
-      { back: () => this.menu(), pick: v => { save.map = v as MapId; persist(); draw(); }, go: () => this.app.play(), prac: () => this.app.play(save.map, true) }); }; draw();
+    const draw = () => { const t = trackOf(save, save.map), b = bossReady(t); this.open('solid maps', `${this.top('게임 모드')}<div class="mapcards">${MAPS.map(m => { const q = trackOf(save, m.id); return `<button class="mapcard ${m.id === save.map ? 'on' : ''}" data-a="pick" data-v="${m.id}"><img src="${IMG[m.id]}" alt=""><div><h3>${m.name}</h3><p>${m.desc}</p><p class="tip">${m.tip}</p><p class="tip">맵 LV.${nextLevel(q)} ${placeOf(q).def.icon} ${placeOf(q).name}</p></div></button>`; }).join('')}</div><div class="two center">${ONLINE && this.mobile ? `<button class="btn frbtn" data-a="friends" aria-label="친구와 함께">${ICON.friends}</button>` : ''}${b ? '<button class="btn" data-a="prac">연습 경기</button>' : ''}<button class="btn big" data-a="go">${b ? '⚔️ 보스 도전' : '이 모드로 시작'}</button></div>`,
+      { back: () => this.menu(), friends: () => this.app.friends(), pick: v => { save.map = v as MapId; persist(); draw(); }, go: () => this.app.play(), prac: () => this.app.play(save.map, true) }); }; draw();
+  }
+  // ── 구매: 경기에서 모은 골드만 쓴다 (진짜 돈 결제 없음) ──
+  private shop() {
+    refresh(save); const left = shopLeft(save), g = META.shop.gold, can = Math.min(left, Math.floor(save.gold / g)), buy = (n: number) => { let k = 0; while (k < n && buyWild(save)) k++; persist(); if (k) { sfx('rare'); this.note(`만능 카드 ${k}장을 샀어요!`); } this.shop(); };
+    const item = (n: number, a: string) => `<button class="good" data-a="${a}" ${can >= n && n > 0 ? '' : 'disabled'}><span class="pic">${ICON.wild}<b>×${n || 1}</b></span><span class="price">${ICON.coin}${g * (n || 1)}</span></button>`;
+    this.open('solid shop', `${this.top('구매')}<div class="panel wide"><h2>만능 카드</h2><div class="goods">${item(1, 'one')}${item(Math.max(2, can), 'many')}</div><p class="sub">오늘 ${left}장 더 살 수 있어요</p><p class="note">만능 카드는 원하는 공룡 카드로 바꿔 쓸 수 있어요. 골드는 경기와 미션에서 모아요. 진짜 돈은 쓰지 않아요.</p><button class="btn" data-a="cards">카드 보관함 가기</button></div>`, { back: () => this.menu(), one: () => buy(1), many: () => buy(can), cards: () => this.cards() });
   }
   // ── 4. 카드 보관함 ──
   cards() {
@@ -203,7 +229,7 @@ export class Screens {
   pause() { this.open('pop', `<div class="panel"><h2>잠깐 멈춤</h2><button class="btn big" data-a="resume">계속하기</button>${this.app.coop ? '' : '<button class="btn" data-a="again">다시 시작</button>'}<button class="btn" data-a="quit">${this.app.coop ? '방 나가기' : '로비로'}</button></div>`, { resume: () => this.app.resume(), again: () => this.app.again(), quit: () => this.app.quit() }); }
   // ── 14·19. 경기 결과 · 보스 결과 ──
   result(w: World, watch: (() => void) | null, r: MatchReward | null) {
-    const p = w.player, win = w.winner === p, boss = w.boss, stat = (n: string, v: string | number) => `<div><span>${n}</span><b>${v}</b></div>`, why = win ? '' : p.killer ? `LV.${p.killerLv} ${p.killer.sp.name}에게 잡혔어요` : '안전구역 밖에서 쓰러졌어요';
+    const p = w.player, win = w.winner === p, boss = w.boss, stat = (n: string, v: string | number) => `<div><span>${n}</span><b>${v}</b></div>`, why = win ? '' : p.killer ? `LV.${p.killerLv} ${p.killer.sp.name}에게 잡혔어요` : '빨간 선을 넘어서 탈락했어요';
     if (win) this.app.show(p.sp.id, 'win', this.tall ? 0 : 0.22, this.tall ? 0.2 : 0, skinTier(p.level), TINTS[save.tint].color);
     const g = r?.gift, news = r ? [r.mapUp ? `🗺️ 맵 LV.${r.level} 달성!` : '', r.opened && !r.bossOpen ? `🎉 새 테마 ${placeAt(r.level + 1).def.icon} ${placeAt(r.level + 1).name} 해금!` : '', r.bossOpen && win && !boss ? '⚔️ 보스가 나타났어요!' : '', r.bossGift ? `🌏 LV.${r.level + 1} 새로운 여행 '${placeAt(r.level + 1).mood.name}' 해금!` : '', r.tint ? `🎨 꾸미기 색 '${TINTS[r.tint].name}' 획득!` : '', r.event ? '🎈 주말 이벤트 카드 +1' : '', ...r.titles.map(t => `🏅 칭호 '${t}'`)].filter(Boolean) : [];
     const sum = (k: 'wild' | 'gold') => (g?.[k] ?? 0) + (r?.themeGift?.[k] ?? 0) + (r?.bossGift?.[k] ?? 0), all: Gift = { list: [...(g?.list ?? []), ...(r?.themeGift?.list ?? []), ...(r?.bossGift?.list ?? [])], wild: sum('wild'), gold: sum('gold') }, canM = mergeables(save).length;

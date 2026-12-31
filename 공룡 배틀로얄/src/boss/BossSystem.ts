@@ -1,4 +1,3 @@
-import { CFG } from '../game/GameConfig';
 import { angDiff, clamp, rand } from '../core/util';
 import type { Dino } from '../game/GameState';
 import type { World } from '../game/World';
@@ -37,7 +36,7 @@ export class BossSystem {
       const tx = q.x + q.vx * 0.25, tz = q.z + q.vz * 0.25; let a = Math.atan2(tx - b.x, tz - b.z); if (!strong) { a += Math.PI; const c = Math.hypot(b.x, b.z); if (c > this.w.zone.r * 0.6) a += clamp(angDiff(a, Math.atan2(-b.x, -b.z)), -1.5, 1.5); }
       const k = strong ? 1 : 0.8; b.inX = Math.sin(a) * k; b.inZ = Math.cos(a) * k; b.run = strong && l > 9;
     } else if (this.phase === 'aim') b.yaw += clamp(angDiff(b.yaw, this.dir), -6 * dt, 6 * dt);
-    if (Math.hypot(b.x, b.z) > this.w.zone.r - 1.5) { const c = Math.hypot(b.x, b.z); b.inX = -b.x / c; b.inZ = -b.z / c; b.hp = CFG.hp; } // 보스는 구역 밖에서 쓰러지지 않는다
+    if (Math.hypot(b.x, b.z) > this.w.zone.r - 1.5) { const c = Math.hypot(b.x, b.z); b.inX = -b.x / c; b.inZ = -b.z / c; } // 보스는 빨간 선에 탈락하지 않는다
     b.brain.stuckT = rand(1, 2);
   }
 }

@@ -28,7 +28,7 @@ async function boot() {
 
   const size = () => {
     const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, save.set.quality === 'high' ? 1.75 : 1.1);
-    renderer.setPixelRatio(pr); renderer.setSize(w, h, false); show.resize(w, h); battle?.resize(w, h, Math.min(2, devicePixelRatio || 1));
+    renderer.setPixelRatio(pr); renderer.setSize(w, h, false); show.resize(w, h); battle?.resize(w, h, Math.min(2, devicePixelRatio || 1)); screens.relayout();
   };
   const end = () => { battle?.dispose(); battle = null; stage = true; };
   /** 경기 하나의 보상은 한 번만 */

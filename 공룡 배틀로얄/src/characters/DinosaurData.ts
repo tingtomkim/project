@@ -2,7 +2,7 @@
 export type Diet = 'carn' | 'herb';
 export type Plan = 'theropod' | 'quad' | 'sauropod' | 'ornitho';
 export type Rarity = 'common' | 'rare' | 'epic' | 'legend';
-/** 별 2개부터 자라는 특성: 속도 · 회전 · 물길 · 줍기 범위 · 구역 버티기 · 밀림 저항 · 숨 고르기 · 눈에 덜 띄기 */
+/** 별 2개부터 자라는 특성: 속도 · 회전 · 물길 · 줍기 범위 · 오래 달리기 · 밀림 저항 · 숨 고르기 · 눈에 덜 띄기 */
 export type Trait = 'swift' | 'turn' | 'swim' | 'reach' | 'endure' | 'solid' | 'breath' | 'sly';
 /** 신 공룡(LV50)의 궁극 생존 패시브 */
 export type Ult = 'instinct' | 'sense' | 'lungs' | 'glide' | 'haste' | 'sure' | 'calm' | 'nose';
@@ -77,10 +77,10 @@ export const DIET_NAME: Record<Diet, string> = { carn: '육식', herb: '초식' 
 export const RARITY: Record<Rarity, { name: string; weight: number; css: string }> = {
   common: { name: '일반', weight: 1, css: '#7fae6a' }, rare: { name: '희귀', weight: 0.9, css: '#3f9ad6' }, epic: { name: '영웅', weight: 0.8, css: '#a55fd8' }, legend: { name: '전설', weight: 0.7, css: '#f0a31a' },
 };
-export const TRAIT: Record<Trait, string> = { swift: '달리기 속도', turn: '방향 전환', swim: '물길 이동', reach: '먹이 줍는 범위', endure: '구역 밖 버티기', solid: '밀림 저항', breath: '스테미나 회복', sly: '눈에 덜 띄기' };
+export const TRAIT: Record<Trait, string> = { swift: '달리기 속도', turn: '방향 전환', swim: '물길 이동', reach: '먹이 줍는 범위', endure: '오래 달리기', solid: '밀림 저항', breath: '스테미나 회복', sly: '눈에 덜 띄기' };
 export const ULT: Record<Ult, { name: string; desc: string }> = {
   instinct: { name: '생존 본능', desc: '경기마다 한 번, 질 뻔한 충돌을 옆으로 튕겨 피해요' }, sense: { name: '위험 감지', desc: '나보다 강한 공룡의 방향이 멀리서도 보여요' },
-  lungs: { name: '무한 폐활량', desc: '달릴 때 스테미나가 40% 덜 줄어요' }, glide: { name: '안식처의 바람', desc: '안전구역 밖에서 안쪽으로 12% 빨라져요' },
+  lungs: { name: '무한 폐활량', desc: '달릴 때 스테미나가 40% 덜 줄어요' }, glide: { name: '안식처의 바람', desc: '빨간 선 가까이에서 안쪽으로 달리면 12% 빨라져요' },
   haste: { name: '빠른 회복', desc: '스킬 쿨타임이 25% 빨리 돌아요' }, sure: { name: '거침없는 발', desc: '물·진흙·독액에도 느려지지 않아요' },
   calm: { name: '흔들림 없는 몸', desc: '밀려남·미끄러짐·기절이 크게 줄어요' }, nose: { name: '황금 후각', desc: '먹이를 줍는 범위가 넓어져요' },
 };

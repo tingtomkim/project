@@ -42,7 +42,12 @@ for (const diet of ['carn', 'herb'] as const) { let good = true; for (let k = 0;
 { const z = lab().zone; let good = true; for (const [t, k] of STAGES.slice(1)) { while (z.t < t) z.update(DT); good &&= Math.abs(z.r / CFG.mapR - k) < 0.005; } ok('안전구역 60/120/180/240/300초 크기', good); while (z.t < 340) z.update(DT); ok('연장전에는 완전히 닫힘', z.r === 0); }
 {
   const w = lab(), [, a, b] = w.dinos; w.dinos.forEach(d => { d.x *= 0.4; d.z *= 0.4; }); const far = () => { w.zone.t = 200; a.x = 60; a.z = 0; b.x = -60; b.z = 0; b.level = 30; freeze(w); w.step(DT); };
-  for (let i = 0; i < 60; i++) far(); ok('구역 밖 피해는 레벨과 무관', a.hp < 97 && Math.abs((100 - a.hp) / a.st.zone - (100 - b.hp) / b.st.zone) < 0.3, a.hp.toFixed(1)); for (let i = 0; i < 800; i++) far(); ok('오래 있으면 탈락', !a.alive && !b.alive);
+  far(); ok('빨간 선을 넘으면 레벨과 상관없이 바로 탈락', !a.alive && !b.alive && w.drain().filter(e => e.t === 'kill' && e.cause === 'zone').length === 2);
+  const q = lab(), p = q.player, R = q.zone.r; p.x = R - 0.2; p.z = 0; q.step(DT); ok('선 안쪽이면 괜찮음', p.alive); q.knock(p, 0, 0, 40); for (let i = 0; i < 40; i++) q.step(DT); ok('밀려서는 선을 넘지 않음', p.alive && Math.hypot(p.x, p.z) <= q.zone.r);
+  p.inX = 1; p.inZ = 0; let n = 0; while (p.alive && n++ < 60) q.step(DT); ok('스스로 걸어 넘으면 바로 탈락', !p.alive, n);
+  const v = lab(), c = v.player; c.level = 40; v.step(DT); v.skills.apply(c, ['ward', 2]); c.x = 57.9; c.z = 0; c.inX = 1; for (let i = 0; i < 60; i++) v.step(DT); const safe = c.alive && c.outside; for (let i = 0; i < 90; i++) v.step(DT); ok('버티기 스킬은 정해진 시간만', safe && !c.alive);
+  const k = new World('kids', 'trex', 'normal'), h = k.player; h.x = 40; h.z = 0; k.step(DT); ok('유아용: 선을 넘으면 하트 1개를 잃고 가운데로', h.alive && h.hearts === 2 && Math.hypot(h.x, h.z) < 1);
+  const f = lab(); f.zone.t = 200; f.dinos.forEach(d => { d.x *= 0.3; d.z *= 0.3; }); f.step(DT); for (let i = 0; i < 30; i++) f.food.spawn('carn'); f.step(DT); ok('먹이는 선 안쪽에만', f.food.list.length > 10 && f.food.list.every(o => f.zone.inside(o.x, o.z)));
 }
 {
   const w = lab('special'), d = w.player; w.hazards.list = []; d.x = d.z = 0; (w.hazards as any).next = 1e9; (w.hazards as any).boltT = 1e9; (w.hazards as any).goldT = 1e9;
@@ -70,7 +75,7 @@ const quiet = (w: World) => { w.dinos.forEach(d => { d.level = 1; }); };
     const w = new World('basic', s.id, 'normal'), p = w.player; w.map.solids = []; w.map.waters = []; w.food.list = []; w.food.update = () => {}; w.dinos.forEach((d, i) => { const a = i / 19 * 6.283; d.x = Math.sin(a) * 11; d.z = Math.cos(a) * 11; d.brain.timer = 1e9; d.brain.gx = d.x; d.brain.gz = d.z; d.brain.stuckT = 1e9; d.level = 45; }); p.x = p.z = 0; p.level = 40; p.sta = 40;
     w.step(DT); w.drain(); const pos = w.dinos.map(d => [d.x, d.z]); p.wantSkill = true; w.step(DT); const ev = w.drain().filter(e => !(e.t === 'skill' && e.d === p)); if (p.skills !== 1) bad.push(s.id + ':미발동');
     const acted = Object.values(p.buf).some(v => typeof v === 'number' && v > 0) || w.skills.patches.length + w.skills.decoys.length + w.skills.walls.length + w.food.list.length > 0 || ev.length > 0 || p.sta > 41 || w.dinos.some((d, i) => Math.hypot(d.x - pos[i][0], d.z - pos[i][1]) > 0.05); if (!acted) none.push(s.id);
-    for (let i = 0; i < 90; i++) { w.dinos.forEach(d => { d.level = 40; }); w.step(DT); } if (w.alive.length !== 20 || w.dinos.some(d => d.hp < CFG.hp)) bad.push(s.id + ':피해 ' + w.alive.length + ' ' + (p.killer?.sp.id ?? ''));
+    for (let i = 0; i < 90; i++) { w.dinos.forEach(d => { d.level = 40; }); w.step(DT); } if (w.alive.length !== 20) bad.push(s.id + ':피해 ' + w.alive.length + ' ' + (p.killer?.sp.id ?? ''));
   }
   ok('고유 스킬 50개 모두 발동, 피해·탈락 없음', !bad.length && !none.length, [...bad, ...none.map(x => x + ':효과없음')]);
 }
@@ -102,7 +107,7 @@ for (const map of ['kids', 'basic', 'special'] as const) {
       w.step(DT);
       for (const e of w.drain()) if (e.t === 'kill') { if (e.cause === 'zone') zd++; else if (e.a!.level <= e.b.level) bad++; }
       for (const d of w.alive) {
-        if (!Number.isFinite(d.x + d.z + d.y) || Math.hypot(d.x, d.z) > CFG.mapR + 0.1) bad++;
+        if (!Number.isFinite(d.x + d.z + d.y) || Math.hypot(d.x, d.z) > CFG.mapR + 2.1) bad++;
         const q = last[d.id]; if (Math.hypot(d.x - q.x, d.z - q.z) > 0.7) { q.x = d.x; q.z = d.z; q.t = w.time; } else if (w.time - q.t > 5 && w.zone.r > 12) { stuck++; q.t = w.time; }
       }
       if (mark < 5 && w.time >= [30, 60, 120, 180, 240][mark]) { at[mark] += w.alive.length; lead[mark] += w.ranking()[0].level; mark++; }

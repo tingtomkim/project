@@ -78,7 +78,7 @@ export class MapLayout {
   /** 장애물과 맵 밖에서 밀어낸 좌표 */
   push(x: number, z: number, r: number) {
     if (r > 0) for (const q of this.solids) { const dx = x - q.x, dz = z - q.z, m = q.r + r, d2 = dx * dx + dz * dz; if (d2 < m * m) { const d = Math.sqrt(d2) || 0.01; x = q.x + dx / d * m; z = q.z + dz / d * m; } }
-    const l = Math.hypot(x, z), R = CFG.mapR - 0.5; if (l > R) { x *= R / l; z *= R / l; }
+    const l = Math.hypot(x, z), R = CFG.mapR + 2; /* 벽은 빨간 선 바깥에: 선을 넘을 수 있어야 한다 */ if (l > R) { x *= R / l; z *= R / l; }
     return { x, z };
   }
   height(x: number, z: number) { let y = 0; for (const h of this.hills) { const d2 = ((x - h.x) ** 2 + (z - h.z) ** 2) / (h.r * h.r); if (d2 < 1) y += h.h * (1 - d2) ** 2; } return y; }

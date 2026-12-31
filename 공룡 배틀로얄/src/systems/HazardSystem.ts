@@ -114,7 +114,7 @@ export class HazardSystem {
           if (Math.hypot(d.x - px, d.z - pz) < 1.1 && d.trapCd <= 0) { d.trapCd = 0.7; this.knock(d, px, pz, 15); this.w.emit({ t: 'log', d }); } break;
         }
         case 'mud': if (l < h.r && !hasUlt(d, 'sure')) d.slow = Math.min(d.slow, 0.5); break;
-        case 'wind': if (l < h.r) { d.x += Math.sin(h.dir) * 4.5 * dt; d.z += Math.cos(h.dir) * 4.5 * dt; } break;
+        case 'wind': if (l < h.r) { d.x += Math.sin(h.dir) * 4.5 * dt; d.z += Math.cos(h.dir) * 4.5 * dt; if (!d.outside && !this.w.zone.inside(d.x, d.z)) this.w.hold(d); } break;
         case 'box': if (l < h.r + 0.9 && h.t <= 0) { h.t = 22; this.w.emit({ t: 'box', x: h.x, z: h.z }); this.w.food.scatter(d.sp.diet, h.x, h.z, 3); if (h.life < 1e6) h.life = 0; } break;
       }
     }

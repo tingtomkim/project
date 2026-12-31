@@ -3,8 +3,7 @@ export const CFG = {
   total: 20, mapR: 58,  // 참가 공룡 수, 맵 반지름 (맵별 값은 아래 MAP_RULE)
   runMul: 1.42,         // 달리기 배속
   staDrain: 26, staRegen: 15,
-  grabR: 4, grabCd: 3,  // E: 주변 먹이 획득
-  hp: 100, zoneDmg: 9, hpRegen: 2.5, // 구역 밖에서 버티는 시간(체력이 아님). 충돌에는 쓰지 않는다
+  grabR: 4, grabCd: 3,  // 주변 먹이 자동 줍기
   bumpLock: 0.9,        // 같은 레벨 재충돌 방지 시간
   dropMin: 2, dropMax: 5,
   foodMax: 75, foodMin: 14, foodEvery: 1.3, // 식성별 안전구역 안 먹이 수, 생성 간격
@@ -21,11 +20,11 @@ export const OVERTIME = { wait: 8, shrink: 20 }; // 300초 뒤에도 안 끝나�
 export type MapId = 'kids' | 'basic' | 'special' | 'boss';
 export const MODES: MapId[] = ['kids', 'basic', 'special'];
 /** 맵마다 다른 규칙: 경기를 시작할 때 CFG 에 덮어쓴다 */
-export const MAP_RULE: Record<MapId, Pick<typeof CFG, 'total' | 'mapR' | 'finalAt' | 'zoneDmg' | 'foodMax' | 'foodMin'>> = {
-  kids: { total: 7, mapR: 36, finalAt: 2, zoneDmg: 3, foodMax: 45, foodMin: 14 },
-  basic: { total: 20, mapR: 58, finalAt: 5, zoneDmg: 9, foodMax: 75, foodMin: 14 },
-  special: { total: 20, mapR: 58, finalAt: 5, zoneDmg: 9, foodMax: 75, foodMin: 14 },
-  boss: { total: 2, mapR: 30, finalAt: 0, zoneDmg: 9, foodMax: 34, foodMin: 12 },
+export const MAP_RULE: Record<MapId, Pick<typeof CFG, 'total' | 'mapR' | 'finalAt' | 'foodMax' | 'foodMin'>> = {
+  kids: { total: 7, mapR: 36, finalAt: 2, foodMax: 45, foodMin: 14 },
+  basic: { total: 20, mapR: 58, finalAt: 5, foodMax: 75, foodMin: 14 },
+  special: { total: 20, mapR: 58, finalAt: 5, foodMax: 75, foodMin: 14 },
+  boss: { total: 2, mapR: 30, finalAt: 0, foodMax: 34, foodMin: 12 },
 };
 /** 유아용 맵: AI 는 느리고, 플레이어를 쫓지 않고, 먹이를 천천히 먹는다. 플레이어는 하트 3개 */
 export const KIDS = { ai: { think: 3, speed: 0.72, hunt: 0 }, eatEvery: 2.6, hearts: 3, speed: 1.1, safe: 2.5 };
@@ -33,8 +32,8 @@ export type Difficulty = 'easy' | 'normal' | 'hard';
 /** AI 반응 시간·속도·플레이어 추적 거리 배율 (승패 규칙은 항상 같다) */
 export const DIFF: Record<Difficulty, { name: string; think: number; speed: number; hunt: number }> = {
   easy: { name: '쉬움', think: 2.2, speed: 0.9, hunt: 0.65 },
-  normal: { name: '보통', think: 1.2, speed: 0.97, hunt: 1 },
-  hard: { name: '어려움', think: 0.7, speed: 1, hunt: 1.25 },
+  normal: { name: '보통', think: 1.5, speed: 0.945, hunt: 0.9 },
+  hard: { name: '어려움', think: 0.95, speed: 0.975, hunt: 1.15 },
 };
 /** 레벨별 몸 크기 배율 (커지지만 끝없이 커지지는 않는다) */
 export const growth = (lv: number) => 0.7 + 1.6 * (1 - Math.exp(-(lv - 1) / 16));

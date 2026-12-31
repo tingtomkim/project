@@ -8,7 +8,7 @@ import { TAU, angDiff, clamp, damp, pick, rand } from '../core/util';
 import { speciesById } from '../characters/DinosaurData';
 import { nameTag } from '../net/nametag';
 import { EffectSystem } from '../effects/EffectSystem';
-import { CFG, bodyR, growth, type Difficulty, type MapId } from '../game/GameConfig';
+import { bodyR, growth, type Difficulty, type MapId } from '../game/GameConfig';
 import type { Dino, Ev, Food } from '../game/GameState';
 import { World } from '../game/World';
 import { FOODS } from '../items/FoodData';
@@ -82,7 +82,7 @@ export class BattleScene {
     for (const f of FOODS) { const m = new THREE.InstancedMesh(foodGeo(f.id), sharedMat, 90); m.frustumCulled = false; m.castShadow = true; m.count = 0; this.scene.add(m); this.foods.set(f.id, m); }
     const dg = new THREE.PlaneGeometry(1, 1); dg.rotateX(-Math.PI / 2); this.discs = new THREE.InstancedMesh(dg, new THREE.MeshBasicMaterial({ map: glow(), transparent: true, depthWrite: false }), 260); this.discs.frustumCulled = false; this.scene.add(this.discs);
     const rg = new THREE.RingGeometry(0.86, 1, 40); rg.rotateX(-Math.PI / 2); this.ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: 0.85, depthWrite: false })); this.scene.add(this.ring);
-    this.input = new Input(c => { if (c === 'KeyM') this.hud.toggleMap(); if ((c === 'Escape' || c === 'KeyP') && !this.ended) this.cb.pause(); });
+    this.input = new Input(c => { if ((c === 'Escape' || c === 'KeyP') && !this.ended) this.cb.pause(); });
     this.hud = new GameHUD(ui, this, this.input, () => this.cb.pause());
     this.cx = w.player.x; this.cz = w.player.z; bgm(opt.boss ? 'final' : opt.song ?? opt.map); if (opt.boss) this.ready = 5.2;
   }
@@ -102,7 +102,7 @@ export class BattleScene {
       if (this.input.take('Space')) { if (p.level < UNLOCK.skill1) this.hud.toast(`순간 가속은 LV.${UNLOCK.skill1}부터!`); else p.wantDash = true; }
       if (this.input.take('KeyQ')) { if (p.level < UNLOCK.skill2) this.hud.toast(`고유 스킬은 LV.${UNLOCK.skill2}부터!`); else p.wantSkill = true; }
       if (this.input.take('KeyF')) p.wantItem = true;
-      if (this.input.take('KeyE') || ((this.input.touch || w.kids) && p.grabCd <= 0)) p.wantGrab = true; // 모바일·유아용 맵은 자동 획득
+      if (p.grabCd <= 0) p.wantGrab = true; // 주변 먹이는 자동으로 줍는다
       this.acc = Math.min(this.acc + dt, STEP * 4);
       while (this.acc >= STEP) { this.acc -= STEP; w.step(STEP); }
       if (!p.alive) { p.wantDash = p.wantGrab = false; }
@@ -113,7 +113,7 @@ export class BattleScene {
     this.updateFoods(dt); this.hz.update(dt); this.sv.update(dt); this.updateBolts(dt); this.fx.update(dt);
     if (w.over) this.celebrate(dt);
     this.updateCamera(dt); this.map.update(dt, w.zone, this.cx, this.cz, this.zoom);
-    if (p.alive && p.outside && !w.over) { if ((this.warnT -= dt) <= 0) { this.warnT = 0.9; sfx('warn'); } } else this.warnT = 0;
+    if (this.ready <= 0 && this.edge < 2.2) { if ((this.warnT -= dt) <= 0) { this.warnT = 0.9; sfx('warn'); } } else this.warnT = 0;
     this.ring.visible = p.alive; if (p.alive) { const s = bodyR(p.level) * 1.25 + Math.sin(this.time * 4) * 0.06; this.ring.position.set(p.x, w.map.height(p.x, p.z) + 0.12, p.z); this.ring.scale.set(s, 1, s); }
     this.hud.update(dt); this.overlay();
   }
@@ -162,11 +162,13 @@ export class BattleScene {
       case 'box': if (this.near(e, 26)) { sfx('pop'); fx.burst(e.x, 1, e.z, [0xff5a5a, 0xc98a45, 0xffd23a], 18, 'chip', 8, 0.3); } break;
       case 'event': this.hud.banner(e.name, 'event', 2600); sfx('event'); break;
       case 'heart': if (e.d === p) { sfx('down'); fx.shake(0.6); this.view(p).anim.hit = 1; fx.burst(p.x, 2, p.z, [0xff5a7a, 0xffffff], 20, 'star', 8, 0.3); this.hud.banner(`괜찮아! 하트 ${p.hearts}개 남았어`, 'shrink', 2000); } break;
-      case 'shrink': this.hud.banner('안전구역이 줄어들어요!', 'shrink', 2200); sfx('warn'); break;
+      case 'shrink': this.hud.banner('빨간 선이 좁혀 와요!', 'shrink', 2200); sfx('warn'); break;
       case 'final': if (!w.over) { this.hud.banner('FINAL BATTLE', 'final', 3200); this.hud.final(); sfx('final'); bgm('final'); } break;
       case 'win': this.focus = e.d; this.endT = 0; this.hud.banner(e.d === p ? 'SURVIVOR WINNER!' : `${e.d.sp.name} 우승!`, 'win', 4000); sfx('win'); sfx('roar'); bgm('menu'); break;
     }
   }
+  /** 내 공룡에서 빨간 선까지 남은 거리 */
+  get edge() { const w = this.world, p = w.player; return !p.alive || w.over ? 1e9 : w.zone.r - Math.hypot(p.x, p.z); }
   private gone = false; private fw = 0;
   /** 우승 세리머니: 폭죽과 별 */
   private celebrate(dt: number) {
@@ -216,13 +218,12 @@ export class BattleScene {
       if (!q.on) { if (p.alive && this.ready <= 0 && threats.includes(d)) this.arrow(d.x, d.z, '#ff3b4e', `LV.${d.level}`); continue; }
       const me = d === p, col = me ? '#ffe14a' : !p.alive || d.level === p.level ? '#ffffff' : d.level > p.level ? '#ff6b6b' : '#8dff7a', size = (18 + Math.min(d.level, 25) * 0.5 + (me ? 4 : 0)) * k * (1 + Math.sin(v.pop * Math.PI) * 0.7), y = Math.max(30, q.y);
       this.text(`LV.${d.level}`, q.x, y, size, col); if (me || this.w >= 700) this.text(d.big > 1 ? d.sp.name : `${SKINS[v.model.tier].name} ${d.sp.name}`, q.x, y - size * 0.5 - 9 * k, 13 * k, SKINS[v.model.tier].css || '#fff8e6');
-      if (d.hp < CFG.hp - 1) { const bw = 46 * k; c.fillStyle = '#10262b'; c.fillRect(q.x - bw / 2 - 2, y + size * 0.55, bw + 4, 9); c.fillStyle = d.hp > 40 ? '#6fe06a' : '#ff4a4a'; c.fillRect(q.x - bw / 2, y + size * 0.55 + 2, bw * d.hp / CFG.hp, 5); }
     }
     if (p.alive && this.ready <= 0 && !w.over) { // 가까운 먹이가 화면에 없으면 방향 안내
       let best: Food | null = null, bl = 1e9, seen = false;
       for (const f of w.food.list) if (edible(f, p) && w.zone.inside(f.x, f.z)) { const l = Math.hypot(f.x - p.x, f.z - p.z); if (l < bl) { bl = l; best = f; } if (l < 24 && this.project(f.x, 0.5, f.z).on) seen = true; }
       if (best && !seen) this.arrow(best.x, best.z, '#ffe14a', '먹이', 0.7);
-      if (p.outside) this.arrow(0, 0, '#35d6ff', '안전구역', 0.7);
+      if (p.outside) this.arrow(0, 0, '#35d6ff', '안쪽으로!', 0.7);
     }
     for (const t of this.fx.texts) { const q = this.project(t.x, t.y, t.z); c.globalAlpha = clamp((0.95 - t.t) * 3, 0, 1); this.text(t.s, q.x, q.y - t.t * 50 - 26, t.size * k * (1 + Math.max(0, 0.25 - t.t) * 2), t.color); c.globalAlpha = 1; }
   }

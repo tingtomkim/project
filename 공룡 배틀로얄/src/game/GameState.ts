@@ -4,7 +4,6 @@ import type { Brain } from '../ai/AIController';
 import { statsOf, type Stats } from '../characters/DinosaurStats';
 import type { ItemId } from '../items/PowerItems';
 import type { Buffs } from '../skills/SkillSystem';
-import { CFG } from './GameConfig';
 
 export interface Dino {
   id: number; sp: Species; isPlayer: boolean; brain: Brain;
@@ -12,7 +11,7 @@ export interface Dino {
   kx: number; kz: number;                 // 밀려나는 속도
   inX: number; inZ: number; run: boolean; // 조작 입력
   wantDash: boolean; wantGrab: boolean; moving: number; running: boolean;
-  level: number; ate: number; kills: number; hp: number; sta: number; tired: boolean; speedMul: number;
+  level: number; ate: number; kills: number; sta: number; tired: boolean; speedMul: number;
   alive: boolean; rank: number; diedAt: number; killer: Dino | null; killerLv: number; outside: boolean;
   hearts: number; safeT: number; eatAt: number; // 유아용 맵: 하트, 무적 시간, 다음에 먹을 수 있는 시각(AI)
   star: number; stage: number; power: number; st: Stats; buf: Buffs; instinct: boolean; big: number; noEat: boolean; // 별, 성장 단계, 개체 차이, 능력치, 스킬 효과, 본능 사용 여부, 보스 크기
@@ -33,6 +32,6 @@ export type Ev =
 
 export const newDino = (id: number, sp: Species, isPlayer: boolean, brain: Brain, x: number, z: number, star = 1, power = 0): Dino => ({
   id, sp, isPlayer, brain, x, z, y: 0, vx: 0, vz: 0, vy: 0, yaw: Math.atan2(-x, -z), kx: 0, kz: 0, inX: 0, inZ: 0, run: false, wantDash: false, wantGrab: false, moving: 0, running: false,
-  level: 1, ate: 0, kills: 0, hp: CFG.hp, sta: 100, star, power, stage: 0, st: statsOf(sp, star, 0, power), buf: {}, instinct: false, big: 1, noEat: false, wantSkill: false, skillCd: 0, skillMax: 1, dashMax: 1, skills: 0, wantItem: false, item: null, itemUsed: 0, tired: false, speedMul: 1, alive: true, rank: 0, diedAt: 0, killer: null, killerLv: 0, outside: false, hearts: 1, safeT: 0, eatAt: 0,
+  level: 1, ate: 0, kills: 0, sta: 100, star, power, stage: 0, st: statsOf(sp, star, 0, power), buf: {}, instinct: false, big: 1, noEat: false, wantSkill: false, skillCd: 0, skillMax: 1, dashMax: 1, skills: 0, wantItem: false, item: null, itemUsed: 0, tired: false, speedMul: 1, alive: true, rank: 0, diedAt: 0, killer: null, killerLv: 0, outside: false, hearts: 1, safeT: 0, eatAt: 0,
   dashT: 0, dashCd: 0, dashX: 0, dashZ: 0, grabCd: 0, stunT: 0, slipT: 0, slow: 1, trapCd: 0, combo: 0, comboT: 0, streak: 0, streakT: 0,
 });

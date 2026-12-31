@@ -47,20 +47,18 @@ const PROP: Record<PropKind, (g: Geo, t: Theme, v: number) => void> = {
   barrel: (g, _, v) => { const c = v ? 0xc97a3a : 0x4a8fc0; g.cyl(0.5, 0.5, 1.2, c, 0, 0.6, 0, 0, 0, 0, 12).cyl(0.53, 0.53, 0.12, 0x3a3f48, 0, 0.3, 0, 0, 0, 0, 12).cyl(0.53, 0.53, 0.12, 0x3a3f48, 0, 0.9, 0, 0, 0, 0, 12).cyl(0.42, 0.42, 0.06, shade(c, 0.3), 0, 1.22, 0, 0, 0, 0, 12); },
   lolly: (g, _, v) => { const c = v ? 0xff7fb5 : 0x6fd0ff; g.cyl(0.14, 0.14, 2.6, 0xffffff, 0, 1.3).cyl(1, 1, 0.45, c, 0, 3, 0, Math.PI / 2, 0, 0, 20).cyl(0.7, 0.7, 0.5, 0xffffff, 0, 3, 0, Math.PI / 2, 0, 0, 20).cyl(0.42, 0.42, 0.55, c, 0, 3, 0, Math.PI / 2, 0, 0, 20); },
 };
-/** 바닥 셰이더에 안전구역 원 · 다음 구역 점선 · 붉은 위험지역을 그린다 */
-const uZone = { r: { value: 66 }, n: { value: 50 }, t: { value: 0 } };
+/** 바닥 셰이더에 빨간 선 · 붉은 위험지역을 그린다 */
+const uZone = { r: { value: 66 }, t: { value: 0 } };
 function zoned<T extends THREE.Material>(m: T, rings = true): T {
   m.customProgramCacheKey = () => 'zone' + rings;
   m.onBeforeCompile = sh => {
-    sh.uniforms.uR = uZone.r; sh.uniforms.uN = uZone.n; sh.uniforms.uT = uZone.t;
+    sh.uniforms.uR = uZone.r; sh.uniforms.uT = uZone.t;
     sh.vertexShader = 'varying vec2 vZ;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vec4 zw=vec4(transformed,1.);\n#ifdef USE_INSTANCING\n zw=instanceMatrix*zw;\n#endif\n vZ=(modelMatrix*zw).xz;');
-    sh.fragmentShader = 'varying vec2 vZ; uniform float uR,uN,uT;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
+    sh.fragmentShader = 'varying vec2 vZ; uniform float uR,uT;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
       float zd=length(vZ); float o=smoothstep(uR-.2,uR+.2,zd);
       gl_FragColor.rgb=mix(gl_FragColor.rgb, gl_FragColor.rgb*vec3(.75,.22,.2)+vec3(.22,.01,.02), o*.8);
       ${rings ? `float ar=fract((vZ.x+vZ.y)*.16-uT*.4); gl_FragColor.rgb+=vec3(.12,.0,.0)*o*step(.5,ar);
-      float dash=step(.45,fract(atan(vZ.x,vZ.y)*max(4.,floor(uN*.5))/3.14159));
-      gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.),(1.-smoothstep(.16,.3,abs(zd-uN)))*dash*step(uN,uR-.5)*.85);
-      gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.1,.85,1.),1.-smoothstep(.22,.4,abs(zd-uR)));` : ''}`);
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.08,.12),1.-smoothstep(.3,.46,abs(zd-uR)));` : ''}`);
   };
   return m;
 }
@@ -77,7 +75,7 @@ export class MapView {
     const sun = this.sun; sun.castShadow = !low; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.05;
     scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, 1.5 * th.light), sun, sun.target); this.rain(th.weather, low);
     this.ground(th); this.water(); this.props(th);
-    this.wallMat = new THREE.MeshBasicMaterial({ map: wallTex(), color: 0x35d6ff, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, fog: false });
+    this.wallMat = new THREE.MeshBasicMaterial({ map: wallTex(), color: 0xff2f45, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, fog: false });
     this.wall = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(1, 1, 5, 96, 1, true)), this.wallMat); this.wall.position.y = 2.4; scene.add(this.wall);
     const wing = this.keep(new THREE.CircleGeometry(0.18, 8)); wing.translate(0.17, 0, 0);
     for (let i = 0; i < (low ? 0 : 16); i++) { const m = new THREE.MeshBasicMaterial({ color: pick([0xffd93a, 0xff8fc0, 0x7fd0ff, 0xffffff]), side: THREE.DoubleSide }), g = new THREE.Group(), a = new THREE.Mesh(wing, m), b = new THREE.Mesh(wing, m); g.add(a, b); scene.add(g); this.flies.push({ g, a, b, x: rand(-40, 40), z: rand(-40, 40), ph: rand(0, TAU) }); }
@@ -126,8 +124,8 @@ export class MapView {
   }
   update(dt: number, zone: SafeZone, cx: number, cz: number, zoom: number) {
     this.fall(dt, cx, cz);
-    this.t += dt; uZone.r.value = zone.r; uZone.n.value = zone.nextR; uZone.t.value = this.t;
-    this.wall.scale.set(Math.max(0.01, zone.r), 1, Math.max(0.01, zone.r)); this.wallMat.opacity = 0.32 + Math.sin(this.t * 3) * 0.08; this.wallMat.color.setHex(zone.shrinking ? 0xff5a5a : 0x35d6ff);
+    this.t += dt; uZone.r.value = zone.r; uZone.t.value = this.t;
+    this.wall.scale.set(Math.max(0.01, zone.r), 1, Math.max(0.01, zone.r)); this.wallMat.opacity = (zone.shrinking ? 0.5 : 0.34) + Math.sin(this.t * (zone.shrinking ? 8 : 3)) * 0.1;
     const s = 25 * zoom, c = this.sun.shadow.camera; if (Math.abs(c.right - s) > 1.5) { c.left = c.bottom = -s; c.right = c.top = s; c.near = 1; c.far = 110; c.updateProjectionMatrix(); }
     this.sun.position.set(cx + 16, 40, cz + 10); this.sun.target.position.set(cx, 0, cz - 2);
     for (const f of this.flies) { const t = this.t + f.ph; f.g.position.set(f.x + Math.sin(t * 0.6) * 4, 1.5 + Math.sin(t * 2.3) * 0.5, f.z + Math.cos(t * 0.47) * 4); f.g.rotation.set(-1.1, t * 0.6, 0); const w = Math.sin(t * 16) * 1.1; f.a.rotation.y = w; f.b.rotation.y = Math.PI - w; }
