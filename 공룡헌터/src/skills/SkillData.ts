@@ -1,3 +1,4 @@
+import { WORLD1 } from '../config/edition';
 import { SPECIES, type SpecialAnim, type Step, type Species } from '../characters/DinosaurData';
 
 // ───────────────── 속성 ─────────────────
@@ -165,7 +166,7 @@ function build(): SkillDef[] {
   const out: SkillDef[] = [], used: Record<Element, number> = Object.fromEntries(ELEMENT_IDS.map(e => [e, 0])) as Record<Element, number>;
   for (const s of SPECIES) {
     const el = elementOf(s.id) ?? 'earth', E = ELEMENTS[el], t = tierOf(s), named = NAMED[s.id], k = used[el]++;
-    const bName = named?.[0] ?? BASIC_NAMES[el][k % 8], sName = named?.[1] ?? s.special.name, uName = named?.[2] ?? ULT_NAMES[el][k % 8];
+    const bName = WORLD1 ? '공격' : named?.[0] ?? BASIC_NAMES[el][k % 8], sName = named?.[1] ?? s.special.name, uName = named?.[2] ?? ULT_NAMES[el][k % 8];
     const range = 7 + s.scale * 1.5;
     out.push({
       skillId: `${s.id}_1`, skillName: bName, evoName: `${EVO_PRE[el]} ${bName}`, dinosaurId: s.id, skillType: 'basic', slot: 1, element: el, rarity: t, maxLevel: MAX_SKILL_LV, unlockLevel: UNLOCK[0],

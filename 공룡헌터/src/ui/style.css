@@ -165,7 +165,7 @@ h1,h2,h3,p,ul{margin:0;padding:0;font-weight:400}
 .sk u{position:absolute;inset:0;background:conic-gradient(rgba(43,29,20,.75) calc(var(--c,0)*360deg),transparent 0)}
 .sk.on{background:var(--gold);transform:scale(.9)}
 .sk-slash{width:108px;height:108px;right:0;bottom:0}.sk-slash .ic{font-size:40px}
-.sk-special{right:118px;bottom:0;background:#ffe9b0}.sk-ult{right:22px;bottom:118px;background:#fff3c4}
+.sk-special{right:118px;bottom:0;background:#ffe9b0}.sk-spin{right:124px;bottom:100px;width:76px;height:76px;background:#d8f5ea}.sk-spin .nm{font-size:11px}.sk-ult{right:22px;bottom:118px;background:#fff3c4}
 .sk .lv{position:absolute;top:6px;right:50%;transform:translateX(50%);font-style:normal;font-size:11px;color:var(--el);text-shadow:0 1px 0 var(--ink),0 0 2px var(--ink)}
 .sk .t{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:24px;color:#fff;text-shadow:0 2px 0 var(--ink);pointer-events:none}
 .sk-ult .t{font-size:16px;top:auto;bottom:8px;inset:auto 0 6px 0}

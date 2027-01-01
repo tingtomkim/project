@@ -28,7 +28,7 @@ export class GameHUD {
       <div class="h-right"><div class="h-btns">${g.net ? '<button data-a="chat" aria-label="채팅">💬<em data-k="unread" hidden></em></button>' : ''}<button data-a="pause" aria-label="일시정지">❚❚</button></div></div>
       <div class="h-toasts" data-k="toasts"></div><div class="h-banner" data-k="banner"></div><div class="h-hurt" data-k="hurt"></div>
       <div class="h-joy" data-k="joy"><i data-k="knob"></i></div>
-      <div class="h-skills">${(['slash', 'special', 'ult'] as const).map((b, i) => { const S = P.slots[i], E = ELEMENTS[S.d.element], R = rarCol(S.d.rarity); return `<button class="sk sk-${b}${S.open ? '' : ' locked'}" data-b="${b}" style="--el:${E.css};--rc:${R}" aria-label="${S.d.skillName}"><span class="ic">${S.open ? E.icon : '🔒'}</span><span class="nm">${S.open ? (S.evo ? S.d.evoName : S.d.skillName) : `공룡 Lv.${UNLOCK[i]}`}</span><kbd>${['J', 'Q', 'Space'][i]}</kbd><em class="lv">${S.open ? `Lv.${S.lv}` : ''}</em><u data-k="cd-${b}"></u><i class="t" data-k="ct-${b}"></i></button>`; }).join('')}</div>
+      <div class="h-skills"><button class="sk sk-spin" data-b="spin" style="--el:${ELEMENTS[P.slots[0].d.element].css}" aria-label="회오리"><span class="ic">🌪️</span><span class="nm">회오리</span><kbd>R</kbd><u data-k="cd-spin"></u><i class="t" data-k="ct-spin"></i></button>${(['slash', 'special', 'ult'] as const).map((b, i) => { const S = P.slots[i], E = ELEMENTS[S.d.element], R = rarCol(S.d.rarity); return `<button class="sk sk-${b}${S.open ? '' : ' locked'}" data-b="${b}" style="--el:${E.css};--rc:${R}" aria-label="${S.d.skillName}"><span class="ic">${S.open ? E.icon : '🔒'}</span><span class="nm">${S.open ? (S.evo ? S.d.evoName : S.d.skillName) : `공룡 Lv.${UNLOCK[i]}`}</span><kbd>${['J', 'Q', 'Space'][i]}</kbd><em class="lv">${S.open ? `Lv.${S.lv}` : ''}</em><u data-k="cd-${b}"></u><i class="t" data-k="ct-${b}"></i></button>`; }).join('')}</div>
       <div class="h-cut" data-k="cut"></div><div class="h-flash" data-k="flash"></div>`;
     document.getElementById('ui')!.append(this.el);
     this.el.querySelectorAll<HTMLElement>('[data-k]').forEach(e => { this.q[e.dataset.k!] = e; });
@@ -95,6 +95,7 @@ export class GameHUD {
     if (g.boss) { q.bosshp.style.width = g.boss.hp / g.boss.maxHp * 100 + '%'; q.bossl.style.width = g.boss.dispHp / g.boss.maxHp * 100 + '%'; }
     // 스킬 버튼: 대기시간은 어둡게 + 남은 초, 궁극기는 게이지가 차면 금빛
     const mx = p.maxCd('special'), sc = p.cd.special, ready = p.slots[1].open && sc <= 0;
+    const smx = p.maxCd('spin'), ss = p.cd.spin; q['cd-spin'].style.setProperty('--c', String(smx ? ss / smx : 0)); q['ct-spin'].textContent = ss > 0 ? ss.toFixed(ss < 1 ? 1 : 0) : ''; this.skBtn('spin').classList.toggle('ready', ss <= 0);
     q['cd-special'].style.setProperty('--c', String(mx ? sc / mx : 0)); q['ct-special'].textContent = sc > 0 ? sc.toFixed(sc < 1 ? 1 : 0) : '';
     this.skBtn('special').classList.toggle('ready', ready);
     const u = p.ult / 100, full = p.slots[2].open && p.ult >= 100; q['cd-ult'].style.setProperty('--c', String(p.slots[2].open ? 1 - u : 0)); q['ct-ult'].textContent = p.slots[2].open && !full ? `${Math.floor(p.ult)}%` : '';
