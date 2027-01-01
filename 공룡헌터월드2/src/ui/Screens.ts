@@ -2,6 +2,8 @@ import { CFG, LV_OVER, xpNeed } from '../config/gameConfig';
 import { DIET_NAME, SPECIES, speciesById, type Diet, type Species } from '../characters/DinosaurData';
 import { canCraft, canCraftGear, canUpDup, canUpGearDup, canUpGearMat, canUpMat, costHtml, craft, craftGear, craftPet, canCraftPet, canUpPetDup, canUpPetMat, combatPower, dupCost, equip, gearMatCost, matCost, matCount, ownPower, petMatCost, playerStats, upgrade, upgradeGear, upgradePet, wear } from '../items/Inventory';
 import { POWER_TEXT, powerTag, recCP } from '../meta/Power';
+import { activeSets, canItemStar, itemStar, itemStarCost, starsOf } from '../items/Inventory';
+import { STAR_MAX, bonusText, setOf, setPieces, type Bonus } from '../items/Bonus';
 import { PETS, petById, petInfo } from '../pets/PetData';
 import { GEAR, SLOT_NAME, gearById, gearStat } from '../gear/GearData';
 import { MATS, MAT_IDS } from '../items/Item';
@@ -49,7 +51,7 @@ export function menuScreen(app: AppApi) {
   const ib = (act: string, icon: string, name: string, b = '') => `<button class="ib" data-act="${act}"><span class="ic">${icon}</span><span class="nm">${name}</span>${b}</button>`;
   mount('menu', `<header class="lb-top"><span class="lv">헌터 Lv.${save.level}</span><span class="wal">${wallet()}</span><button class="ib sm" data-act="settings" aria-label="설정"><span class="ic">⚙️</span></button></header>
     <div class="title"><h1><span>DINO</span><span>HUNTER 2</span></h1><p>공룡 헌터 월드 2</p></div>
-    <nav class="colL">${ib('maps', '🗺️', '지도')}${ib('stats', '📈', '능력치', M.canBuyStat(save, 'atk') ? badge(1) : '')}${ib('select', `<img src="${dinoThumb(save.dino)}" alt="">`, '공룡 선택')}</nav>
+    <nav class="colL">${ib('maps', '🗺️', '지도')}${ib('stats', '📈', '능력치', badge(save.points))}${ib('select', `<img src="${dinoThumb(save.dino)}" alt="">`, '공룡 선택')}</nav>
     <nav class="colR">${ib('missions', '📋', '미션', badge(mb))}${ib('attend', '📅', '출석', att ? badge(1) : '')}${ib('shop', '🛒', '상점')}</nav>
     <div class="playbox"><p class="where"><b>${pl.name}</b> · ${pl.regionBoss ? '??? 보스전' : `맵 Lv.${pl.climb ? pl.lv : save.map.lv}`}</p><p class="power">${powerHtml(pl)}</p>
       <button class="btn big" data-act="start">사냥 시작</button><button class="btn friends" data-act="friends">👫 친구와 함께하기</button></div>
@@ -140,19 +142,30 @@ export function mapScreen(app: AppApi) {
 }
 
 // ───────────────── 무기 도감 · 장비 도감 ─────────────────
+const pieceName = (id: string) => WEAPONS.find(w => w.id === id)?.name ?? gearById(id)?.name ?? id;
+/** 별 1~5 (별마다 새 능력치) + 세트 정보 */
+function starBox(k: 'weapon' | 'gear', id: string) {
+  const o = k === 'weapon' ? save.weapons[id] : save.gear[id], n = o?.sb?.length ?? 0, set = setOf(id), on = activeSets().find(x => x.set === set);
+  const list = (l: Bonus[]) => l.map(bonusText).join(' · ');
+  return `<div class="starbox"><p><span class="istars">${'★'.repeat(n)}<i>${'☆'.repeat(STAR_MAX - n)}</i></span>${o?.sb?.length ? ` <small>${list(o.sb)}</small>` : ' <small>별이 붙을 때마다 새 능력치!</small>'}</p>
+    ${o ? (n >= STAR_MAX ? '<p class="hint">별 5개 완성!</p>' : `<div class="row"><button class="btn small" data-act="star" ${canItemStar(k, id) ? '' : 'disabled'}>★ 별 올리기</button></div><div class="costs">별: ${costHtml(itemStarCost(k, id))}</div>`) : ''}
+    ${set ? `<p class="setinfo${on ? ' on' : ''}"><b>🧩 ${set.name}</b> ${on ? `(${on.n}/${setPieces(set).length} 착용 중)` : ''}<br><small>${setPieces(set).map(pieceName).join(' + ')}</small><br><small>2세트: ${list(set.two)}${set.three.length ? ` · 3세트: +${list(set.three)}` : ''}</small></p>` : ''}</div>`;
+}
 function weaponPanel(host: HTMLElement, changed: () => void) {
   const list = WEAPONS; let id = save.weapon, msg = '';
   const draw = () => {
     const w = weaponById(id), o = save.weapons[id], G = GRADES[o?.grade ?? 0], on = save.weapon === id, top = host.querySelector('.wgrid')?.scrollTop ?? 0;
     host.innerHTML = `<div class="wdetail"><div class="wd-h"><img src="${weaponThumb(id)}" alt=""><div><h3>${w.name}${o?.lv ? ` +${o.lv}` : ''}</h3><p>${o ? `<span class="grade" style="background:${G.css}">${G.name}</span>` : ''}${w.gold ? '<span class="grade" style="background:#e0a020">최강 황금</span>' : ''}</p><p>${w.desc}</p></div></div>
-        ${meter('공격력', ownPower(w), 70, ownPower(w))}${meter('공격 속도', w.speed, 1.5, w.speed.toFixed(2))}${meter('넉백', w.kb, 1.7, w.kb.toFixed(1))}
+        ${meter('공격 대미지', ownPower(w), 70, ownPower(w))}${meter('공격 속도', w.speed, 1.5, w.speed.toFixed(2))}${meter('공격 길이', w.reach, 1.5, w.reach.toFixed(2))}${meter('넉백', w.kb, 1.7, w.kb.toFixed(1))}
+        ${starBox('weapon', id)}
         <div class="row">${o ? `<button class="btn small" data-act="eq" ${on ? 'disabled' : ''}>${on ? '장착 중' : '장착하기'}</button>${o.lv >= CFG.maxWeaponLv ? '<span>최고 강화!</span>' : `<button class="btn small" data-act="dup" ${canUpDup(id) ? '' : 'disabled'}>중복으로 강화 (${o.dup}/${dupCost(o.lv)})</button><button class="btn small" data-act="mat" ${canUpMat(id) ? '' : 'disabled'}>재료로 강화</button>`}` : ''}<button class="btn small" data-act="craft" ${canCraft(w) ? '' : 'disabled'}>${o ? '하나 더 만들기' : '무기 만들기'}</button></div>
         ${o && o.lv < CFG.maxWeaponLv ? `<div class="costs">강화: ${costHtml(matCost(w, o.lv))}</div>` : ''}<div class="costs">만들기: ${costHtml(w.recipe)}</div><p class="msg">${msg}</p></div>
-      <div class="wgrid">${list.map((x, i) => { const q = save.weapons[x.id]; return `<button class="wcard${x.id === id ? ' on' : ''}${q ? '' : ' no'}${x.gold ? ' gold' : ''}" data-act="w" data-v="${x.id}" style="--g:${q ? GRADES[q.grade].css : '#b9a98a'}"><i class="no">${i + 1}</i><img src="${weaponThumb(x.id)}" alt=""><b>${x.name}</b><small>${q ? `${GRADES[q.grade].name}${q.lv ? ` +${q.lv}` : ''}${save.weapon === x.id ? ' · 장착' : ''}` : canCraft(x) ? '만들 수 있어요!' : '아직 없어요'}</small></button>`; }).join('')}</div>`;
+      <div class="wgrid">${list.map((x, i) => { const q = save.weapons[x.id]; return `<button class="wcard${x.id === id ? ' on' : ''}${q ? '' : ' no'}${x.gold ? ' gold' : ''}" data-act="w" data-v="${x.id}" style="--g:${q ? GRADES[q.grade].css : '#b9a98a'}"><i class="no">${i + 1}</i><img src="${weaponThumb(x.id)}" alt=""><b>${x.name}</b><small>${q ? `${GRADES[q.grade].name}${q.lv ? ` +${q.lv}` : ''}${q.sb?.length ? ` ${'★'.repeat(q.sb.length)}` : ''}${save.weapon === x.id ? ' · 장착' : ''}` : canCraft(x) ? '만들 수 있어요!' : '아직 없어요'}</small></button>`; }).join('')}</div>`;
     host.querySelector('.wgrid')!.scrollTop = top; msg = '';
   };
   bind(host, {
     w: v => { id = v; draw(); }, eq: () => { equip(id); changed(); draw(); },
+    star: () => { const b = itemStar('weapon', id); if (b) { sfx('level'); msg = `★${starsOf('weapon', id)}! 새 능력치 ${bonusText(b)}`; changed(); } draw(); },
     dup: () => { if (upgrade(id, 'dup')) { sfx('up'); msg = '강화 성공!'; changed(); } draw(); }, mat: () => { if (upgrade(id, 'mat')) { sfx('up'); msg = '강화 성공!'; changed(); } draw(); },
     craft: () => { const g = weaponById(id).gold ? 4 : rollGrade(0.5), r = craft(id, g); if (r) { sfx('rare'); msg = `[${GRADES[g].name}] 무기를 만들었어요!${r === 'dup' ? ' 강화 재료로 모았어요.' : ''}`; changed(); } draw(); },
   });
@@ -164,12 +177,14 @@ function gearPanel(host: HTMLElement, changed: () => void) {
     const w = gearById(id)!, slot = w.slot, o = save.gear[id], G = GRADES[o?.grade ?? 0], on = save.wear[slot] === id, top = host.querySelector('.wgrid')?.scrollTop ?? 0, st = gearStat(w, o ?? { grade: 0, lv: 0 });
     host.innerHTML = `<div class="wdetail"><div class="wd-h"><img src="${gearThumb(id)}" alt=""><div><h3>${w.name}${o?.lv ? ` +${o.lv}` : ''}</h3><p><span class="tag">${SLOT_NAME[slot]}</span>${o ? `<span class="grade" style="background:${G.css}">${G.name}</span>` : ''}${w.gold ? '<span class="grade" style="background:#e0a020">최강 황금</span>' : ''}</p><p>${w.desc}</p></div></div>
         ${meter('방어력', st.def, 40, '+' + Math.round(st.def))}${meter('체력', st.hp, 160, '+' + Math.round(st.hp))}
+        ${starBox('gear', id)}
         <div class="row">${o ? `<button class="btn small" data-act="eq">${on ? '벗기' : '입기'}</button>${o.lv >= CFG.maxWeaponLv ? '<span>최고 강화!</span>' : `<button class="btn small" data-act="dup" ${canUpGearDup(id) ? '' : 'disabled'}>중복으로 강화 (${o.dup}/${dupCost(o.lv)})</button><button class="btn small" data-act="mat" ${canUpGearMat(id) ? '' : 'disabled'}>재료로 강화</button>`}` : ''}<button class="btn small" data-act="craft" ${canCraftGear(w) ? '' : 'disabled'}>${o ? '하나 더 만들기' : `${SLOT_NAME[slot]} 만들기`}</button></div>
         ${o && o.lv < CFG.maxWeaponLv ? `<div class="costs">강화: ${costHtml(gearMatCost(w, o.lv))}</div>` : ''}<div class="costs">만들기: ${costHtml(w.recipe)}</div><p class="msg">${msg}</p></div>
-      <div class="wgrid">${list.map((x, i) => { const q = save.gear[x.id]; return `<button class="wcard${x.id === id ? ' on' : ''}${q ? '' : ' no'}${x.gold ? ' gold' : ''}" data-act="w" data-v="${x.id}" style="--g:${q ? GRADES[q.grade].css : '#b9a98a'}"><i class="no">${i + 1}</i><img src="${gearThumb(x.id)}" alt=""><b>${x.name}</b><small>${q ? `${GRADES[q.grade].name}${q.lv ? ` +${q.lv}` : ''}${save.wear[x.slot] === x.id ? ' · 입는 중' : ''}` : canCraftGear(x) ? '만들 수 있어요!' : SLOT_NAME[x.slot]}</small></button>`; }).join('')}</div>`;
+      <div class="wgrid">${list.map((x, i) => { const q = save.gear[x.id]; return `<button class="wcard${x.id === id ? ' on' : ''}${q ? '' : ' no'}${x.gold ? ' gold' : ''}" data-act="w" data-v="${x.id}" style="--g:${q ? GRADES[q.grade].css : '#b9a98a'}"><i class="no">${i + 1}</i><img src="${gearThumb(x.id)}" alt=""><b>${x.name}</b><small>${q ? `${GRADES[q.grade].name}${q.lv ? ` +${q.lv}` : ''}${q.sb?.length ? ` ${'★'.repeat(q.sb.length)}` : ''}${save.wear[x.slot] === x.id ? ' · 입는 중' : ''}` : canCraftGear(x) ? '만들 수 있어요!' : SLOT_NAME[x.slot]}</small></button>`; }).join('')}</div>`;
     host.querySelector('.wgrid')!.scrollTop = top; msg = '';
   };
   bind(host, {
+    star: () => { const b = itemStar('gear', id); if (b) { sfx('level'); msg = `★${starsOf('gear', id)}! 새 능력치 ${bonusText(b)}`; changed(); } draw(); },
     w: v => { id = v; draw(); }, eq: () => { const s = gearById(id)!.slot; wear(s, save.wear[s] === id ? '' : id); sfx('pop'); changed(); draw(); },
     dup: () => { if (upgradeGear(id, 'dup')) { sfx('up'); msg = '강화 성공!'; changed(); } draw(); }, mat: () => { if (upgradeGear(id, 'mat')) { sfx('up'); msg = '강화 성공!'; changed(); } draw(); },
     craft: () => { const gd = gearById(id)!, g = gd.gold ? 4 : rollGrade(0.5), r = craftGear(id, g); if (r) { sfx('rare'); msg = `[${GRADES[g].name}] ${SLOT_NAME[gd.slot]}를 만들었어요!${r === 'dup' ? ' 강화 재료로 모았어요.' : ''}`; if (!save.wear[gd.slot] || r === 'new') { wear(gd.slot, id); msg += ' 바로 입었어요!'; } changed(); } draw(); },
@@ -178,7 +193,7 @@ function gearPanel(host: HTMLElement, changed: () => void) {
 }
 const ownedN = (o: Record<string, unknown>, l: { id: string }[]) => l.filter(x => o[x.id]).length;
 export function weaponDex(app: AppApi, gear: boolean) {
-  const d = mount('dexw', `${head(gear ? `장비 도감 <small>${ownedN(save.gear, GEAR)}/${GEAR.length}</small>` : `무기 도감 <small>${ownedN(save.weapons, WEAPONS)}/${WEAPONS.length}</small>`)}<p class="hint">${gear ? '황금 용왕 갑옷' : '황금 티라노 대검'}은 보스가 주는 💰금화를 모아 만들어요 (금화 ${matCount('gold')}개)</p><div class="slot"></div>`, { back: () => app.go('menu') });
+  const d = mount('dexw', `${head(gear ? `장비 도감 <small>${ownedN(save.gear, GEAR)}/${GEAR.length}</small>` : `무기 도감 <small>${ownedN(save.weapons, WEAPONS)}/${WEAPONS.length}</small>`)}<p class="hint">무기·장비는 줍지 않고 재료로 만들어요. ${gear ? '황금 용왕 갑옷' : '황금 티라노 대검'}은 보스가 주는 💰금화를 모아 만들어요 (금화 ${matCount('gold')}개)</p><div class="slot"></div>`, { back: () => app.go('menu') });
   const h = document.createElement('div'); h.className = 'wpanel'; d.querySelector('.slot')!.replaceChildren(h);
   if (gear) gearPanel(h, () => app.bagChanged()); else weaponPanel(h, () => app.bagChanged());
 }
@@ -186,10 +201,10 @@ export function weaponDex(app: AppApi, gear: boolean) {
 // ───────────────── 미션 · 출석 · 상점 ─────────────────
 export function missionScreen(app: AppApi) {
   const draw = () => {
-    const row = (k: 'daily' | 'weekly', m: import('../save/SaveManager').Mission) => `<div class="mis${m.got ? ' got' : ''}"><span>${M.missionText(m)}</span><i><b style="width:${m.n / m.goal * 100}%"></b></i><em>${m.n}/${m.goal}</em><button class="btn small" data-act="claim" data-v="${k}:${m.id}" ${M.ready(m) ? '' : 'disabled'}>${m.got ? '받음' : '받기'}</button></div>`;
+    const row = (k: 'daily' | 'weekly', m: import('../save/SaveManager').Mission) => `<div class="mis${m.got ? ' got' : ''}"><span>${M.missionText(m)}</span><i><b style="width:${m.n / m.goal * 100}%"></b></i><em>${m.n}/${m.goal}</em><button class="btn small ${M.ready(m) ? 'claim' : m.got ? 'gotit' : ''}" data-act="claim" data-v="${k}:${m.id}" ${M.ready(m) ? '' : 'disabled'}>${m.got ? '✔ 받음' : '받기'}</button></div>`;
     const all = save.daily.list.every(m => m.n >= m.goal);
     d.querySelector('.mbody')!.innerHTML = `<h3>오늘의 미션 <small>하나에 💎${M.META.daily.gems} + 💰${M.META.daily.coins}</small></h3>${save.daily.list.map(m => row('daily', m)).join('')}
-      <div class="mis all"><span>오늘 미션 모두 끝내기 → 💎 ${M.META.daily.allGems}</span><button class="btn small" data-act="all" ${all && !save.daily.all ? '' : 'disabled'}>${save.daily.all ? '받음' : '받기'}</button></div>
+      <div class="mis all"><span>오늘 미션 모두 끝내기 → 💎 ${M.META.daily.allGems}</span><button class="btn small ${all && !save.daily.all ? 'claim' : save.daily.all ? 'gotit' : ''}" data-act="all" ${all && !save.daily.all ? '' : 'disabled'}>${save.daily.all ? '✔ 받음' : '받기'}</button></div>
       <h3>이번 주 미션 <small>하나에 💎${M.META.weekly.gems} + 💰${M.META.weekly.coins}</small></h3>${save.weekly.list.map(m => row('weekly', m)).join('')}`;
     d.querySelector('.wal')!.innerHTML = wallet();
   };
@@ -205,7 +220,7 @@ export function attendScreen(app: AppApi) {
   const draw = () => {
     const can = M.canAttend(save), at = save.attend.count % 7;
     d.querySelector('.abody')!.innerHTML = `<p>매일 한 번! 7일마다 처음부터 다시 받아요. 3일 연속부터 💎+${M.META.streak.gems} (최대 +${M.META.streak.max * M.META.streak.gems})</p><div class="days">${M.META.attend.map((g, i) => `<div class="day${i < at || (!can && i === at - 1) ? ' got' : ''}${can && i === at ? ' today' : ''}"><b>${i + 1}일</b><span>${giftName(g)}</span></div>`).join('')}</div>
-      <p>지금까지 ${save.attend.count}일 출석 · 연속 ${save.attend.streak}일</p><button class="btn big" data-act="go" ${can ? '' : 'disabled'}>${can ? '출석하기' : '내일 또 만나요!'}</button>`;
+      <p>지금까지 ${save.attend.count}일 출석 · 연속 ${save.attend.streak}일</p><button class="btn big ${can ? 'claim' : 'gotit'}" data-act="go" ${can ? '' : 'disabled'}>${can ? '출석하기' : '✔ 오늘 출석 완료 · 내일 또 만나요!'}</button>`;
     d.querySelector('.wal')!.innerHTML = wallet();
   };
   const d = mount('attend', `${head('출석 체크')}<div class="panel abody"></div>`, {
@@ -288,12 +303,14 @@ const STATS: [StatId, string, string, string][] = [['hp', '❤️', '최대 체�
 function statsHtml() {
   const cap = M.statCap(save), full = save.buys >= cap, c = M.statCost(save);
   return `<p>헌터 레벨 <b>${save.level}</b> ${save.level >= save.map.lv + LV_OVER ? `<small>(맵 레벨 +${LV_OVER}까지만 올라요. 맵을 더 올려요!)</small>` : `· 다음 레벨까지 경험치 ${xpNeed(save.level) - save.xp}`}</p>
-    <p class="pts">💰 코인으로 능력치를 올려요 <small>${save.buys}/${cap}단계 · ${full ? '지역 보스를 물리치면 한도가 늘어요' : `1단계 💰${num(c)}`}</small></p>
+    <p class="pts">남은 포인트 <b>${save.points}</b> <small>레벨이 오를 때마다 1개</small></p>
+    <p class="pts">💰 코인으로 더 올리기 <small>${save.buys}/${cap}단계 · ${full ? '지역 보스를 물리치면 한도가 늘어요' : `1단계 💰${num(c)}`}</small></p>
     <p class="power">내 전투력 ${powerHtml(M.nextPlan(save))}</p>
-    ${STATS.map(([s, ic, n, v]) => `<div class="stat"><span>${ic} ${n} <small>${v}</small></span><em>${save.stats[s]}단계${M.statFull(save, s) ? ' (최고)' : ''}</em><button class="btn small" data-act="stat" data-v="${s}" ${M.canBuyStat(save, s) ? '' : 'disabled'}>💰${num(c)}</button></div>`).join('')}`;
+    ${STATS.map(([s, ic, n, v]) => `<div class="stat"><span>${ic} ${n} <small>${v}</small></span><em>${save.stats[s]}단계${M.statFull(save, s) ? ' (최고)' : ''}</em><button class="btn small pt" data-act="pt" data-v="${s}" ${save.points > 0 && !M.statFull(save, s) ? '' : 'disabled'}>+1</button><button class="btn small" data-act="stat" data-v="${s}" ${M.canBuyStat(save, s) ? '' : 'disabled'}>💰${num(c)}</button></div>`).join('')}`;
 }
 const statActs = (again: () => void, changed: () => void): Acts => ({
   stat: v => { if (M.buyStat(save, v as StatId)) { persist(); sfx('up'); changed(); again(); } },
+  pt: v => { const s = v as StatId; if (save.points <= 0 || M.statFull(save, s)) return; save.points--; save.stats[s]++; persist(); sfx('up'); changed(); again(); },
 });
 /** 능력치 찍기 (로비의 능력치 아이콘) */
 export function statScreen(app: AppApi) {

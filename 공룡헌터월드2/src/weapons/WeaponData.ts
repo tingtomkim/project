@@ -55,5 +55,6 @@ WEAPONS.push(
 WEAPONS.push({ ...w('gold', '황금 티라노 대검', 'carn', [38, 1.2, 1.5, 1.35], 2.5, [0xffc42e, 0xfff0a0, 0xffffff], '세상에서 가장 강한 황금 대검! 보스가 주는 금화를 모아 만들어요', [], { gold: 400, scale: 150, bone: 30 }), gold: true });
 export const weaponById = (id: string) => WEAPONS.find(x => x.id === id) ?? WEAPONS[0];
 export const START_WEAPON = 'meat';
-export interface OwnedWeapon { grade: number; lv: number; dup: number }
+/** sb: 별마다 받은 추가 능력치 (별 개수 = sb.length) */
+export interface OwnedWeapon { grade: number; lv: number; dup: number; sb?: [import('../items/Bonus').BStat, number][] }
 export const weaponPower = (d: WeaponDef, o: { grade: number; lv: number }) => d.power * GRADES[o.grade].mul * (1 + o.lv * 0.12);

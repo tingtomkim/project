@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CFG, xpNeed } from '../config/gameConfig';
+import { SKILL_LV, CFG, xpNeed } from '../config/gameConfig';
 import { equipped, ownPower } from '../items/Inventory';
 import { GRADES } from '../weapons/WeaponData';
 import { save } from '../save/SaveManager';
@@ -29,7 +29,7 @@ export class GameHUD {
         <div class="h-btns">${g.net ? '<button data-a="chat" aria-label="채팅">💬<em data-k="unread" hidden></em></button>' : ''}<button data-a="bag" aria-label="가방">🎒<em data-k="pt" hidden></em></button><button data-a="pause" aria-label="일시정지">❚❚</button></div><div class="h-score" data-k="score"></div></div>
       <div class="h-toasts" data-k="toasts"></div><div class="h-banner" data-k="banner"></div><div class="h-hurt" data-k="hurt"></div>
       <div class="h-joy" data-k="joy"><i data-k="knob"></i></div>
-      <div class="h-skills">${([['slash', '🍖', '공격', '클릭'], ['smash', '💥', '강하게', '우클릭'], ['spin', '🌀', '회전', 'Space'], ['special', '⭐', sp.special.name, 'Q'], ['grab', '✋', '줍기', 'E']] as const).map(([b, ic, n, k]) => `<button class="sk sk-${b}" data-b="${b}"><span class="ic">${b === 'slash' && sp.diet === 'herb' ? '🥕' : ic}</span><span class="nm">${n}</span><kbd>${k}</kbd><u data-k="cd-${b}"></u></button>`).join('')}</div>`;
+      <div class="h-skills">${([['slash', '🍖', '공격', '클릭'], ['smash', '💥', '강하게', '우클릭'], ['spin', '🌀', '회전', 'Space'], ['special', '⭐', sp.special.name, 'Q']] as const).map(([b, ic, n, k]) => `<button class="sk sk-${b}" data-b="${b}" data-key="${k}"><span class="ic">${b === 'slash' && sp.diet === 'herb' ? '🥕' : ic}</span><span class="nm">${n}</span><kbd>${k}</kbd><u data-k="cd-${b}"></u></button>`).join('')}</div>`;
     document.getElementById('ui')!.append(this.el);
     this.el.querySelectorAll<HTMLElement>('[data-k]').forEach(e => { this.q[e.dataset.k!] = e; });
     this.el.querySelectorAll<HTMLElement>('[data-a]').forEach(e => e.addEventListener('click', () => { e.blur(); onMenu(e.dataset.a as 'pause' | 'bag' | 'chat'); }));
@@ -63,7 +63,8 @@ export class GameHUD {
     const { def, own } = equipped(this.g.player.sp.diet), G = GRADES[own.grade], q = this.q;
     q.lv.textContent = `Lv.${save.level}`; q.xp.style.width = save.xp / xpNeed(save.level) * 100 + '%';
     (q.wimg as HTMLImageElement).src = weaponThumb(def.id); q.wname.textContent = def.name + (own.lv ? ` +${own.lv}` : ''); q.wname.style.color = G.css; q.wpow.textContent = `${G.name} · 공격력 ${ownPower(def)}`;
-    q.pt.hidden = true;
+    q.pt.hidden = !save.points; q.pt.textContent = String(save.points);
+    for (const k of ['smash', 'spin', 'special'] as const) { const b = this.el.querySelector<HTMLElement>('.sk-' + k); if (b) { const lock = save.level < SKILL_LV[k]; b.classList.toggle('locked', lock); b.querySelector('kbd')!.textContent = lock ? `🔒Lv.${SKILL_LV[k]}` : b.dataset.key!; } }
     if (q.unread) { const n = this.g.net?.c.unread ?? 0; q.unread.hidden = !n; q.unread.textContent = String(n); }
     q.goal.innerHTML = this.g.boss ? '보스를 사냥하세요!' : `${this.g.mapId === 'city' ? '적 물리치기' : '공룡 사냥'} <b>${Math.min(this.g.kills, CFG.huntGoal)}</b> / ${CFG.huntGoal}`; q.boss.hidden = !this.g.boss;
   }

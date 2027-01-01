@@ -22,3 +22,6 @@ export const xpKill = (lv: number) => 6 + Math.round(lv * 1.5);
 export const xpBoss = (lv: number) => 40 + lv * 8;
 /** 헌터 레벨은 (지금까지 오른 맵 레벨 + 5)까지만: 레벨 노가다 대신 공룡·무기·장비·펫을 키우게 한다 */
 export const LV_OVER = 5;
+/** 처음엔 일반 공격만. 헌터 레벨 20부터 기술이 하나씩 열린다 */
+export const SKILL_LV = { slash: 1, smash: 20, spin: 30, special: 40 } as const;
+export const SKILL_NAME = { slash: '일반 공격', smash: '강한 공격', spin: '회전 공격', special: '특수 능력' } as const;

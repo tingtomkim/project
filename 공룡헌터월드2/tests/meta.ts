@@ -1,6 +1,6 @@
 // 수집·난이도 시뮬레이션: npm run test:meta
 // 1) "하루 5판 · 미션·출석을 챙기는 아이"가 50종을 모으는 데 며칠, 황금 무기까지 며칠, 모든 지역 정복까지 며칠 걸리는지
-// 2) 전투력이 권장의 85% 이상일 때만 맵 레벨이 오른다고 보고, 맨몸(레벨+코인 능력치만)은 빙하까지, 화산부터는 강화가 필요한지
+// 2) 전투력이 권장의 85% 이상일 때만 맵 레벨이 오른다고 보고, 맨몸(레벨+레벨업 포인트만)은 빙하까지, 화산부터는 강화가 필요한지
 import { SPECIES, speciesById } from '../src/characters/DinosaurData';
 import * as M from '../src/meta/Meta';
 import { cpOf, heroStats, recCP } from '../src/meta/Power';
@@ -60,7 +60,8 @@ function run(perDay: number, opt: { upgrade: boolean; slots?: boolean; days?: nu
       const rec = recCP(plan), cp = cpNow(d), win = cp >= rec * GATE;
       if (!win) plan = { ...plan, climb: false, regionBoss: false, theme: Math.max(0, M.curTheme(p)) };
       // 경험치: 맵 레벨 + 5 까지만 오른다
-      if (p.level < p.map.lv + LV_OVER) { p.xp += KILLS * xpKill(plan.lv) + xpBoss(plan.lv); while (p.xp >= xpNeed(p.level) && p.level < p.map.lv + LV_OVER) { p.xp -= xpNeed(p.level); p.level++; } if (p.level >= p.map.lv + LV_OVER) p.xp = 0; }
+      if (p.level < p.map.lv + LV_OVER) { p.xp += KILLS * xpKill(plan.lv) + xpBoss(plan.lv); while (p.xp >= xpNeed(p.level) && p.level < p.map.lv + LV_OVER) { p.xp -= xpNeed(p.level); p.level++; p.points++; }
+      while (p.points > 0) { p.points--; p.stats[STAT_ORDER[(p.level + p.points) % STAT_ORDER.length]]++; } /* 레벨업 포인트 */ if (p.level >= p.map.lv + LV_OVER) p.xp = 0; }
       const before = p.map.lv, boss = p.map.boss;
       M.finishHunt(p, { dino: p.dino, kills: KILLS, combo: 20, specials: 4, time: 200, mats: 14, drops: 1, plan }, now, rnd);
       gold += plan.regionBoss ? 12 : plan.map === 'city' ? 3 : 2;
@@ -79,7 +80,7 @@ function run(perDay: number, opt: { upgrade: boolean; slots?: boolean; days?: nu
     if (!saving) { while (M.drawCards(p, 11, rnd)) { /* 11장 묶음으로 */ } while (M.drawCards(p, 1, rnd)) { /* 남은 보석 */ } }
     spent += gb - p.gems; void spent;
     // 코인: 능력치 먼저, 남으면 키우는 공룡 별
-    for (let i = 0; i < 400; i++) { const s = STAT_ORDER[(p.buys + i) % STAT_ORDER.length]; if (!M.buyStat(p, s) && !M.buyStat(p, 'hp')) break; }
+    if (opt.upgrade) for (let i = 0; i < 400; i++) { const s = STAT_ORDER[(p.buys + i) % STAT_ORDER.length]; if (!M.buyStat(p, s) && !M.buyStat(p, 'hp')) break; }
     if (opt.upgrade) while (M.starUp(p, main)) { /* */ }
     const locked = SPECIES.filter(s => !p.owned[s.id]).sort((a, b) => M.needOf(p, a.id) - M.needOf(p, b.id));
     for (const s of locked) if (p.wild) M.useWild(p, s.id, p.wild);
@@ -109,7 +110,7 @@ ok('펫 2·3번째 칸 = 약 20일치 보석', slotDays >= 18 && slotDays <= 22,
 const sl = run(5, { upgrade: true, slots: true });
 console.log('펫 칸을 사는 아이:', JSON.stringify({ all: sl.all, clear: sl.clear, slotDay: sl.slotDay }));
 ok('펫 칸을 사도 정복은 가능', sl.clear > 0 && sl.slotDay.length === 2, `${sl.clear}일`);
-// 맨몸(레벨 + 코인 능력치만): 사막·도시·빙하는 통과, 화산(테마 7)에서 막힌다
+// 맨몸(레벨 + 레벨업 포인트만, 코인·무기·장비·펫·별 강화 없음): 사막·도시·빙하는 통과, 화산(테마 7)에서 막힌다
 const nk = run(5, { upgrade: false, days: 40 });
 const nkTheme = Math.floor(nk.lv / 5);
 console.log('맨몸 아이:', JSON.stringify({ lv: nk.lv, theme: nkTheme, ratio: nk.ratio, themeDay: nk.themeDay }));

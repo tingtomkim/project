@@ -6,6 +6,7 @@ import { activePets, starMul } from '../meta/Meta';
 import { cpOf, heroStats } from '../meta/Power';
 import { PET_HIT, petBuff, petById, type PetDef, type PetStat } from '../pets/PetData';
 import { MATS, type MatId } from './Item';
+import { STAR_MAX, rollStar, setBonus, starMatCost, type BStat, type Bonus } from './Bonus';
 import { gearById, gearStat, type GearDef, type Slot } from '../gear/GearData';
 
 type Cost = Partial<Record<MatId, number>>;
@@ -102,6 +103,28 @@ export function petBonus() {
 export const petAtkShare = () => activePets(save).reduce((t, id) => { const d = petById(id), o = save.pets[id]; return t + (d?.kind === 'atk' ? PET_HIT[o.grade] * (1 + o.lv * 0.1) * 0.5 : 0); }, 0);
 
 /** 저장된 성장치를 반영한 플레이어 능력치 */
-export const playerStats = (dinoId: string) => heroStats(speciesById(dinoId), save.level, save.stats, gearBonus(), starMul(save, dinoId), petBonus());
+// ── 무기·장비 별 1~5 (별마다 새 능력치) · 세트 ──
+type Kind = 'weapon' | 'gear';
+const ownOf = (k: Kind, id: string) => k === 'weapon' ? save.weapons[id] : save.gear[id];
+const defOf = (k: Kind, id: string) => k === 'weapon' ? weaponById(id) : gearById(id)!;
+export const starsOf = (k: Kind, id: string) => ownOf(k, id)?.sb?.length ?? 0;
+export const itemStarCost = (k: Kind, id: string) => { const d = defOf(k, id); return starMatCost(d.recipe, starsOf(k, id), !!d.gold); };
+export const canItemStar = (k: Kind, id: string) => !!ownOf(k, id) && starsOf(k, id) < STAR_MAX && afford(itemStarCost(k, id));
+export function itemStar(k: Kind, id: string): Bonus | null {
+  if (!canItemStar(k, id)) return null; const o = ownOf(k, id)!; pay(itemStarCost(k, id));
+  const b = rollStar(o.sb ?? [], !!defOf(k, id).gold); (o.sb ??= []).push(b); persist(); return b;
+}
+/** 낀 무기·장비의 별 능력치 + 세트 효과 (%) */
+export function equipBonus() {
+  const r: Record<BStat, number> = { hp: 0, atk: 0, def: 0, crit: 0, spd: 0 }, add = (l?: Bonus[]) => { for (const [s, v] of l ?? []) r[s] += v; };
+  add(save.weapons[save.weapon]?.sb); for (const s of ['helmet', 'armor'] as const) { const w = worn(s); if (w) add(w.own.sb); }
+  for (const x of activeSets()) add(x.bonus);
+  return r;
+}
+export const activeSets = () => setBonus(save.weapon, worn('helmet')?.def.id ?? '', worn('armor')?.def.id ?? '');
+export function playerStats(dinoId: string) {
+  const a = petBonus(), b = equipBonus();
+  return heroStats(speciesById(dinoId), save.level, save.stats, gearBonus(), starMul(save, dinoId), { hp: a.hp + b.hp, atk: a.atk + b.atk, def: a.def + b.def, crit: a.crit + b.crit, spd: a.spd + b.spd });
+}
 /** 지금 공룡·무기·장비·펫으로 계산한 전투력 */
 export function combatPower(dinoId = save.dino) { const e = equipped(); return cpOf(playerStats(dinoId), weaponPower(e.def, e.own ?? { grade: 0, lv: 0 }), petAtkShare()); }

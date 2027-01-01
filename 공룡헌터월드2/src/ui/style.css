@@ -350,3 +350,18 @@ h1,h2,h3,p,ul{margin:0;padding:0;font-weight:400}
 .petinfo{background:#f4ecff;border-radius:10px;padding:6px 8px;font-size:13px;color:#4a2c7a}
 .stat small{font-size:11px;opacity:.75}
 .menu nav.dock .ib{flex-direction:column;gap:0;height:62px}.menu nav.dock .ib .ic{font-size:24px}.menu nav.dock .ib .nm{font-size:13px}
+.sk.locked{filter:grayscale(1);opacity:.5}.sk.locked kbd{font-size:10px;opacity:1}
+/* 받기(빨강) / 받음(회색) 확실히 구분 */
+.btn.claim{background:#e8412c!important;color:#fff!important;border-color:#7a1a10!important;animation:glow 1s infinite alternate}
+.btn.gotit{background:#cfc6b4!important;color:#6f6452!important;box-shadow:none!important;opacity:1!important}
+.mis.got{opacity:.75;background:#e6e0d2}.mis.got span{text-decoration:line-through;color:#8a7e68}
+.day.today{background:#ffb0a0!important;border-color:#e8412c}
+.day.got{background:#d6d0c2!important;opacity:.8}
+/* 별 · 세트 */
+.starbox{background:#fff6dc;border-radius:10px;padding:6px 8px;margin:4px 0;font-size:13px}
+.starbox p{margin:2px 0}.istars{color:#ffb000;font-size:17px;letter-spacing:1px}.istars i{color:#cdbf9c;font-style:normal}
+.setinfo{border-top:2px dashed #e0cfa0;padding-top:4px;color:#6f5a3a}.setinfo.on{color:#2f7a2a}.setinfo.on b{color:#2f7a2a}
+.stat .btn.pt{background:#ffd23a}
+.stats .stat{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:6px}
+.stats .stat .btn.small{min-width:0;padding:6px 10px;font-size:15px;height:auto}
+.stats .stat em{font-size:13px;white-space:nowrap}

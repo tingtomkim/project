@@ -145,7 +145,7 @@ export function refresh(p: SaveData, now = new Date()): Gift {
   const day = dayKey(now), week = weekKey(now), g: Gift = { cards: 0, wild: 0, coins: 0, gems: 0 }, sum = (x: Gift | null) => { if (x) { g.cards! += x.cards ?? 0; g.wild! += x.wild ?? 0; g.coins! += x.coins ?? 0; g.gems! += x.gems ?? 0; } };
   if (day > p.daily.day) {
     for (const m of p.daily.list) sum(claimOf(p, 'daily', m)); sum(claimAll(p));
-    const rnd = seeded(day), has = new Set(Object.keys(p.owned).map(i => speciesById(i).diet)), pool = Object.keys(D).filter(i => i !== 'win' && i !== 'play' && (i !== 'herb' && i !== 'carn' || has.has(i))).sort(), ids = ['win', 'play'];
+    const rnd = seeded(day), has = new Set(Object.keys(p.owned).map(i => speciesById(i).diet)), pool = Object.keys(D).filter(i => i !== 'win' && i !== 'play' && i !== 'drops' /* 무기·장비는 줍지 않고 만든다 */ && (i !== 'herb' && i !== 'carn' || has.has(i))).sort(), ids = ['win', 'play'];
     while (ids.length < META.daily.count && pool.length) ids.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
     p.daily = { day, list: ids.map(i => mk(D, i)), all: false };
   }

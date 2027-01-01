@@ -56,6 +56,6 @@ export const GEAR: GearDef[] = [
 ];
 export const gearById = (id: string) => GEAR.find(x => x.id === id);
 export const gearOf = (slot: Slot) => GEAR.filter(x => x.slot === slot);
-export interface OwnedGear { grade: number; lv: number; dup: number }
+export interface OwnedGear { grade: number; lv: number; dup: number; sb?: [import('../items/Bonus').BStat, number][] }
 /** 등급·강화 반영 방어력과 체력 */
 export const gearStat = (d: GearDef, o: { grade: number; lv: number }) => { const k = GRADES[o.grade].mul * (1 + o.lv * 0.12); return { def: d.def * k, hp: d.hp * k }; };

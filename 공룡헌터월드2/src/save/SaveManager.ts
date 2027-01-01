@@ -23,14 +23,15 @@ export interface SaveData {
   gems: number; pets: Record<string, OwnedPet>; petOn: string[]; petBuy: number;
 }
 const KEY = 'dino-hunter-world2-v1';
-export const START_DINO = 'trex';
+/** 처음 받는 공룡: 50종 중 무작위 1마리 */
+export const randomStart = () => SPECIES[Math.floor(Math.random() * SPECIES.length)].id;
 const coarse = matchMedia('(pointer:coarse)').matches;
-const fresh = (): SaveData => ({
+const fresh = (start = randomStart()): SaveData => ({
   level: 1, xp: 0, points: 0, stats: { hp: 0, atk: 0, def: 0, spd: 0, crit: 0 },
   weapons: { [START_WEAPON]: { grade: 0, lv: 0, dup: 0 } }, weapon: START_WEAPON, mats: {}, gear: {}, wear: { helmet: '', armor: '' }, name: '',
-  hunted: {}, bosses: {}, clears: { grass: 0, desert: 0, volcano: 0, city: 0, ice: 0 }, best: 0, dino: START_DINO,
+  hunted: {}, bosses: {}, clears: { grass: 0, desert: 0, volcano: 0, city: 0, ice: 0 }, best: 0, dino: start,
   set: { bgm: 0.5, sfx: 0.8, shake: true, quality: coarse ? 'low' : 'high' },
-  coins: 0, wild: 0, cards: {}, owned: { [START_DINO]: { star: 0, hunts: 0 } }, map: { lv: 0, boss: 0 }, region: 0, games: 0, buys: 0,
+  coins: 0, wild: 0, cards: {}, owned: { [start]: { star: 0, hunts: 0 } }, map: { lv: 0, boss: 0 }, region: 0, games: 0, buys: 0,
   daily: { day: '', list: [], all: false }, weekly: { week: '', list: [], dinos: [] }, attend: { day: '', count: 0, streak: 0 }, shop: { day: '', n: 0, scale: 0 },
   gems: 0, pets: {}, petOn: [], petBuy: 0,
 });
@@ -39,7 +40,7 @@ function load(): SaveData {
   try {
     const r = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (!r || typeof r !== 'object') return f;
-    const s: SaveData = { ...f, ...r, stats: { ...f.stats, ...r.stats }, clears: { ...f.clears, ...r.clears }, set: { ...f.set, ...r.set }, weapons: { ...f.weapons, ...r.weapons }, gear: { ...r.gear }, wear: { ...f.wear, ...r.wear }, owned: { ...f.owned, ...r.owned }, cards: { ...r.cards }, map: { ...f.map, ...r.map }, daily: { ...f.daily, ...r.daily }, weekly: { ...f.weekly, ...r.weekly }, attend: { ...f.attend, ...r.attend }, shop: { ...f.shop, ...r.shop } };
+    const s: SaveData = { ...f, ...r, stats: { ...f.stats, ...r.stats }, clears: { ...f.clears, ...r.clears }, set: { ...f.set, ...r.set }, weapons: { ...f.weapons, ...r.weapons }, gear: { ...r.gear }, wear: { ...f.wear, ...r.wear }, owned: r.owned && typeof r.owned === 'object' && Object.keys(r.owned).length ? { ...r.owned } : f.owned, cards: { ...r.cards }, map: { ...f.map, ...r.map }, daily: { ...f.daily, ...r.daily }, weekly: { ...f.weekly, ...r.weekly }, attend: { ...f.attend, ...r.attend }, shop: { ...f.shop, ...r.shop } };
     // 손상되거나 옛 버전의 값 정리
     if (!(s.level >= 1)) s.level = 1;
     for (const k of Object.keys(s.weapons)) if (!WEAPONS.some(w => w.id === k) || !GRADES[s.weapons[k]?.grade]) delete s.weapons[k];

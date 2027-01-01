@@ -2,7 +2,8 @@ import type * as THREE from 'three';
 import { Actor } from '../combat/Actor';
 import { calcDamage } from '../combat/CombatSystem';
 import { Trail } from '../combat/EffectSystem';
-import { ATTACKS, CFG, type AtkKind } from '../config/gameConfig';
+import { ATTACKS, CFG, SKILL_LV, type AtkKind } from '../config/gameConfig';
+import { save } from '../save/SaveManager';
 import { angDiff, rand } from '../core/util';
 import { equipped, playerStats, worn } from '../items/Inventory';
 import { makeGear } from '../gear/GearModel';
@@ -53,7 +54,7 @@ export class Player extends Actor {
   private begin(k: Skill) {
     this.skill = k; this.idx = 0; this.sets.clear();
     if (k === 'special') { const s = this.sp.special; this.g.specials++; this.start(s.anim, s.dur); this.cd.special = s.cd; this.leapD = Math.min(99, ...this.g.monsters.filter(m => m.hp > 0 && Math.abs(angDiff(this.yaw, this.yawTo(m))) < 0.7).map(m => Math.max(0, this.distTo(m) - m.radius))); sfx(s.anim === 'roar' ? 'roar' : 'swingBig'); this.g.fx.text(this.pos.x, this.model.height + 0.8, this.pos.z, s.name + '!', '#ffc42e', 26); return; }
-    const a = ATTACKS[k], spd = this.sp.aspd * this.wSpd;
+    const a = ATTACKS[k], spd = this.sp.aspd * this.wSpd * this.st.aspd;
     this.start(k, a.dur / Math.min(1.6, k === 'slash' ? spd : 0.5 + spd * 0.5)); this.cd[k] = a.cd;
     if (k === 'slash') { this.anim.alt = this.alt; this.alt = (this.alt + 1) % 3; }
     sfx(k === 'slash' ? 'swing' : k === 'smash' ? 'swingBig' : 'whirl');
@@ -73,7 +74,7 @@ export class Player extends Actor {
       // 공격 입력
       const free = !this.action || (this.skill === 'slash' && this.prog > 0.78);
       if (free) {
-        const k: Skill | null = this.cd.special <= 0 && inp.take('special') ? 'special' : this.cd.spin <= 0 && inp.take('spin') ? 'spin' : this.cd.smash <= 0 && inp.take('smash') ? 'smash' : inp.take('slash') || inp.held('slash') ? 'slash' : null;
+        const can = (s: Skill) => save.level >= SKILL_LV[s], k: Skill | null = can('special') && this.cd.special <= 0 && inp.take('special') ? 'special' : can('spin') && this.cd.spin <= 0 && inp.take('spin') ? 'spin' : can('smash') && this.cd.smash <= 0 && inp.take('smash') ? 'smash' : inp.take('slash') || inp.held('slash') ? 'slash' : null;
         if (k) { this.yaw = g.aimYaw(mag > 0.2 ? Math.atan2(mv.x, mv.y) : this.yaw); this.begin(k); }
       }
       // 이동

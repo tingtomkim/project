@@ -1,4 +1,4 @@
-export type Btn = 'slash' | 'smash' | 'spin' | 'special' | 'grab';
+export type Btn = 'slash' | 'smash' | 'spin' | 'special';
 /** 키보드·마우스·터치 입력을 하나로 모은다 */
 export class Input {
   keys = new Set<string>(); mx = 0; my = 0; touch = matchMedia('(pointer:coarse)').matches; joy = { x: 0, y: 0 };
@@ -10,7 +10,7 @@ export class Input {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return; // 채팅 입력 중
       if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return; }
       this.keys.add(e.code); if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
-      if (e.code === 'Space') this.press('spin'); else if (e.code === 'KeyQ') this.press('special'); else if (e.code === 'KeyE') this.press('grab'); else if (e.code === 'KeyJ') this.press('slash'); else if (e.code === 'KeyK') this.press('smash');
+      if (e.code === 'Space') this.press('spin'); else if (e.code === 'KeyQ') this.press('special'); else if (e.code === 'KeyJ') this.press('slash'); else if (e.code === 'KeyK') this.press('smash');
       this.onKey(e.code);
     });
     on(window, 'keyup', e => { this.keys.delete(e.code); if (e.code === 'KeyJ') this.release('slash'); });

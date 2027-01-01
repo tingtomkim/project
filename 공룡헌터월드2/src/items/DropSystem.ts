@@ -83,10 +83,10 @@ export class DropSystem {
   fromSource(src: SourceKind, x: number, z: number) {
     const d = DROPS[src];
     for (const [m, a, b, p] of d.mats) if (Math.random() < p) for (let i = randInt(a, b); i > 0; i--) this.mat(m, x, z);
-    if (Math.random() < d.weapon) this.weapon(rollWeapon(this.g.player.sp.diet, src), rollGrade(), x, z);
-    else if (Math.random() < d.weapon * 0.5) this.gear(rollGear(), rollGrade(), x, z);
+    // 완성된 무기·장비는 떨어지지 않는다. 대신 가끔 비늘
+    if (Math.random() < d.weapon) this.mat('scale', x, z);
   }
-  update(dt: number, grab: boolean) {
+  update(dt: number) {
     const p = this.g.player;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const d = this.list[i]; d.t += dt;
@@ -95,8 +95,8 @@ export class DropSystem {
         if (d.y < 0.5) { d.y = 0.5; d.vy = d.vy < -3 ? d.vy * -0.4 : 0; d.vx *= 0.5; d.vz *= 0.5; }
       }
       const dx = p.pos.x - d.x, dz = p.pos.z - d.z, dist = Math.hypot(dx, dz);
-      // 가까이 가면 자동 획득, E 키는 더 멀리 있는 것도 끌어온다
-      if (d.t > 0.5 && p.hp > 0 && (dist < 2.2 + p.radius || (grab && dist < 9))) d.taken = true;
+      // 가까이 가면 자동으로 빨려 들어온다 (줍기 버튼 없음)
+      if (d.t > 0.5 && p.hp > 0 && dist < 4 + p.radius) d.taken = true;
       if (d.taken) {
         const k = Math.min(1, dt * (8 + d.t)); d.x += dx * k; d.z += dz * k; d.y += (1 - d.y) * k;
         if (dist < 1) { this.take(d); this.remove(i); continue; }

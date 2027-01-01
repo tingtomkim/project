@@ -9,13 +9,14 @@ import { GEAR, gearById } from '/src/gear/GearData.ts';
 import { rollGear } from '/src/items/DropSystem.ts';
 import { mapPlan, petSlots, buyPetSlot, togglePet, drawCards, buyStat } from '/src/meta/Meta.ts';
 import { PETS } from '/src/pets/PetData.ts';
+import { SETS } from '/src/items/Bonus.ts';
 
 export function run() {
   const D = window.__dh, res = [], ok = (n, c, info = '') => res.push(`${c ? 'PASS' : 'FAIL'} ${n} ${info}`);
   D.renderer.setAnimationLoop(null); resetSave();
   let g;
   const step = s => D.step(Math.round(s * 60));
-  const start = (dino, map = 'grass') => { D.save.owned[dino] ??= { star: 0, hunts: 0 }; D.save.dino = dino; D.app.play(mapPlan(D.save, map)); g = D.game; g.input.touch = true; return g; };
+  const start = (dino, map = 'grass', lv = 60) => { D.save.level = Math.max(D.save.level, lv); D.save.owned[dino] ??= { star: 0, hunts: 0 }; D.save.dino = dino; D.app.play(mapPlan(D.save, map)); g = D.game; g.input.touch = true; return g; };
   const clear = () => { for (const m of g.monsters) m.remove(); g.monsters.length = 0; g.critters.length = 0; g.spawnT = 1e9; for (const q of g.map.props) { q.alive = false; q.back = 1e9; } g.map.zones.length = g.mapId === 'volcano' ? 1 : 0; g.player.pos.set(0, 0, 6); };
   const dummy = (d = 2.4, id = 'igua') => { const m = new Monster(g, speciesById(id), 1); m.maxHp = m.hp = 1e5; m.think = () => { }; m.pos.set(g.player.pos.x, 0, g.player.pos.z - d); g.monsters.push(m); return m; };
   const guard = (n, f) => { try { f(); } catch (e) { ok(n, false, e.stack.split('\n').slice(0, 3).join(' | ')); } };
@@ -52,7 +53,7 @@ export function run() {
   guard('사물·동물', () => {
     start('trex'); const kinds = [...new Set(g.map.props.map(p => p.kind))]; let drops = 0; for (const k of kinds) { const p = g.map.props.find(q => q.kind === k); g.map.hitProp(p, 99); } drops = g.drops.list.length; ok('사물 드롭', drops >= kinds.length, `${kinds.length}종 ${drops}개`);
     const c = g.critters[0]; c.hit(g.player.pos); c.hit(g.player.pos); c.hit(g.player.pos); ok('동물 아이템', !c.alive && g.drops.list.length > drops);
-    const n0 = Object.values(D.save.mats).reduce((a, b) => a + b, 0); g.drops.list.forEach(d => { d.x = g.player.pos.x + 4; d.z = g.player.pos.z; d.t = 1; }); g.player.hp = g.player.maxHp; g.input.press('grab'); step(1.5); ok('E 줍기', Object.values(D.save.mats).reduce((a, b) => a + b, 0) > n0);
+    const n0 = Object.values(D.save.mats).reduce((a, b) => a + b, 0); g.drops.list.forEach(d => { d.x = g.player.pos.x + 4; d.z = g.player.pos.z; d.t = 1; }); g.player.hp = g.player.maxHp; step(1.5); ok('가까이 가면 자동 줍기 (E 줍기 없음)', Object.values(D.save.mats).reduce((a, b) => a + b, 0) > n0);
     let gw = true; for (let i = 0; i < 400; i++) g.drops.fromSource('rock', 0, 0); for (const d of g.drops.list) if (d.weapon && WEAPONS.find(w => w.id === d.weapon).gold) gw = false; ok('황금 무기는 떨어지지 않음', gw);
   });
   guard('무기', () => {
@@ -70,6 +71,21 @@ export function run() {
     let gold = 0; for (let i = 0; i < 300; i++) if (gearById(rollGear()).gold) gold++; ok('황금 장비는 떨어지지 않음', gold === 0);
     ok('금화 없으면 황금 갑옷 못 만듦', !Inv.craftGear('aGold', 4)); Object.assign(D.save.mats, { gold: 999, scale: 999, bone: 99, hide: 99, branch: 99 });
     ok('황금 갑옷·무기 제작', Inv.craftGear('aGold', 4) && Inv.craft('gold', 4));
+  });
+  guard('기술 잠금 · 별 · 세트 · 시작 공룡', () => {
+    const starts = new Set(); for (let i = 0; i < 12; i++) { resetSave(); starts.add(Object.keys(D.save.owned)[0]); } ok('시작 공룡은 무작위 1마리', starts.size > 1 && Object.keys(D.save.owned).length === 1, [...starts].join());
+    resetSave(); D.save.level = 1; const dino = Object.keys(D.save.owned)[0]; start(dino, 'grass', 1); clear(); g.player.hp = g.player.maxHp = 1e5;
+    g.input.press('special'); g.input.press('spin'); g.input.press('smash'); D.step(3); ok('Lv.1: 강한·회전·특수 잠김', g.specials === 0 && g.player.skill !== 'spin' && g.player.skill !== 'smash', String(g.player.skill));
+    ok('HUD 잠금 표시', document.querySelectorAll('.sk.locked').length === 3);
+    const v1 = g.player.st.spd; D.save.level = 60; g.player.refreshStats(); ok('레벨이 오르면 이동·공격 속도 성장', g.player.st.spd > v1 * 1.2 && g.player.st.aspd > 0.99, v1.toFixed(2) + '->' + g.player.st.spd.toFixed(2));
+    D.step(2); g.input.press('special'); D.step(3); ok('Lv.40 이상: 특수 능력 사용', g.specials === 1);
+    D.save.level = 1; D.save.points = 0; D.save.xp = 0; D.save.map.lv = 50; g.addXp(500); ok('레벨이 오를 때마다 능력치 포인트 1개', D.save.level > 1 && D.save.points === D.save.level - 1, `Lv.${D.save.level} pt ${D.save.points}`);
+    resetSave(); Object.assign(D.save.mats, { bone: 999, stone: 999, scale: 999, gold: 99, hide: 99 }); Inv.addWeapon('bone', 0); Inv.equip('bone');
+    const a0 = Inv.playerStats('trex'); let n = 0; while (Inv.itemStar('weapon', 'bone')) n++; ok('무기 별 5개 · 별마다 새 능력치', n === 5 && D.save.weapons.bone.sb.length === 5, JSON.stringify(D.save.weapons.bone.sb));
+    Inv.addGear('hBone', 0); Inv.wear('helmet', 'hBone'); Inv.addGear('aBone', 0); Inv.wear('armor', 'aBone'); ok('원시 뼈 세트 3개 효과', Inv.activeSets().length === 1 && Inv.activeSets()[0].n === 3);
+    ok('별·세트가 능력치를 올림', Inv.playerStats('trex').atk > a0.atk * 1.1, a0.atk.toFixed(1) + '->' + Inv.playerStats('trex').atk.toFixed(1)); ok('세트 12종', SETS.length === 12);
+    D.app.go('dexWeapon'); ok('무기 도감: 별·세트·공격 길이 표시', !!document.querySelector('.starbox') && document.body.innerHTML.includes('공격 길이'));
+    start('trex'); let big = 0; for (let i = 0; i < 300; i++) g.drops.fromSource('crate', 0, 0); for (const d of g.drops.list) if (d.weapon || d.gear) big++; ok('완성 무기·장비는 떨어지지 않음', big === 0);
   });
   guard('펫 · 보석 · 코인 능력치', () => {
     resetSave(); ok('펫 10종 (버프형 5 · 공격형 5)', PETS.length === 10 && PETS.filter(p => p.kind === 'buff').length === 5);
@@ -99,7 +115,7 @@ export function run() {
     if (map === 'city') { const p = g.map.pads[0]; g.player.pos.set(p.x, 0, p.z); let my = 0; for (let i = 0; i < 90; i++) { D.step(1); my = Math.max(my, g.player.pos.y); } ok('트램펄린 점프', my > 3, my.toFixed(1)); g.map.nextCrate = 0; D.step(2); const n = g.map.props.length; step(6); ok('낙하산 보급 상자', g.map.props.length > n && g.map.props.at(-1).kind === 'crate'); }
     if (map === 'desert') { const c = g.map.props.find(p => p.kind === 'cactus' && p.alive); g.player.hp = 150; g.player.pos.set(c.x + 0.5, 0, c.z); step(0.2); ok('선인장 피해', g.player.hp < 150); }
     const b = g.boss; b.hurt(1e7, g.player.pos, 5, 0); ok(`${map} 보스 기절`, g.state === 'won' && b.state === 'down'); for (let i = 0; i < 600 && D.game; i++) D.step(1); ok(`${map} 결과 화면`, !D.game && !!document.querySelector('.result') && D.save.clears[map] === 1 && D.save.level >= lv0);
-    const s = JSON.parse(localStorage.getItem('dino-hunter-world2-v1')); ok(`${map} 저장`, s.clears[map] === 1 && s.bosses[boss] === 1 && Object.keys(s.weapons).length >= 2, JSON.stringify({ c: s.clears[map], b: s.bosses[boss], w: Object.keys(s.weapons).length }));
+    const s = JSON.parse(localStorage.getItem('dino-hunter-world2-v1')); ok(`${map} 저장`, s.clears[map] === 1 && s.bosses[boss] === 1 && Object.keys(s.weapons).length === 1, JSON.stringify({ c: s.clears[map], b: s.bosses[boss], w: Object.keys(s.weapons).length }));
   });
   D.app.go('menu');
   return res.filter(x => x.startsWith('FAIL')).join('\n') + `\n통과 ${res.filter(x => x.startsWith('PASS')).length} / ${res.length}\n` + res.filter(x => x.startsWith('PASS') && !x.includes('특수')).slice(-30).join('\n');

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CFG, LV_OVER, xpBoss, xpKill, xpNeed } from '../config/gameConfig';
+import { CFG, LV_OVER, SKILL_LV, SKILL_NAME, xpBoss, xpKill, xpNeed } from '../config/gameConfig';
 import { speciesById } from '../characters/DinosaurData';
 import { Player } from '../characters/Player';
 import { CombatSystem } from '../combat/CombatSystem';
@@ -34,6 +34,7 @@ const T1 = new THREE.Vector3(), T2 = new THREE.Vector3(), T3 = new THREE.Vector3
 export interface HuntResult { map: MapId; boss: string; xp: number; score: number; best: boolean; combo: number; time: number; mats: Partial<Record<MatId, number>>; weapons: { id: string; grade: number }[]; gear: { id: string; grade: number }[]; hunted: Record<string, number>; levels: number; downs: number; plan: HuntPlan; kills: number; specials: number }
 
 /** 사냥 한 판을 진행하는 장면 */
+const BOSS_MATS: MatId[] = ['meat', 'bone', 'stone', 'branch', 'leaf', 'hide', 'fish', 'wool', 'petal', 'fruit', 'pumpkin', 'corn', 'cactus', 'mushroom', 'metal'];
 export class GameScene {
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(38, 1, 0.1, 140);
   input: Input; fx!: EffectSystem; hud!: GameHUD; map!: GameMap; drops!: DropSystem; combat!: CombatSystem; player!: Player;
@@ -94,9 +95,11 @@ export class GameScene {
   private addXp(n: number) {
     const cap = save.map.lv + LV_OVER; if (save.level >= cap) { save.xp = 0; return; }
     save.xp += n; this.xpGot += n; let up = false;
-    while (save.xp >= xpNeed(save.level) && save.level < cap) { save.xp -= xpNeed(save.level); save.level++; this.levels++; up = true; }
+    const lv0 = save.level;
+    while (save.xp >= xpNeed(save.level) && save.level < cap) { save.xp -= xpNeed(save.level); save.level++; save.points++; this.levels++; up = true; }
+    const opened = (Object.keys(SKILL_LV) as (keyof typeof SKILL_LV)[]).filter(k => SKILL_LV[k] > lv0 && SKILL_LV[k] <= save.level);
     if (save.level >= cap) save.xp = 0;
-    if (up) { const p = this.player; p.refreshStats(); if (p.hp > 0) p.hp = p.maxHp; sfx('level'); this.fx.ring(p.pos.x, p.pos.z, 5, 0xffc42e, 0.8); this.fx.burst(p.pos.x, 1.5, p.pos.z, [0xffc42e, 0xffffff], 26, 'star', 8, 0.22); this.hud.banner(`레벨 ${save.level}!`, '체력·공격력이 올랐어요! 능력치는 코인으로 올려요', 'gold'); }
+    if (up) { const p = this.player; p.refreshStats(); if (p.hp > 0) p.hp = p.maxHp; sfx('level'); this.fx.ring(p.pos.x, p.pos.z, 5, 0xffc42e, 0.8); this.fx.burst(p.pos.x, 1.5, p.pos.z, [0xffc42e, 0xffffff], 26, 'star', 8, 0.22); this.hud.banner(`레벨 ${save.level}!`, opened.length ? `새 기술: ${opened.map(k => SKILL_NAME[k]).join(', ')}!` : '능력치 포인트 +1! 🎒가방에서 찍어요', 'gold'); }
     persist(); this.hud.refresh();
   }
   /** 공룡 사냥 성공 */
@@ -112,17 +115,15 @@ export class GameScene {
     this.net?.killed(m);
     if (m.boss) { this.win(m); return; }
     this.kills++;
-    const diet = this.player.sp.diet;
-    if (Math.random() < 0.12) this.drops.gear(rollGear(), rollGrade(Math.min(3, this.mlv * 0.2)), x, z);
-    else if (Math.random() < 0.22) this.drops.weapon(m.weaponId && m.sp.diet === diet && Math.random() < 0.6 ? m.weaponId : rollWeapon(diet), rollGrade(Math.min(3, this.mlv * 0.2)), x, z);
+    // 완성된 무기·장비는 떨어지지 않는다: 재료를 모아 직접 만든다
+    if (Math.random() < 0.3) this.drops.mat('scale', x, z);
     this.hud.toast(`<b>${m.sp.name} ${m.sp.unit ? '물리치기' : '사냥'} 성공!</b><br>경험치 +${xp}`, '', id); this.hud.refresh();
     if (this.kills >= CFG.huntGoal && !this.boss && !this.guest) this.spawnBoss();
   }
   private win(b: Monster) {
     this.state = 'won'; this.wonT = 5; this.fx.clearWarns();
-    // 보스 보상: 희귀 이상 무기 2개 (바로 지급)
-    for (let i = 0; i < 2; i++) { const id = rollWeapon(this.player.sp.diet), grade = rollGrade(1.5 + this.mlv * 0.2, 2); addWeapon(id, grade); this.weaponsGot.push({ id, grade }); }
-    { const id = rollGear(), grade = rollGrade(1.5 + this.mlv * 0.2, 2); addGear(id, grade); this.gearGot.push({ id, grade }); }
+    // 보스 보상: 완성된 무기·장비 대신 제작 재료 꾸러미 (비늘 + 무작위 재료 2종)
+    { const bag: [MatId, number][] = [['scale', 6 + Math.floor(this.mlv / 10)], [pick(BOSS_MATS), 4], [pick(BOSS_MATS), 4]]; for (const [k, n] of bag) { addMat(k, n); this.mats[k] = (this.mats[k] ?? 0) + n; } }
     // 황금 장비 재료: 보스마다 금화 (도시 보스는 더 많이)
     const gold = this.plan.regionBoss ? 12 : this.mapId === 'city' ? 3 : 2; addMat('gold', gold); this.mats.gold = (this.mats.gold ?? 0) + gold;
     save.bosses[b.sp.id] = (save.bosses[b.sp.id] ?? 0) + 1; save.clears[this.mapId]++; persist(true);
@@ -164,10 +165,7 @@ export class GameScene {
     for (let i = this.monsters.length - 1; i >= 0; i--) if (this.monsters[i].gone) { this.monsters[i].remove(); this.monsters.splice(i, 1); }
     for (const c of this.critters) c.update(dt);
     if (this.state === 'play' && !this.guest && !this.boss && this.monsters.length < CFG.population && (this.spawnT -= dt) <= 0) { this.spawnT = 3; this.spawn(20); }
-    // E: 주변 아이템 끌어오기 + 가까운 작은 식물 채집
-    const grab = this.input.take('grab');
-    if (grab && p.hp > 0) { this.fx.ring(p.pos.x, p.pos.z, 5, 0xfff4d6, 0.3); const q = this.map.props.find(q => q.alive && Math.hypot(q.x - p.pos.x, q.z - p.pos.z) < 3 && ['grass', 'flower', 'carrot', 'mushroom', 'fishPool', 'corn'].includes(q.kind)); if (q) this.map.hitProp(q, 9); }
-    this.drops.update(dt, grab); this.combat.update(dt); this.map.update(dt); this.fx.update(dt);
+    this.drops.update(dt); this.combat.update(dt); this.map.update(dt); this.fx.update(dt);
     this.updateCamera(real); this.hud.update(real);
     if (this.state === 'won' && (this.wonT -= real) <= 0) this.finish();
   }
