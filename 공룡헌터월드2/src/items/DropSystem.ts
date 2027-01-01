@@ -36,6 +36,7 @@ export const DROPS: Record<SourceKind, { mats: MatRoll[]; weapon: number }> = {
   vending: { mats: [['fruit', 1, 2, 1], ['corn', 1, 2, 0.7], ['metal', 1, 1, 0.6], ['gold', 1, 1, 0.08]], weapon: 0.14 }, car: { mats: [['metal', 2, 3, 1], ['hide', 1, 1, 0.3]], weapon: 0.14 },
   lamp: { mats: [['metal', 1, 2, 1]], weapon: 0.08 }, trash: { mats: [['fruit', 1, 1, 0.6], ['metal', 1, 1, 0.6], ['bone', 1, 1, 0.4]], weapon: 0.1 },
   crate: { mats: [['metal', 2, 3, 1], ['gold', 1, 2, 0.7], ['scale', 1, 2, 0.6]], weapon: 0.6 },
+  bigTree: { mats: [['branch', 2, 4, 1], ['leaf', 1, 2, 0.8], ['fruit', 1, 1, 0.25]], weapon: 0.12 },
   chest: { mats: [['gold', 2, 3, 1], ['sk1', 2, 4, 1], ['sk2', 1, 2, 0.6], ['sk3', 1, 1, 0.2], ['bone', 1, 2, 0.6], ['scale', 1, 2, 0.8]], weapon: 0.5 },
   person: { mats: [['fruit', 1, 2, 1], ['corn', 1, 1, 0.5], ['gold', 1, 1, 0.05]], weapon: 0.1 }, dog: { mats: [['bone', 1, 2, 1], ['wool', 1, 1, 0.5]], weapon: 0.12 },
   cat: { mats: [['fish', 1, 2, 1], ['wool', 1, 1, 0.5]], weapon: 0.12 }, chick: { mats: [['corn', 1, 2, 1], ['petal', 1, 1, 0.5]], weapon: 0.1 },

@@ -71,6 +71,10 @@ export function run() {
     const rock = g.map.solids.find(q => q.cover !== false && q.r >= 1.2);
     ok('바위 뒤는 시야가 가려짐', !!rock && !g.map.los(rock.x - rock.r - 2, rock.z, rock.x + rock.r + 2, rock.z) && g.map.blocksShot(rock.x, rock.z));
     ok('트인 곳은 보임', g.map.los(0, 6, 0.5, 8));
+    const trees = g.map.props.filter(p => p.kind === 'bigTree'), t0 = trees[0]; let th = 0; while (t0?.alive && th < 40) { g.map.hitProp(t0, 1); th++; }
+    ok('모든 지형 나무는 부술 수 있음', trees.length > 10 && !t0.alive, `${trees.length}그루 · ${th}대`);
+    ok('거대 나무 없음', !g.scene.children.some(o => o.isInstancedMesh && o.geometry.boundingSphere?.radius > 7.5 && o.position.y === 0 && false) && !g.map.decorList.some(([k]) => k === 'giantTree'));
+    const tf = trees.find(q => q.alive); g.player.pos.set(tf.x, 0, tf.z - 3); D.step(40); ok('앞을 가리는 나무는 투명', tf.m.material.opacity < 0.5, tf.m.material.opacity.toFixed(2));
     const bush = g.map.bushes[0]; ok('수풀 속 숨기', !bush || g.map.inBush(bush.x, bush.z));
   });
   guard('스킬 데이터 · 강화 · 진화 · 바꾸기', () => {

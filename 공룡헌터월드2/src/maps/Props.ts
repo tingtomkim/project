@@ -32,6 +32,8 @@ export const PROPS: Record<PropKind, Def> = {
   trash: { hits: 1, radius: 0.45, solid: false, fx: [0x6cc04a, 0xffffff], build: g => { g.cyl(0.32, 0.27, 0.8, 0x4fa060, 0, 0.4, 0, 0, 0, 0, 12).cyl(0.36, 0.36, 0.08, 0x3a8a4a, 0, 0.84, 0, 0, 0, 0, 12).box(0.2, 0.06, 0.06, 0xffffff, 0, 0.9, 0); } },
   /** 탐험 보상: 맵 가장자리 바위·나무 뒤에 숨겨진 보물 상자 */
   chest: { hits: 2, radius: 0.7, solid: true, fx: [0xffc42e, 0xfff27a, 0xffffff], build: g => { g.box(1.2, 0.7, 0.85, 0x9a5a2a, 0, 0.35, 0, 0, 0, 0, 0.1).cyl(0.43, 0.43, 1.2, 0xb06a32, 0, 0.72, 0, 0, 0, Math.PI / 2, 10); for (const x of [-0.45, 0, 0.45]) g.box(0.1, 0.78, 0.9, 0xffc42e, x, 0.38, 0).cyl(0.45, 0.45, 0.1, 0xffc42e, x, 0.72, 0, 0, 0, Math.PI / 2, 10); g.box(0.24, 0.28, 0.08, 0xffe27a, 0, 0.6, 0.45).ball(0.05, 0.05, 0.03, 0x2b1d14, 0, 0.58, 0.5); } },
+  /** 지형 나무 (정글 나무·소나무·야자·고목): 모양은 Decor.ts 에서 만들고 여기선 맞는 횟수·파편만 */
+  bigTree: { hits: 6, radius: 0.8, solid: true, fx: [0x5fae3a, 0x7d5230, 0x3f7a30], build: () => { /* Decor.ts */ } },
   crate: { hits: 3, radius: 0.75, solid: true, fx: [0xc9843f, 0xffc42e, 0xffffff], build: g => { g.box(1.3, 1.1, 1.3, 0xc9843f, 0, 0.55, 0, 0, 0, 0, 0.12); for (const y of [0.1, 1.0]) g.box(1.34, 0.12, 1.34, 0x8a5a2b, 0, y, 0, 0, 0, 0, 0.1); for (const s of [-1, 1]) g.box(0.12, 1.1, 1.34, 0x8a5a2b, s * 0.62, 0.55, 0, 0, 0, 0, 0.1); g.ball(0.26, 0.26, 0.04, 0xffc42e, 0, 0.6, 0.66).box(0.1, 0.3, 0.06, 0xffffff, 0, 0.6, 0.69).box(0.3, 0.1, 0.06, 0xffffff, 0, 0.6, 0.69); } },
 };
 const cache = new Map<string, THREE.BufferGeometry>();

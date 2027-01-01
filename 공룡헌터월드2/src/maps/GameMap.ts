@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CFG } from '../config/gameConfig';
 import { WIND, richMat, sharedMat, toon } from '../core/geo';
-import { DECOR, buildDecor, rs, type DecorKind, type DecorTheme, type Placed } from './Decor';
+import { DECOR, TREE_KINDS, buildDecor, rs, treeMesh, type DecorKind, type DecorTheme, type Placed } from './Decor';
 import { TAU, lrand, rand } from '../core/util';
 import { qLv, save, type MapId } from '../save/SaveManager';
 import { sfx } from '../audio/AudioManager';
@@ -27,8 +27,8 @@ export abstract class GameMap {
   abstract propList: [PropKind, number][]; abstract critters: CritterKind[];
   zones: Zone[] = []; props: Prop[] = []; solids: { x: number; z: number; r: number; cover?: boolean }[] = [];
   /** 지형물: 종류 · 개수 (맵마다 바꾼다) · 절벽 능선 수 · 언덕 높이 · 흙길 색 */
-  decorList: [DecorKind, number][] = [['giantTree', 10], ['pine', 26], ['boulder', 16], ['bush', 34], ['fern', 60], ['log', 8], ['stump', 8]];
-  ridges = 3; hill = 1.1; path = 0xb59a6a; edge: DecorKind[] = ['pine', 'giantTree'];
+  decorList: [DecorKind, number][] = [['jungleTree', 8], ['pine', 30], ['boulder', 16], ['bush', 34], ['fern', 60], ['log', 8], ['stump', 8]];
+  ridges = 3; hill = 1.1; path = 0xb59a6a; edge: DecorKind[] = ['pine', 'jungleTree'];
   get dtheme(): DecorTheme { return { leaf: this.theme.leaf, leaf2: this.theme.leaf2, rock: this.theme.rock, wood: 0x6e4a2c }; }
   bushes: { x: number; z: number; r: number }[] = []; private pathPts: [number, number][] = [];
   sun!: THREE.DirectionalLight; hemi!: THREE.HemisphereLight;
@@ -119,9 +119,11 @@ export abstract class GameMap {
   }
   /** 지형물 배치: 절벽 능선(협곡 길목) → 큰 나무·바위 → 덤불·고사리 → 먼 산 */
   private placeDecor() {
-    const R = CFG.worldR, list: Placed[] = [], ok = (x: number, z: number, rr: number) => Math.hypot(x, z) < R - 3 && Math.hypot(x, z - 6) > 9 + rr && !this.blocked(x, z, rr + 0.6) && !list.some(p => p.r > 0 && Math.hypot(p.x - x, p.z - z) < p.r + rr + 0.8) && this.pathDist(x, z) > rr + 1.2 && !this.roadAt(x, z);
+    const R = CFG.worldR, list: Placed[] = [], trees: Placed[] = [], ok = (x: number, z: number, rr: number) => Math.hypot(x, z) < R - 3 && Math.hypot(x, z - 6) > 9 + rr && !this.blocked(x, z, rr + 0.6) && !list.some(p => p.r > 0 && Math.hypot(p.x - x, p.z - z) < p.r + rr + 0.8) && this.pathDist(x, z) > rr + 1.2 && !this.roadAt(x, z);
     const put = (kind: DecorKind, x: number, z: number, s: number) => {
-      const d = DECOR[kind], rr = d.r * s; list.push({ kind, x, z, r: rr, s, rot: lrand(0, TAU) });
+      const d = DECOR[kind], rr = d.r * s;
+      if (TREE_KINDS.includes(kind)) { trees.push({ kind, x, z, r: rr, s, rot: lrand(0, TAU) }); return; } // 나무는 부술 수 있는 오브젝트로
+      list.push({ kind, x, z, r: rr, s, rot: lrand(0, TAU) });
       if (rr > 0) this.solids.push({ x, z, r: rr, cover: d.cover }); if (d.bush) this.bushes.push({ x, z, r: 1.6 * s });
     };
     // 절벽 능선: 호를 따라 이어 붙이고 가운데를 비워 좁은 길목을 만든다
@@ -137,6 +139,10 @@ export abstract class GameMap {
     for (let i = 0; i < 90; i++) { const a = i / 90 * TAU + lrand(-0.02, 0.02), rr = R + lrand(1, 7); list.push({ kind: this.edge[i % this.edge.length], x: Math.sin(a) * rr, z: Math.cos(a) * rr, r: 0, s: lrand(1, 1.5), rot: lrand(0, TAU) }); }
     for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, rr = R + lrand(20, 34); list.push({ kind: 'mountain', x: Math.sin(a) * rr, z: Math.cos(a) * rr, r: 0, s: lrand(1, 1.9), rot: lrand(0, TAU) }); }
     buildDecor(this.g.scene, list, this.dtheme, (x, z) => this.hAt(x, z));
+    trees.forEach((p, i) => {
+      const m = treeMesh(p.kind, this.dtheme, i % 2); m.position.set(p.x, this.hAt(p.x, p.z) - 0.05, p.z); m.rotation.y = p.rot; m.scale.setScalar(p.s); this.g.scene.add(m);
+      this.props.push({ kind: 'bigTree', x: p.x, z: p.z, radius: Math.max(0.5, p.r), hits: PROPS.bigTree.hits + Math.round(p.s * 2), alive: true, back: 0, shake: 0, m, scale: p.s, ph: rand(0, 6) });
+    });
   }
   // ───────── 지형을 이용한 전투 ─────────
   /** 이 점을 엄폐물(바위·나무·절벽·통나무)이 막고 있나 */
@@ -181,6 +187,7 @@ export abstract class GameMap {
     g.fx.burst(q.x, 1, q.z, d.fx, q.hits <= 0 ? 16 : 6, 'chip', 6, 0.22); g.fx.impact(q.x, 1, q.z, 0xffffff, 1.8);
     if (q.hits <= 0) {
       q.alive = false; q.m.visible = false; q.back = rand(30, 50); g.drops.fromSource(q.kind, q.x, q.z); g.addScore(10);
+      if (q.kind === 'bigTree') { g.fx.burst(q.x, 3, q.z, [this.dtheme.leaf, this.dtheme.leaf2, 0x7d5230], 22, 'chip', 7, 0.3); g.fx.shake(0.15); }
       if (q.kind === 'chest') { g.chests++; g.fx.burst(q.x, 1.2, q.z, [0xffc42e, 0xfff27a, 0xffffff], 30, 'star', 8, 0.3); g.fx.text(q.x, 2.4, q.z, '보물 상자!', '#ffc42e', 30); sfx('rare'); }
     }
   }
@@ -207,6 +214,7 @@ export abstract class GameMap {
     this.t += dt; this.sway.value = this.t; WIND.value = this.t; this.hurtCd -= dt; const p = this.g.player.pos;
     this.sun.position.set(p.x + 14, 28, p.z + 9); this.sun.target.position.set(p.x, 0, p.z);
     for (const q of this.props) {
+      if (q.kind === 'bigTree') { const mat = q.m.material as THREE.MeshStandardMaterial, hide = q.alive && q.z > p.z - 0.5 && q.z - p.z < 10 && Math.abs(q.x - p.x) < 3.2 + q.scale, op = hide ? 0.28 : 1; if (Math.abs(mat.opacity - op) > 0.01) { mat.opacity += (op - mat.opacity) * Math.min(1, dt * 8); if (Math.abs(mat.opacity - op) < 0.02) mat.opacity = op; mat.transparent = mat.opacity < 0.99; mat.depthWrite = !mat.transparent; } }
       if (q.kind === 'chest' && q.alive && Math.random() < dt * 3) this.g.fx.puff(q.x + rand(-.5, .5), 1.1, q.z + rand(-.5, .5), 0xffe27a, 1, 0.14, 1.6); // 반짝반짝
       if (!q.alive) { if (q.once) continue; if ((q.back -= dt) <= 0 && Math.hypot(p.x - q.x, p.z - q.z) > 4) { q.alive = true; q.hits = PROPS[q.kind].hits; q.m.visible = true; q.shake = 0; } continue; }
       if (q.shake > 0) { q.shake = Math.max(0, q.shake - dt * 3.5); q.m.rotation.z = Math.sin(q.shake * 25) * 0.18 * q.shake; const s = q.scale * (1 + q.shake * 0.1); q.m.scale.set(s, q.scale * (1 - q.shake * 0.12), s); }

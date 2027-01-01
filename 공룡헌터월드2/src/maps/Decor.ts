@@ -65,3 +65,12 @@ export function buildDecor(scene: THREE.Scene, list: Placed[], t: DecorTheme, hA
   }
 }
 export const rs = (d: Def) => lrand(d.scale[0], d.scale[1]);
+/** 부술 수 있는 나무 종류 (인스턴싱 대신 하나씩 그려서 부서지고 투명해질 수 있다) */
+export const TREE_KINDS: DecorKind[] = ['jungleTree', 'pine', 'snowPine', 'palm', 'deadTree'];
+const treeGeo = new Map<string, THREE.BufferGeometry>();
+/** 나무 한 그루: 모양은 같은 종류끼리 공유, 재질은 그루마다 (가까이 가리면 투명하게) */
+export function treeMesh(kind: DecorKind, t: DecorTheme, v: number) {
+  const key = `${kind}${v}${t.leaf}${t.wood}`; let g = treeGeo.get(key);
+  if (!g) { const b = new Geo(); DECOR[kind].build(b, t, v); treeGeo.set(key, g = b.build()); }
+  const d = DECOR[kind], m = new THREE.Mesh(g, richMat('prop', {}, d.sway ? { sway: d.sway } : undefined)); m.castShadow = true; m.receiveShadow = true; return m;
+}

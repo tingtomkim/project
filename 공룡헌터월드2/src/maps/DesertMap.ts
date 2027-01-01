@@ -25,7 +25,6 @@ export class DesertMap extends GameMap {
     // 거대한 공룡 화석
     const f = new Geo(); for (let i = 0; i < 8; i++) f.ball(0.5, 0.45, 0.5, 0xfff0d2, 0, 0.35, -i * 1.1); for (let i = 1; i < 6; i++) for (const s of [-1, 1]) { f.cyl(0.16, 0.22, 1.8, 0xfff0d2, s * 1.0, 0.8, -i * 1.15, 0, 0, s * -0.9).cyl(0.06, 0.16, 1.4, 0xfff0d2, s * 1.7, 1.9, -i * 1.15, 0, 0, s * 0.25); }
     f.box(1.7, 1.2, 2, 0xfff3d6, 0, 0.9, 1.4).box(1.2, 0.7, 1.2, 0xfff3d6, 0, 0.7, 2.8); for (const s of [-1, 1]) f.ball(0.3, 0.35, 0.2, 0x3a281a, s * 0.75, 1.2, 1.9); add(f, -12, -6, 0.7);
-    for (const [x, z] of [[17, -17], [23, -10], [-28, 12]]) { const p = new Geo().cyl(0.22, 0.36, 4, 0x9a6a3a, 0, 2, 0, 0, 0, 0.12); for (let i = 0; i < 7; i++) { const a = i * 0.9; p.ball(0.35, 0.1, 1.2, i % 2 ? 0x4fa03c : 0x74c24f, Math.sin(a) - 0.2, 4, Math.cos(a), 0.35, a); } add(p, x, z); this.solids.push({ x, z, r: 0.5 }); }
     this.tufts(220, [0xb5a050, 0xc9b565], 0.35); this.ambient(160, 0xf5dca0, 0.13, [5, -0.2, 1], 0.6);
   }
   protected tick(dt: number) {

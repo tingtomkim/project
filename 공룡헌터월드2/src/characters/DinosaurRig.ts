@@ -30,6 +30,8 @@ function leg(m: number, d: number, w: number, h: number, foot: number) {
 const arm = (m: number, d: number, w: number, len: number) =>
   new Geo().box(w, len, w, m, 0, len / 2, 0).box(w * 1.35, w * 1.2, w * 1.35, d, 0, len, 0).build();
 
+/** 스피노 모양을 빌리지만 등 돛은 없는 공룡 */
+const NO_SAIL = ['baryo', 'sucho'];
 /** 두 발 공룡 (육식 + 조각류) */
 function biped(s: Species): Rig {
   const [m, b, a] = s.colors, d = shade(m, -0.25), id = s.look ?? s.id;
@@ -40,7 +42,7 @@ function biped(s: Species): Rig {
   const w = raptor ? 0.7 : herb ? 0.9 : id === 'giga' || id === 'trex' ? 1.0 : 0.86, legH = 0.95;
   const body = new Geo().box(w, 0.9, 1.3, m, 0, 1.22, 0, -0.28).box(w * 0.82, 0.6, 1.05, b, 0, 1.05, 0.17, -0.28);
   if (['allo', 'tarbo', 'trex', 'veloci', 'igua'].includes(id)) for (let i = 0; i < 3; i++) body.box(w * 1.03, 0.34, 0.13, a, 0, 1.5 + i * 0.09, -0.38 + i * 0.34, -0.28);
-  if (id === 'spino') for (let i = 0; i < 7; i++) { const h = [0.5, 0.85, 1.15, 1.3, 1.15, 0.85, 0.5][i]; body.box(0.12, h, 0.2, i % 2 ? a : shade(a, 0.3), 0, 1.5 + h / 2 + i * 0.04, -0.6 + i * 0.2); }
+  if (id === 'spino' && !NO_SAIL.includes(s.id)) for (let i = 0; i < 7; i++) { const h = [0.5, 0.85, 1.15, 1.3, 1.15, 0.85, 0.5][i]; body.box(0.12, h, 0.2, i % 2 ? a : shade(a, 0.3), 0, 1.5 + h / 2 + i * 0.04, -0.6 + i * 0.2); }
   if (id === 'giga') for (let i = 0; i < 5; i++) body.cone(0.14, 0.38, a, 0, 1.68 + i * 0.07, -0.5 + i * 0.25, -0.3);
   if (id === 'tarbo') for (const x of [-0.26, 0.26]) for (let i = 0; i < 3; i++) body.cone(0.1, 0.3, a, x, 1.68 + i * 0.08, -0.4 + i * 0.36);
   if (id === 'carno') for (let i = 0; i < 8; i++) body.ball(0.07, 0.06, 0.07, a, (i % 2 ? 1 : -1) * w * 0.45, 1.3 + (i % 3) * 0.12, -0.5 + i * 0.13);
@@ -99,7 +101,7 @@ function biped(s: Species): Rig {
   const tail = new Geo().box(w * 0.66, 0.55, 0.95, m, 0, 0, -0.35, 0.12).box(w * 0.5, 0.3, 0.8, b, 0, -0.15, -0.32, 0.12);
   const tl = raptor ? 1.3 : 1.1, tail2 = new Geo().cone(w * 0.28, tl, m, 0, 0, -tl / 2 + 0.1, -Math.PI / 2);
   if (raptor) for (let i = -2; i <= 2; i++) tail2.box(0.13, 0.05, 0.6, i % 2 ? a : b, i * 0.16, 0.02, -tl + 0.1, 0, i * -0.28);
-  if (id === 'spino') for (let i = 0; i < 3; i++) tail.box(0.1, 0.4 - i * 0.1, 0.2, a, 0, 0.38 - i * 0.04, -0.1 - i * 0.24);
+  if (id === 'spino' && !NO_SAIL.includes(s.id)) for (let i = 0; i < 3; i++) tail.box(0.1, 0.4 - i * 0.1, 0.2, a, 0, 0.38 - i * 0.04, -0.1 - i * 0.24);
   const aw = herb ? 0.24 : raptor ? 0.2 : 0.22, al = herb ? 0.55 : raptor ? 0.5 : 0.42;
   const armL = new Geo().box(aw, al, aw, m, 0, -al / 2, 0.06, -0.3).box(aw * 1.2, aw, aw * 1.3, d, 0, -al, 0.14);
   if (id === 'igua') armL.cone(0.1, 0.42, WHITE, 0, -al + 0.22, 0.2);
