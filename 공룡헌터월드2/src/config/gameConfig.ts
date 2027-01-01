@@ -1,7 +1,8 @@
 export const CFG = {
   worldR: 44,
   population: 10,          // 맵에 동시에 있는 일반 공룡 수
-  huntGoal: 20,            // 맵 하나에 나오는 일반 공룡 수. 모두 잡으면 바로 보스
+  huntGoal: 20,            // (옛 값) 지금은 맵마다 mobCount() 마리
+  body: 0.78,              // 플레이어·적 몸 크기 배율 (작게 해서 화면에 더 많이 보이게)
   comboWindow: 2.3,
   critMul: 1.9,
   reviveTime: 3.5,
@@ -28,3 +29,21 @@ export const SKILL_NAME = { slash: '일반 공격', smash: '강한 공격', spin
 
 /** 보스 카운트: 맵에 들어가고 3~5분 뒤 보스 등장 (대부분 5분) */
 export const bossTime = (rnd = Math.random) => rnd() < 0.7 ? 300 : Math.round(180 + rnd() * 120);
+/** 맵 하나에 나오는 적 수: 50~100마리 무작위. 동시에 나와 있는 수는 population */
+export const mobCount = (rnd = Math.random) => 50 + Math.floor(rnd() * 51);
+/** 이만큼 잡으면 시간이 남아도 보스 등장: 전체의 80~100% 중 무작위 */
+export const bossKillsFor = (total: number, rnd = Math.random) => Math.ceil(total * (0.8 + rnd() * 0.2));
+/** 일반 몹 등급: 평화의 땅부터 노멀·매직·레어·유니크·신화가 섞여 나온다 (뒤 테마·지역일수록 자주) */
+export const MOB_GRADES = [
+  { name: '', css: '#fff4d6', color: 0xffffff, hp: 1, atk: 1, size: 1, xp: 1 },
+  { name: '매직', css: '#4f9dff', color: 0x3f8cff, hp: 1.8, atk: 1.25, size: 1.08, xp: 2 },
+  { name: '레어', css: '#ffd93a', color: 0xffd23a, hp: 3, atk: 1.5, size: 1.16, xp: 3 },
+  { name: '유니크', css: '#cf9cff', color: 0xb76bff, hp: 5, atk: 1.8, size: 1.25, xp: 5 },
+  { name: '신화', css: '#ff4a4a', color: 0xff3030, hp: 8, atk: 2.2, size: 1.35, xp: 8 },
+];
+export function rollMobGrade(region: number, theme: number, rnd = Math.random) {
+  const d = region * 10 + Math.max(0, theme), q = rnd();
+  const p = [0.0012 + 0.0004 * d, 0.006 + 0.001 * d, 0.025 + 0.0025 * d, 0.09 + 0.004 * d]; // 신화 · 유니크 · 레어 · 매직
+  let acc = 0; for (let i = 0; i < 4; i++) { acc += p[i]; if (q < acc) return 4 - i; }
+  return 0;
+}

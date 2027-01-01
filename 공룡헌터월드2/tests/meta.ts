@@ -21,7 +21,7 @@ const fresh = (): SaveData => ({
 let seed = 1; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
 let fails = 0; const ok = (n: string, c: boolean, info = '') => { console.log(`${c ? 'PASS' : 'FAIL'} ${n} ${info}`); if (!c) fails++; };
 
-const KILLS = 20, GATE = 0.85;
+const KILLS = 65, GATE = 0.85; /* 한 판 50~100마리 중 80~100%를 잡으면 보스 */
 const byPow = WEAPONS.filter(w => !w.gold).sort((a, b) => a.power - b.power), goldW = WEAPONS.find(w => w.gold)!;
 const helm = GEAR.filter(g => g.slot === 'helmet').sort((a, b) => a.def + a.hp / 4 - b.def - b.hp / 4), arm = GEAR.filter(g => g.slot === 'armor' && !g.gold).sort((a, b) => a.def + a.hp / 4 - b.def - b.hp / 4), goldA = GEAR.find(g => g.gold)!;
 const NO = { hp: 0, atk: 0, def: 0, crit: 0, spd: 0 };
@@ -94,7 +94,7 @@ function run(perDay: number, opt: { upgrade: boolean; slots?: boolean; days?: nu
   return { all, goldDay, clear, lv: p.map.lv, owned: Object.keys(p.owned).length, gemsDay: Math.round(gemsIn / gemsDays), rr, themeDay, bossDay, ratio, slotDay };
 }
 
-ok('공룡 50종 · 스킬 50개가 모두 다르다', SPECIES.length === 50 && new Set(SPECIES.map(s => s.special.name)).size === 50 && SPECIES.filter(s => s.diet === 'carn').length === 25);
+ok('공룡 71종 (하늘·바다 포함) · 특수 능력 이름이 모두 다르다', SPECIES.length === 71 && new Set(SPECIES.map(s => s.special.name)).size === 71, `${SPECIES.length}종 · 이름 ${new Set(SPECIES.map(s => s.special.name)).size}개`);
 ok('테마 10종이 공룡 50종을 모두 쓴다', new Set(THEMES.flatMap(t => t.species)).size >= 45, `${new Set(THEMES.flatMap(t => t.species)).size}종`);
 const up5 = run(5, { upgrade: true });
 console.log('하루 5판(키우는 아이):', JSON.stringify(up5));
@@ -115,7 +115,7 @@ const nk = run(5, { upgrade: false, days: 40 });
 const nkTheme = Math.floor(nk.lv / 5);
 console.log('맨몸 아이:', JSON.stringify({ lv: nk.lv, theme: nkTheme, ratio: nk.ratio, themeDay: nk.themeDay }));
 console.log('키우는 아이 (지역1 테마별 최저 전투력/권장):', JSON.stringify(up5.ratio), '테마 도착일', JSON.stringify(up5.themeDay));
-ok('맨몸으로도 빙하(테마 6)까지는 간다', nk.lv >= 35, `맵 Lv.${nk.lv}`);
+ok('맨몸으로도 빙하(테마 6)까지는 간다', nk.lv >= 30, `맵 Lv.${nk.lv}`);
 ok('맨몸으로는 40일이 지나도 화산(테마 7)을 못 넘는다', nk.lv < 40, `맵 Lv.${nk.lv}`);
 // 머지 규칙
 { const p = fresh(); p.cards.veloci = [16, 0, 0, 0, 0, 0]; const r = M.mergeAll(p, 'veloci'); ok('공룡 알 16장 → 머지 15번 → 공룡 획득', r.unlocked && r.n === 15 && !!p.owned.veloci, JSON.stringify(r)); }

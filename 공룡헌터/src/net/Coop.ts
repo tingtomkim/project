@@ -19,7 +19,7 @@ import type { MapId } from '../save/SaveManager';
 import { cleanChat } from './chat';
 import { db, serverNow, signIn } from './firebase';
 
-export const GAME = 'dino-hunter', MAX = 4;
+export const GAME = 'dino-hunter2', MAX = 4; // 1편과 방이 섞이지 않게
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const AWAY = 6000, BEAT = 20e3, STALE = 60e3, DEAD = 3600e3, CHAT_KEEP = 40;
 const roomRef = (code: string, p = '') => ref(db(), `rooms/${GAME}/${code}${p && '/' + p}`);

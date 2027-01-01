@@ -8,9 +8,9 @@ type Rnd = () => number;
 export const META = {
   merges: 4,                                   // 공룡 알 → 아기 → 유치원 → 성체 → 공룡 획득: 2장씩 4번 = 공룡 알 카드 16장
   draw: { locked: 0.9, one: 10, ten: 100, tenN: 11 }, // 카드는 💎보석으로만 뽑는다: 1장 10개, 11장 100개
-  win: { gems: 10, coins: 40 }, play: { coins: 20, perKill: 2 }, weekend: 10,
-  theme: 20, boss: { gems: 100, coins: 500, gold: 12 } /* 금화는 GameScene 이 보스 승리 때 넣는다 */,
-  daily: { count: 5, gems: 10, coins: 30, allGems: 20 }, weekly: { gems: 40, coins: 150 },
+  win: { gems: 14, coins: 60 }, play: { coins: 30, perKill: 1 }, weekend: 12, // 한 판에 50~100마리라 잡은 수 코인은 1개씩
+  theme: 28, boss: { gems: 140, coins: 500, gold: 12 } /* 금화는 GameScene 이 보스 승리 때 넣는다 */,
+  daily: { count: 5, gems: 13, coins: 30, allGems: 28 }, weekly: { gems: 55, coins: 150 },
   attend: [{ gems: 20 }, { coins: 100 }, { gems: 15 }, { gems: 20 }, { coins: 150 }, { gems: 30 }, { gems: 40 }] as Gift[],
   streak: { from: 3, max: 2, gems: 10 },
   shop: { gems: 25, perDay: 2, scale: { coins: 120, perDay: 2, n: 10 } },
@@ -20,7 +20,7 @@ export const META = {
   reroll: 300, skillRegion: 1,
   star: [0, 0, 150, 300, 600, 1200], starMax: 5,
   // 펫: 도시가 열리면 1칸, 2·3번째 칸은 보석으로 (하루 5판 기준 약 20일치 보석. tests/meta.ts 로 계산)
-  pet: { max: 3, slotGems: 3600 },
+  pet: { max: 3, slotGems: 4800 },
 };
 export interface Gift { cards?: number; wild?: number; coins?: number; gems?: number; list?: string[] }
 
@@ -124,7 +124,7 @@ export const withSkill = (p: SaveData, id: string) => { const s = speciesById(id
 type Kind = { text: (n: number) => string; goal: number; add: (m: HuntSum) => number };
 const D: Record<string, Kind> = {
   win: { text: () => '사냥 1번 성공하기', goal: 1, add: () => 1 }, play: { text: n => `사냥 ${n}번 하기`, goal: 3, add: () => 1 },
-  kills: { text: n => `공룡 ${n}마리 사냥하기`, goal: 20, add: m => m.kills }, combo: { text: n => `한 판에서 ${n}콤보 달성하기`, goal: 15, add: m => +(m.combo >= 15) * 15 },
+  kills: { text: n => `공룡 ${n}마리 사냥하기`, goal: 120, add: m => m.kills }, combo: { text: n => `한 판에서 ${n}콤보 달성하기`, goal: 15, add: m => +(m.combo >= 15) * 15 },
   special: { text: n => `특수 능력 ${n}번 쓰기`, goal: 5, add: m => m.specials }, mats: { text: n => `재료 ${n}개 모으기`, goal: 40, add: m => m.mats },
   drops: { text: n => `무기·장비 ${n}개 줍기`, goal: 3, add: m => m.drops }, herb: { text: () => '초식 공룡으로 1번 사냥하기', goal: 1, add: m => +(speciesById(m.dino).diet === 'herb') },
   carn: { text: () => '육식 공룡으로 1번 사냥하기', goal: 1, add: m => +(speciesById(m.dino).diet === 'carn') }, theme: { text: () => '지금 도전 중인 테마에서 1번 이기기', goal: 1, add: m => +(m.plan.climb || m.plan.regionBoss) },

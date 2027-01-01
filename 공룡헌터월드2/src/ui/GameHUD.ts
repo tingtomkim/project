@@ -1,35 +1,35 @@
 import * as THREE from 'three';
-import { SKILL_LV, CFG, xpNeed } from '../config/gameConfig';
-import { equipped, ownPower } from '../items/Inventory';
-import { GRADES } from '../weapons/WeaponData';
+import { CFG, MOB_GRADES, xpNeed } from '../config/gameConfig';
+import { ELEMENTS, rarCol, UNLOCK, type Element } from '../skills/SkillData';
+import type { Species } from '../characters/DinosaurData';
 import { save } from '../save/SaveManager';
 import { dinoThumb, gearThumb, weaponThumb } from './Thumbs';
+import type { SkillSlot } from '../characters/Player';
 import type { GameScene } from '../scenes/GameScene';
-import type { Skill } from '../characters/Player';
 import type { Btn } from '../core/input';
 import { chatHooks } from './CoopScreens';
 import { sfx } from '../audio/AudioManager';
 import { frame } from '../core/frame';
 
 const V = new THREE.Vector3();
-const num = (n: number) => Math.round(n).toLocaleString('ko-KR');
+const ST_ICON: Record<string, string> = { burn: '🔥', burn2: '🌋', slow: '❄️', shock: '⚡', poison: '☠️', stun: '💫', weak: '🌑' };
 
 /** 게임 중 화면: DOM(상태창·버튼) + 2D 캔버스(체력바·피해 숫자) */
 export class GameHUD {
   el = document.createElement('div'); private q: Record<string, HTMLElement> = {}; private ov = document.getElementById('ov') as HTMLCanvasElement; private ctx = this.ov.getContext('2d')!;
-  private w = 1; private h = 1; private uz = 1; private dpr = 1; private bT = 0; private comboN = 0; private comboPop = 0; private comboBig = 0; private off: (() => void)[] = []; private shownScore = -1; private toasts: HTMLElement[] = [];
+  private w = 1; private h = 1; private uz = 1; private dpr = 1; private bT = 0; private comboN = 0; private comboPop = 0; private comboBig = 0; private off: (() => void)[] = []; private toasts: HTMLElement[] = [];
   private chatOpen = () => !!document.querySelector('.gchat');
   constructor(private g: GameScene, onMenu: (w: 'pause' | 'bag' | 'chat') => void) {
-    const sp = g.player.sp;
+    const sp = g.player.sp, P = g.player;
     this.el.className = 'hud';
     this.el.innerHTML = `
       <div class="h-me"><img src="${dinoThumb(sp.id)}" alt=""><div><div class="h-name"><b data-k="lv"></b>${sp.name}</div><div class="bar hp"><i data-k="hpl"></i><i data-k="hp"></i><span data-k="hpt"></span></div><div class="bar xp"><i data-k="xp"></i></div></div></div>
       <div class="h-top"><div class="h-map">${g.plan.name}</div><div class="h-goal" data-k="goal"></div><div class="h-boss" data-k="boss" hidden><span>${g.plan.bossName}</span><div class="bar"><i data-k="bossl"></i><i data-k="bosshp"></i></div></div></div>
-      <div class="h-right"><div class="h-weapon"><img data-k="wimg" alt=""><div><b data-k="wname"></b><span data-k="wpow"></span></div></div>
-        <div class="h-btns">${g.net ? '<button data-a="chat" aria-label="채팅">💬<em data-k="unread" hidden></em></button>' : ''}<button data-a="bag" aria-label="가방">🎒<em data-k="pt" hidden></em></button><button data-a="pause" aria-label="일시정지">❚❚</button></div><div class="h-score" data-k="score"></div></div>
+      <div class="h-right"><div class="h-btns">${g.net ? '<button data-a="chat" aria-label="채팅">💬<em data-k="unread" hidden></em></button>' : ''}<button data-a="pause" aria-label="일시정지">❚❚</button></div></div>
       <div class="h-toasts" data-k="toasts"></div><div class="h-banner" data-k="banner"></div><div class="h-hurt" data-k="hurt"></div>
       <div class="h-joy" data-k="joy"><i data-k="knob"></i></div>
-      <div class="h-skills">${([['slash', '🍖', '공격', '클릭'], ['smash', '💥', '강하게', '우클릭'], ['spin', '🌀', '회전', 'Space'], ['special', '⭐', sp.special.name, 'Q']] as const).map(([b, ic, n, k]) => `<button class="sk sk-${b}" data-b="${b}" data-key="${k}"><span class="ic">${b === 'slash' && sp.diet === 'herb' ? '🥕' : ic}</span><span class="nm">${n}</span><kbd>${k}</kbd><u data-k="cd-${b}"></u></button>`).join('')}</div>`;
+      <div class="h-skills">${(['slash', 'special', 'ult'] as const).map((b, i) => { const S = P.slots[i], E = ELEMENTS[S.d.element], R = rarCol(S.d.rarity); return `<button class="sk sk-${b}${S.open ? '' : ' locked'}" data-b="${b}" style="--el:${E.css};--rc:${R}" aria-label="${S.d.skillName}"><span class="ic">${S.open ? E.icon : '🔒'}</span><span class="nm">${S.open ? (S.evo ? S.d.evoName : S.d.skillName) : `공룡 Lv.${UNLOCK[i]}`}</span><kbd>${['J', 'Q', 'Space'][i]}</kbd><em class="lv">${S.open ? `Lv.${S.lv}` : ''}</em><u data-k="cd-${b}"></u><i class="t" data-k="ct-${b}"></i></button>`; }).join('')}</div>
+      <div class="h-cut" data-k="cut"></div><div class="h-flash" data-k="flash"></div>`;
     document.getElementById('ui')!.append(this.el);
     this.el.querySelectorAll<HTMLElement>('[data-k]').forEach(e => { this.q[e.dataset.k!] = e; });
     this.el.querySelectorAll<HTMLElement>('[data-a]').forEach(e => e.addEventListener('click', () => { e.blur(); onMenu(e.dataset.a as 'pause' | 'bag' | 'chat'); }));
@@ -60,11 +60,8 @@ export class GameHUD {
   }
   resize(w: number, h: number) { this.w = w; this.h = h; this.uz = Math.max(0.6, Math.min(1.5, w / 400)); this.dpr = Math.min(2, devicePixelRatio || 1); this.ov.width = w * this.dpr; this.ov.height = h * this.dpr; }
   refresh() {
-    const { def, own } = equipped(this.g.player.sp.diet), G = GRADES[own.grade], q = this.q;
+    const q = this.q;
     q.lv.textContent = `Lv.${save.level}`; q.xp.style.width = save.xp / xpNeed(save.level) * 100 + '%';
-    (q.wimg as HTMLImageElement).src = weaponThumb(def.id); q.wname.textContent = def.name + (own.lv ? ` +${own.lv}` : ''); q.wname.style.color = G.css; q.wpow.textContent = `${G.name} · 공격력 ${ownPower(def)}`;
-    q.pt.hidden = !save.points; q.pt.textContent = String(save.points);
-    for (const k of ['smash', 'spin', 'special'] as const) { const b = this.el.querySelector<HTMLElement>('.sk-' + k); if (b) { const lock = save.level < SKILL_LV[k]; b.classList.toggle('locked', lock); b.querySelector('kbd')!.textContent = lock ? `🔒Lv.${SKILL_LV[k]}` : b.dataset.key!; } }
     if (q.unread) { const n = this.g.net?.c.unread ?? 0; q.unread.hidden = !n; q.unread.textContent = String(n); }
     q.goal.innerHTML = this.goalText(); q.boss.hidden = !this.g.boss;
   }
@@ -75,12 +72,20 @@ export class GameHUD {
     setTimeout(() => { d.classList.add('bye'); setTimeout(() => { d.remove(); this.toasts = this.toasts.filter(x => x !== d); }, 350); }, 3200);
   }
   banner(t: string, sub: string, cls = '') { const b = this.q.banner; b.className = 'h-banner'; b.innerHTML = `<b>${t}</b><span>${sub}</span>`; void b.offsetWidth; b.className = `h-banner show ${cls}`; this.bT = 2.8; }
+  /** 궁극기: 화면 번쩍 */
+  flash(el: Element) { const f = this.q.flash; f.style.background = ELEMENTS[el].css; f.className = 'h-flash'; void f.offsetWidth; f.className = 'h-flash go'; }
+  /** 궁극기 컷인: 어두운 화면 + 공룡 얼굴 + 스킬 이름 + 에너지 */
+  cutin(sp: Species, S: SkillSlot) {
+    const c = this.q.cut, E = ELEMENTS[S.d.element];
+    c.innerHTML = `<div class="band" style="--el:${E.css}"><img src="${dinoThumb(sp.id)}" alt=""><div><small>${E.icon} ${E.name} 궁극기</small><b>${S.evo ? S.d.evoName : S.d.skillName}</b></div></div>`;
+    c.className = 'h-cut'; void c.offsetWidth; c.className = 'h-cut go';
+  }
   combo(n: number, bonus: boolean) { this.comboN = n; this.comboPop = 1; if (bonus) this.comboBig = 1; }
   /** 남은 공룡 수 + 보스까지 남은 시간 */
   goalText() {
     const g = this.g; if (g.boss) return '보스를 사냥하세요!';
     const left = Math.max(0, Math.ceil(g.bossAt - g.time)), mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, '0');
-    return `${g.mapId === 'city' ? '남은 적' : '남은 공룡'} <b>${Math.max(0, CFG.huntGoal - g.kills)}</b> · 보스 ⏱ <b>${mm}:${ss}</b>`;
+    return `${g.mapId === 'city' ? '남은 적' : '남은 공룡'} <b>${Math.max(0, g.bossKills - g.kills)}</b> · 보스 ⏱ <b>${mm}:${ss}</b>`;
   }
   private goalT = 0;
   update(dt: number) {
@@ -88,14 +93,19 @@ export class GameHUD {
     const g = this.g, p = g.player, q = this.q;
     q.hp.style.width = p.hp / p.maxHp * 100 + '%'; q.hpl.style.width = p.dispHp / p.maxHp * 100 + '%'; q.hpt.textContent = `${Math.ceil(p.hp)} / ${p.maxHp}`; q.hp.classList.toggle('low', p.hp / p.maxHp < 0.25);
     if (g.boss) { q.bosshp.style.width = g.boss.hp / g.boss.maxHp * 100 + '%'; q.bossl.style.width = g.boss.dispHp / g.boss.maxHp * 100 + '%'; }
-    if (g.score !== this.shownScore) { this.shownScore = g.score; q.score.textContent = num(g.score) + '점'; }
-    const max: Record<string, number> = { smash: 1.6, spin: 3.2, special: p.sp.special.cd };
-    for (const k of ['smash', 'spin', 'special'] as Skill[]) q['cd-' + k].style.setProperty('--c', String(p.cd[k] / max[k]));
+    // 스킬 버튼: 대기시간은 어둡게 + 남은 초, 궁극기는 게이지가 차면 금빛
+    const mx = p.maxCd('special'), sc = p.cd.special, ready = p.slots[1].open && sc <= 0;
+    q['cd-special'].style.setProperty('--c', String(mx ? sc / mx : 0)); q['ct-special'].textContent = sc > 0 ? sc.toFixed(sc < 1 ? 1 : 0) : '';
+    this.skBtn('special').classList.toggle('ready', ready);
+    const u = p.ult / 100, full = p.slots[2].open && p.ult >= 100; q['cd-ult'].style.setProperty('--c', String(p.slots[2].open ? 1 - u : 0)); q['ct-ult'].textContent = p.slots[2].open && !full ? `${Math.floor(p.ult)}%` : '';
+    this.skBtn('ult').classList.toggle('full', full);
     g.lastHurt = Math.max(0, g.lastHurt - dt * 2.5); q.hurt.style.opacity = String(Math.max(g.lastHurt * 0.8, p.hp > 0 && p.hp / p.maxHp < 0.25 ? 0.35 + Math.sin(g.time * 5) * 0.15 : 0));
     if (this.bT > 0 && (this.bT -= dt) <= 0) q.banner.className = 'h-banner';
     this.comboPop = Math.max(0, this.comboPop - dt * 5); this.comboBig = Math.max(0, this.comboBig - dt * 1.2);
     this.draw();
   }
+  private skBtns: Record<string, HTMLElement> = {};
+  private skBtn(b: string) { return this.skBtns[b] ??= this.el.querySelector<HTMLElement>('.sk-' + b)!; }
   private proj(x: number, y: number, z: number) { V.set(x, y, z).project(this.g.camera); return { x: (V.x * 0.5 + 0.5) * this.w, y: (0.5 - V.y * 0.5) * this.h, ok: V.z < 1 }; }
   private txt(s: string, x: number, y: number, size: number, fill: string, lw = size / 5) { const c = this.ctx; size *= this.uz; lw *= this.uz; c.font = `${size}px Jua, sans-serif`; c.lineWidth = lw; c.strokeStyle = '#2b1d14'; c.lineJoin = 'round'; c.strokeText(s, x, y); c.fillStyle = fill; c.fillText(s, x, y); }
   private draw() {
@@ -105,8 +115,11 @@ export class GameHUD {
       const s = this.proj(m.pos.x, m.pos.y + m.model.height + 0.45, m.pos.z); if (!s.ok || s.x < -60 || s.x > this.w + 60) continue;
       if (!m.boss) {
         const w = 62 * this.uz, x = s.x - w / 2, y = s.y; c.fillStyle = '#2b1d14'; c.beginPath(); c.roundRect(x - 2, y - 2, w + 4, 11, 5); c.fill();
-        c.fillStyle = '#fff0c9'; c.beginPath(); c.roundRect(x, y, Math.max(0, w * m.dispHp / m.maxHp), 7, 3); c.fill(); c.fillStyle = m.temper === 'aggressive' || m.provoked ? '#f0562b' : '#6cc04a'; c.beginPath(); c.roundRect(x, y, w * m.hp / m.maxHp, 7, 3); c.fill();
-        this.txt(`Lv.${m.lv} ${m.sp.name}`, s.x, y - 12, 13, '#fff4d6', 3.5);
+        const G = MOB_GRADES[m.grade];
+        c.fillStyle = '#fff0c9'; c.beginPath(); c.roundRect(x, y, Math.max(0, w * m.dispHp / m.maxHp), 7, 3); c.fill(); c.fillStyle = m.grade ? G.css : '#f0562b'; c.beginPath(); c.roundRect(x, y, w * m.hp / m.maxHp, 7, 3); c.fill();
+        this.txt(`${m.grade ? `[${G.name}] ` : ''}Lv.${m.lv} ${m.sp.name}`, s.x, y - 12, 13, m.grade ? G.css : '#fff4d6', 3.5);
+        // 상태 이상 아이콘
+        const st = Object.keys(m.sts); if (st.length) { c.font = `${13 * this.uz}px sans-serif`; c.fillText(st.map(k => ST_ICON[k] ?? '').join(''), s.x, y + 16 * this.uz); }
       }
       if (m.iconT > 0) { c.font = '30px sans-serif'; c.fillStyle = '#fff'; c.fillText(m.icon, s.x, Math.max(40, s.y - 38 - Math.abs(Math.sin(m.iconT * 9)) * 8)); }
     }

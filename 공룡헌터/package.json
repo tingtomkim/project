@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host"
+    "preview": "vite preview --host",
+    "test:meta": "rolldown tests/meta.ts --platform node -f esm -o node_modules/.cache/meta.mjs && node node_modules/.cache/meta.mjs"
   },
   "dependencies": {
     "firebase": "^13.5.0",

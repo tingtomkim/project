@@ -2,11 +2,11 @@ import type { Diet } from '../characters/DinosaurData';
 import type { MatId } from '../items/Item';
 
 export const GRADES = [
-  { name: '일반', color: 0xffffff, css: '#fffdf2', mul: 1, size: 1 },
-  { name: '고급', color: 0x5fd35a, css: '#6fdc63', mul: 1.25, size: 1.06 },
-  { name: '희귀', color: 0x4aa3ff, css: '#6cb9ff', mul: 1.55, size: 1.12 },
-  { name: '영웅', color: 0xb76bff, css: '#cf9cff', mul: 1.95, size: 1.2 },
-  { name: '전설', color: 0xffc42e, css: '#ffc42e', mul: 2.5, size: 1.3 },
+  { name: '노멀', color: 0xffffff, css: '#fffdf2', mul: 1, size: 1 },
+  { name: '매직', color: 0x3f8cff, css: '#4f9dff', mul: 1.25, size: 1.06 },
+  { name: '레어', color: 0xffd23a, css: '#ffd93a', mul: 1.55, size: 1.12 },
+  { name: '유니크', color: 0xb76bff, css: '#cf9cff', mul: 1.95, size: 1.2 },
+  { name: '레전드', color: 0xff7a1f, css: '#ff8a2a', mul: 2.5, size: 1.3 },
 ];
 export type PropKind = 'rock' | 'tree' | 'fruitTree' | 'grass' | 'flower' | 'pumpkin' | 'carrot' | 'mushroom' | 'cactus' | 'fossil' | 'corn' | 'burntTree' | 'fishPool' | 'bench' | 'hydrant' | 'vending' | 'car' | 'lamp' | 'crate' | 'trash';
 export type CritterKind = 'goat' | 'cow' | 'rabbit' | 'boar' | 'camel' | 'bird' | 'person' | 'dog' | 'cat' | 'chick';
@@ -44,12 +44,17 @@ export const WEAPONS: WeaponDef[] = [
   w('corn', '대형 옥수수 몽둥이', 'herb', [14, 1.1, 1.0, 1.1], 2.0, [0xffd93a, 0xfff2a0, 0x5fbf3f], '알갱이가 톡톡 튀어요', ['corn'], { corn: 4, leaf: 2 }),
   w('root', '나무뿌리 몽둥이', 'herb', [17, 0.85, 1.6, 1.15], 2.15, [0x7a4f2a, 0xa87a45, 0x5fbf3f], '넉백이 가장 강한 무기', ['tree', 'camel', 'fossil'], { branch: 6, stone: 4, wool: 2 }),
 ];
-// 최강 황금 무기 (육식·초식 하나씩). 떨어지지 않고 금화로만 만든다
+// 새 무기 4종 (어느 공룡이나 쓸 수 있다)
 WEAPONS.push(
-  { ...w('goldCarn', '황금 티라노 대검', 'carn', [30, 1.15, 1.4, 1.3], 2.5, [0xffc42e, 0xfff0a0, 0xffffff], '세상에서 가장 강한 황금 대검! 금화로 만들어요', [], { gold: 30, scale: 20, bone: 10 }), gold: true },
-  { ...w('goldHerb', '황금 해바라기 망치', 'herb', [30, 1.15, 1.5, 1.3], 2.4, [0xffc42e, 0xfff0a0, 0xffffff], '세상에서 가장 강한 황금 망치! 금화로 만들어요', [], { gold: 30, scale: 20, branch: 10 }), gold: true },
+  w('axe', '원시인 돌도끼', 'carn', [16, 0.9, 1.3, 1.05], 2.0, [0x8a8a84, 0xc9c9c0, 0x8a5a2b], '돌을 묶어 만든 묵직한 도끼', ['rock', 'tree'], { stone: 6, branch: 4 }),
+  w('icicle', '고드름 창', 'herb', [15, 1.1, 0.8, 1.35], 2.4, [0xbfe8ff, 0xffffff, 0x8fd0f5], '차갑고 길어서 멀리 찔러요', ['fishPool', 'rock'], { fish: 5, stone: 4, scale: 2 }),
+  w('lava', '용암 바위 망치', 'carn', [21, 0.72, 1.6, 1.0], 2.0, [0x3d3432, 0xff6a1f, 0xffd23a], '뜨겁고 아주 무거운 한 방', ['rock', 'burntTree'], { stone: 8, scale: 4, bone: 3 }),
+  w('feather', '무지개 깃털 부채', 'herb', [13, 1.45, 1.1, 1.15], 2.0, [0xff5a5a, 0xffd93a, 0x5fb2ff], '팔랑팔랑! 제일 빠른 부채', ['bird', 'flower'], { petal: 6, wool: 3, scale: 2 }),
 );
+// 최강 황금 무기 (도감 마지막 25번째). 떨어지지 않고 보스가 주는 금화를 오래 모아 만든다 (하루 5판이면 약 36일, 3판이면 약 60일)
+WEAPONS.push({ ...w('gold', '황금 티라노 대검', 'carn', [38, 1.2, 1.5, 1.35], 2.5, [0xffc42e, 0xfff0a0, 0xffffff], '세상에서 가장 강한 황금 대검! 보스가 주는 금화를 모아 만들어요', [], { gold: 400, scale: 150, bone: 30 }), gold: true });
 export const weaponById = (id: string) => WEAPONS.find(x => x.id === id) ?? WEAPONS[0];
-export const START_WEAPON: Record<Diet, string> = { carn: 'meat', herb: 'grass' };
-export interface OwnedWeapon { grade: number; lv: number; dup: number }
+export const START_WEAPON = 'meat';
+/** sb: 별마다 받은 추가 능력치 (별 개수 = sb.length) */
+export interface OwnedWeapon { grade: number; lv: number; dup: number; sb?: [import('../items/Bonus').BStat, number][] }
 export const weaponPower = (d: WeaponDef, o: { grade: number; lv: number }) => d.power * GRADES[o.grade].mul * (1 + o.lv * 0.12);

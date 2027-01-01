@@ -1,5 +1,7 @@
 export type Diet = 'carn' | 'herb';
-export type Plan = 'theropod' | 'quad' | 'sauropod' | 'ornitho' | 'soldier' | 'car' | 'tank' | 'heli';
+export type Plan = 'theropod' | 'quad' | 'sauropod' | 'ornitho' | 'flyer' | 'marine' | 'shell' | 'bug' | 'soldier' | 'car' | 'tank' | 'heli';
+/** 사는 곳: 하늘(익룡) · 바다(해양 파충류·고생물). 없으면 땅 */
+export type Habitat = 'land' | 'sky' | 'sea';
 export type SpecialAnim = 'roar' | 'flurry' | 'whirl' | 'charge' | 'stomp' | 'shoot' | 'leap' | 'neck' | 'tailslam' | 'sweep' | 'headbutt' | 'punch' | 'bounce';
 
 /** 특수 능력의 한 동작. at/to 는 전체 동작 시간 대비 0~1 */
@@ -14,6 +16,7 @@ export interface Species {
   hp: number; atk: number; def: number; spd: number;
   aspd: number; reach: number; kb: number; crit: number;
   special: Special; unit?: boolean; look?: string; // look: 모양을 빌려 오는 공룡 (뿔·돛 같은 특징)
+  habitat?: Habitat;
 }
 const ALL = 7;
 const sp = (id: string, name: string, diet: Diet, plan: Plan, scale: number, colors: [number, number, number],
@@ -132,6 +135,57 @@ SPECIES.push(
   lk(sp('gallimimus', '갈리미무스', 'herb', 'ornitho', 0.9, [0xd8a83a, 0xfff8d8, 0x8a5a2a], [125, 12, 7, 7.6], [1.3, 0.95, 0.9, 0.14],
     { name: '질풍 달리기', desc: '바람처럼 아주 멀리 달려 부딪쳐요', cd: 5.5, dur: 0.8, anim: 'charge', steps: [dash(0.05, 0.95, 16, 1.4, 10)] }), 'igua'),
 );
+// ── 하늘 5종 · 바다 13종 · 하이브리드 3종 (모두 71종) ──
+const hab = (s: Species, h: Habitat, look?: string) => ({ ...s, habitat: h, look: look ?? s.look });
+SPECIES.push(
+  // 하늘: 익룡
+  hab(sp('ptera', '프테라노돈', 'carn', 'flyer', 1.0, [0x7a9ab8, 0xf2ead8, 0xe0552b], [110, 14, 4, 7.2], [1.2, 1.15, 0.9, 0.16],
+    { name: '급강하 쪼기', desc: '하늘로 솟았다가 내리꽂혀요', cd: 6.5, dur: 0.95, anim: 'leap', steps: [dash(0.1, 0.6, 8, 0, 0, { hop: 3.2 }), arc(0.65, 4.2, ALL, 2.4, 14, 'quake', 0.6)] }), 'sky'),
+  hab(sp('quetzal', '케찰코아툴루스', 'carn', 'flyer', 1.3, [0xe0e0d0, 0xffffff, 0xd9452f], [150, 17, 6, 6.2], [0.9, 1.35, 1.2, 0.12],
+    { name: '거인의 날갯짓', desc: '거대한 날개로 폭풍을 일으켜요', cd: 8, dur: 1.0, anim: 'whirl', steps: [.2, .45, .7].map(t => arc(t, 5.5, ALL, 1.1, 12, 'ring')) }), 'sky'),
+  hab(sp('guidra', '귀도라코', 'carn', 'flyer', 0.85, [0x3a4a7a, 0xd8e0f0, 0xffc42e], [95, 13, 3, 7.8], [1.4, 1.05, 0.7, 0.2],
+    { name: '송곳니 회오리', desc: '날카로운 이빨로 빙글빙글 물어요', cd: 6, dur: 0.9, anim: 'flurry', steps: [.15, .3, .45, .6, .75].map(t => arc(t, 3.4, 3, 0.75, 4)) }), 'sky'),
+  hab(sp('microrap', '미크로랍토르', 'carn', 'flyer', 0.7, [0x2a2a4a, 0x6ad0ff, 0x4a8aff], [85, 11, 3, 8.2], [1.6, 0.9, 0.6, 0.24],
+    { name: '네 날개 질주', desc: '네 날개로 미끄러지듯 여러 번 할퀴어요', cd: 5.5, dur: 0.9, anim: 'charge', steps: [dash(0.05, 0.35, 6, 0.9, 5), dash(0.4, 0.7, 6, 0.9, 5, { side: 0.6 }), dash(0.72, 0.95, 5, 1.2, 9, { side: -0.6 })] }), 'sky'),
+  hab(sp('dimorph', '디모르포돈', 'carn', 'flyer', 0.8, [0xd8a03a, 0xfff0c0, 0x8a2a1a], [100, 13, 4, 7.4], [1.3, 1.0, 0.8, 0.18],
+    { name: '부리 연타', desc: '커다란 부리로 콕콕콕 쪼아요', cd: 6, dur: 0.85, anim: 'headbutt', steps: [.2, .4, .6, .8].map(t => arc(t, 3.2, 1.6, 0.9, 5)) }), 'sky'),
+  // 바다: 해양 파충류
+  hab(sp('mosa', '모사사우루스', 'carn', 'marine', 1.35, [0x3a6a8a, 0xd8eef8, 0x1a3a5a], [185, 19, 8, 5.2], [0.85, 1.2, 1.5, 0.12],
+    { name: '심해의 턱', desc: '바다처럼 거대한 턱으로 덮쳐 물어요', cd: 8, dur: 1.0, anim: 'leap', steps: [dash(0.1, 0.55, 7, 0, 0, { hop: 2.4 }), arc(0.6, 5, ALL, 2.6, 18, 'quake', 0.8)] }), 'sea'),
+  hab(sp('krono', '크로노사우루스', 'carn', 'marine', 1.2, [0x4a5a3a, 0xe8e8c8, 0x2a3a2a], [170, 18, 9, 5.0], [0.9, 1.1, 1.4, 0.11],
+    { name: '바위 깨는 턱', desc: '돌진해서 단단한 턱으로 기절시켜요', cd: 7, dur: 0.9, anim: 'charge', steps: [dash(0.1, 0.55, 8, 2.2, 14, { stun: 1.1 })] }), 'sea'),
+  hab(sp('lioplu', '리오플레우로돈', 'carn', 'marine', 1.25, [0x2a4a6a, 0xc8d8e8, 0x8a2a2a], [175, 18, 8, 5.1], [0.9, 1.15, 1.4, 0.12],
+    { name: '소용돌이 물기', desc: '몸을 비틀어 소용돌이를 만들어요', cd: 7.5, dur: 1.0, anim: 'whirl', steps: [.25, .5, .75].map(t => arc(t, 4.5, ALL, 1.2, 10, 'ring')) }), 'sea'),
+  hab(sp('elasmo', '엘라스모사우루스', 'carn', 'marine', 1.15, [0x5a8aa8, 0xeaf6ff, 0x2a5a7a], [140, 15, 6, 5.6], [1.0, 1.5, 1.0, 0.14],
+    { name: '긴 목 채찍', desc: '아주 긴 목을 휘둘러 멀리까지 때려요', cd: 6.5, dur: 0.9, anim: 'neck', steps: [arc(0.35, 6.5, 2.6, 1.6, 12), arc(0.65, 6.5, 2.6, 1.6, 12)] }), 'sea'),
+  hab(sp('ichthyo', '이크티오사우루스', 'carn', 'marine', 0.95, [0x4a7aa8, 0xf0f8ff, 0x1a4a7a], [115, 13, 5, 7.6], [1.3, 1.0, 0.9, 0.18],
+    { name: '물살 돌진', desc: '돌고래처럼 빠르게 헤엄쳐 부딪쳐요', cd: 5.5, dur: 0.8, anim: 'charge', steps: [dash(0.05, 0.9, 14, 1.5, 10)] }), 'sea'),
+  hab(sp('ophthal', '옵탈모사우루스', 'carn', 'marine', 0.9, [0x6a7ab8, 0xf0f0ff, 0xffc42e], [110, 12, 5, 7.4], [1.3, 1.0, 0.8, 0.2],
+    { name: '큰 눈 물대포', desc: '커다란 눈으로 노려 물대포를 쏴요', cd: 6, dur: 0.8, anim: 'shoot', steps: [{ type: 'shot', at: 0.4, n: 5, mul: 1.2 }] }), 'sea'),
+  hab(sp('plesio', '플레시오사우루스', 'carn', 'marine', 1.05, [0x4a9a9a, 0xe8fff8, 0x2a6a6a], [130, 14, 6, 6.0], [1.1, 1.35, 1.0, 0.14],
+    { name: '지느러미 파도', desc: '네 지느러미로 파도를 일으켜요', cd: 7, dur: 0.95, anim: 'stomp', steps: [arc(0.35, 5, ALL, 1.4, 14, 'sonic'), arc(0.7, 5.5, ALL, 1.4, 16, 'ring')] }), 'sea'),
+  hab(sp('plio', '플리오사우루스', 'carn', 'marine', 1.3, [0x3a4a5a, 0xd8d8d0, 0x6a2a1a], [190, 19, 9, 4.9], [0.85, 1.15, 1.5, 0.11],
+    { name: '바다의 폭군', desc: '포효하고 거대한 턱으로 짓눌러요', cd: 8.5, dur: 1.0, anim: 'roar', steps: [{ type: 'buff', at: 0.2, atk: 1.3, time: 6 }, arc(0.5, 5.5, ALL, 1.9, 16, 'ring', 0.8)] }), 'sea'),
+  // 바다: 고생물 (물고기 · 연체동물 · 절지동물)
+  hab(sp('dunkle', '둔클레오스테우스', 'carn', 'marine', 1.15, [0x6a6a6a, 0xd8d0c0, 0x3a3a3a], [180, 18, 12, 4.8], [0.9, 1.0, 1.4, 0.12],
+    { name: '갑옷 턱 단두대', desc: '갑옷 같은 턱으로 콱 물어 기절시켜요', cd: 7, dur: 0.85, anim: 'headbutt', steps: [dash(0.15, 0.5, 5, 2.4, 14, { stun: 1.2 })] }), 'sea'),
+  hab(sp('ammon', '암모나이트', 'carn', 'shell', 0.8, [0xe8b878, 0xfff0d8, 0x9a5a2a], [120, 11, 12, 5.0], [1.2, 1.0, 0.8, 0.14],
+    { name: '나선 껍데기 구르기', desc: '껍데기 속에 숨어 데굴데굴 굴러요', cd: 6, dur: 0.9, anim: 'bounce', steps: [{ type: 'buff', at: 0.05, def: 1.6, time: 4 }, dash(0.1, 0.9, 10, 1.4, 12)] }), 'sea'),
+  hab(sp('camero', '카메로케라스', 'carn', 'shell', 1.1, [0xc8a878, 0xf8f0e0, 0x6a4a2a], [155, 15, 10, 4.6], [0.9, 1.3, 1.1, 0.12],
+    { name: '촉수 창', desc: '긴 껍데기를 창처럼 찌르고 촉수로 휘감아요', cd: 7, dur: 0.95, anim: 'sweep', steps: [arc(0.3, 6, 1.0, 2.2, 10), arc(0.7, 4, ALL, 1.0, 6, 'ring', 0.8)] }), 'sea'),
+  hab(sp('trilo', '삼엽충', 'herb', 'bug', 0.7, [0x8a7a5a, 0xd8c8a0, 0x4a3a2a], [110, 10, 14, 5.4], [1.3, 0.9, 0.7, 0.14],
+    { name: '동글동글 방패', desc: '몸을 둥글게 말아 단단해지고 튕겨 나가요', cd: 6, dur: 0.8, anim: 'bounce', steps: [{ type: 'buff', at: 0.05, def: 2, time: 5 }, dash(0.2, 0.8, 7, 1.2, 14)] }), 'sea'),
+  hab(sp('diplomo', '디플로모케라스', 'carn', 'shell', 0.95, [0xd8c8a8, 0xffffff, 0x8a6a4a], [135, 13, 10, 5.0], [1.0, 1.15, 1.0, 0.14],
+    { name: '클립 껍데기 휘두르기', desc: '구부러진 껍데기로 두 번 후려쳐요', cd: 6.5, dur: 0.9, anim: 'tailslam', steps: [arc(0.35, 4.5, 3, 1.5, 12), arc(0.7, 4.5, 3, 1.5, 12, 'quake')] }), 'sea'),
+  // 하이브리드: 이 게임만의 연구소 공룡
+  hab(sp('mutarex', '돌연변이 렉스', 'carn', 'theropod', 1.3, [0x5a4a5a, 0xc8b8c8, 0xd94a8a], [200, 20, 10, 5.0], [0.85, 1.1, 1.6, 0.13],
+    { name: '뒤틀린 포효', desc: '여러 팔로 할퀴고 포효로 날려요', cd: 9, dur: 1.0, anim: 'roar', steps: [arc(0.25, 4, 3, 1.2, 8), arc(0.55, 6.5, ALL, 1.8, 18, 'ring', 1)] }), 'land', 'trex'),
+  hab(sp('chimrex', '키메라 렉스', 'carn', 'theropod', 1.35, [0xf0f0e8, 0xffffff, 0x8a8a8a], [210, 21, 10, 5.2], [0.85, 1.1, 1.6, 0.14],
+    { name: '위장 기습', desc: '몸 색을 바꿔 숨었다가 덮쳐요', cd: 9, dur: 1.0, anim: 'leap', steps: [{ type: 'buff', at: 0.05, atk: 1.4, time: 5 }, dash(0.15, 0.6, 7, 0, 0, { hop: 2 }), arc(0.65, 5, ALL, 2.2, 16, 'quake', 0.8)] }), 'land', 'giga'),
+  hab(sp('chimrap', '키메라 랩터', 'carn', 'theropod', 1.0, [0x1a1a22, 0x3a3a4a, 0xffc42e], [150, 17, 6, 7.2], [1.3, 1.05, 1.0, 0.2],
+    { name: '어둠 사냥', desc: '어둠 속에서 번개처럼 여러 번 덮쳐요', cd: 7, dur: 1.0, anim: 'flurry', steps: [dash(0.05, 0.3, 6, 1.0, 6), ...[.4, .52, .64, .76, .88].map(t => arc(t, 3.5, 2.6, 0.8, 5))] }), 'land', 'utah'),
+);
+export const HABITAT_NAME: Record<Habitat, string> = { land: '땅', sky: '하늘', sea: '바다' };
 /** 도시 맵의 적 (공룡이 아니라 고를 수 없다) */
 const none: Special = { name: '', desc: '', cd: 99, dur: 1, anim: 'roar', steps: [] };
 const unit = (id: string, name: string, plan: Plan, scale: number, colors: [number, number, number], st: number[], kb: number): Species => ({ ...sp(id, name, 'carn', plan, scale, colors, st, [1, 1, kb, 0.05], none), unit: true });

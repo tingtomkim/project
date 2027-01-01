@@ -13,7 +13,7 @@ export function updateAI(m: Monster, dt: number) {
   const home = (s: AIState, t: number) => { m.state = s; m.st = t; };
   switch (m.state) {
     case 'idle': case 'wander':
-      if (hostile && d < (m.provoked ? 20 : 11)) { home('alert', 0.55); m.say('❗'); sfx('cry'); return; }
+      if (hostile && d < (m.provoked ? 30 : 18)) { home('alert', 0.55); m.say('❗'); sfx('cry'); return; }
       if (m.temper === 'timid' && up && !m.provoked && d < 5.5) { home('flee', 1.8); m.say('💨'); return; }
       if (m.state === 'idle') { if (m.st <= 0) { const a = rand(0, 6.28), r = rand(4, 10); m.tx = m.pos.x + Math.sin(a) * r; m.tz = m.pos.z + Math.cos(a) * r; const l = Math.hypot(m.tx, m.tz), R = CFG.worldR - 5; if (l > R) { m.tx *= R / l; m.tz *= R / l; } home('wander', rand(2, 5)); } }
       else { m.anim.run = false; m.walk(Math.atan2(m.tx - m.pos.x, m.tz - m.pos.z), m.sp.spd * 0.4, dt, 4); if (m.st <= 0 || Math.hypot(m.tx - m.pos.x, m.tz - m.pos.z) < 0.8) home('idle', rand(1, 3.5)); }
@@ -21,7 +21,7 @@ export function updateAI(m: Monster, dt: number) {
     case 'alert': m.turn(m.yawTo(p), 8, dt); if (m.st <= 0) home('chase', 12); return;
     case 'hit': if (m.st <= 0) home(hostile ? 'chase' : 'idle', 8); return;
     case 'chase': {
-      if (!hostile || d > 24) { home('idle', 1); m.provoked = false; return; }
+      if (!hostile || d > 40) { home('idle', 1); m.provoked = false; return; }
       m.turn(m.yawTo(p), 8, dt);
       if (d < m.atkRange + p.radius * 0.6) {
         if (m.atkCd <= 0 && m.g.monsters.filter(x => x !== m && x.state === 'attack').length < CFG.maxAttackers) { // 준비 동작을 길게 줘서 피할 수 있게 한다

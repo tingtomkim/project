@@ -1,3 +1,4 @@
+import { WORLD1 } from '../config/edition';
 import { SPECIES } from '../characters/DinosaurData';
 import type { MatId } from '../items/Item';
 import { GRADES, START_WEAPON, WEAPONS, type OwnedWeapon } from '../weapons/WeaponData';
@@ -6,14 +7,16 @@ import { PETS, type OwnedPet } from '../pets/PetData';
 
 export type StatId = 'hp' | 'atk' | 'def' | 'spd' | 'crit';
 export type MapId = 'grass' | 'desert' | 'volcano' | 'city' | 'ice';
-export interface Owned { star: number; skill?: string; hunts: number }
+/** lv·xp: 공룡 레벨 (스킬 해금). sk2·sk3: 특수 공격·궁극기 슬롯에 낀 스킬 id */
+export interface Owned { star: number; skill?: string; hunts: number; lv?: number; xp?: number; sk2?: string; sk3?: string }
+export interface OwnedSkill { lv: number; evo?: boolean }
 export interface Mission { id: string; goal: number; n: number; got: boolean }
 export interface SaveData {
   level: number; xp: number; points: number; stats: Record<StatId, number>;
   weapons: Record<string, OwnedWeapon>; weapon: string; mats: Partial<Record<MatId, number>>;
   gear: Record<string, OwnedGear>; wear: Record<Slot, string>; name: string;
   hunted: Record<string, number>; bosses: Record<string, number>; clears: Record<MapId, number>; best: number; dino: string;
-  set: { bgm: number; sfx: number; shake: boolean; quality: 'high' | 'low' };
+  set: { bgm: number; sfx: number; shake: boolean; quality: 'high' | 'low'; ult?: boolean; vib?: boolean };
   // ── 공룡헌터월드2: 카드 머지 · 맵 레벨 · 미션 · 출석 · 상점 ──
   coins: number; wild: number; cards: Record<string, number[]>; owned: Record<string, Owned>;
   map: { lv: number; boss: number }; region: number; games: number; buys: number;
@@ -21,19 +24,28 @@ export interface SaveData {
   attend: { day: string; count: number; streak: number }; shop: { day: string; n: number; scale: number };
   // ── 보석(카드 뽑기) · 펫 ──
   gems: number; pets: Record<string, OwnedPet>; petOn: string[]; petBuy: number;
+  // ── 스킬 레벨 · 진화 ──
+  skills: Record<string, OwnedSkill>;
 }
-const KEY = 'dino-hunter-world2-v1';
+const KEY = WORLD1 ? 'dino-hunter-world1-v2' : 'dino-hunter-world2-v1';
+/** 월드 1: 모든 공룡 (Lv.30 · 스킬 모두 열림) · 모든 지역·테마 */
+function world1(s: SaveData) {
+  if (!WORLD1) return s;
+  for (const x of SPECIES) { s.owned[x.id] ??= { star: 0, hunts: 0 }; s.owned[x.id].lv = 30; }
+  s.map = { lv: Math.max(s.map.lv, 250), boss: Math.max(s.map.boss, 5) }; // 지역 5곳 모두 정복한 상태
+  return s;
+}
 /** 처음 받는 공룡: 50종 중 무작위 1마리 */
 export const randomStart = () => SPECIES[Math.floor(Math.random() * SPECIES.length)].id;
 const coarse = matchMedia('(pointer:coarse)').matches;
-const fresh = (start = randomStart()): SaveData => ({
+const fresh = (start = randomStart()): SaveData => world1({
   level: 1, xp: 0, points: 0, stats: { hp: 0, atk: 0, def: 0, spd: 0, crit: 0 },
   weapons: { [START_WEAPON]: { grade: 0, lv: 0, dup: 0 } }, weapon: START_WEAPON, mats: {}, gear: {}, wear: { helmet: '', armor: '' }, name: '',
   hunted: {}, bosses: {}, clears: { grass: 0, desert: 0, volcano: 0, city: 0, ice: 0 }, best: 0, dino: start,
   set: { bgm: 0.5, sfx: 0.8, shake: true, quality: coarse ? 'low' : 'high' },
   coins: 0, wild: 0, cards: {}, owned: { [start]: { star: 0, hunts: 0 } }, map: { lv: 0, boss: 0 }, region: 0, games: 0, buys: 0,
   daily: { day: '', list: [], all: false }, weekly: { week: '', list: [], dinos: [] }, attend: { day: '', count: 0, streak: 0 }, shop: { day: '', n: 0, scale: 0 },
-  gems: 0, pets: {}, petOn: [], petBuy: 0,
+  gems: 0, pets: {}, petOn: [], petBuy: 0, skills: {},
 });
 function load(): SaveData {
   const f = fresh();
@@ -53,8 +65,9 @@ function load(): SaveData {
     for (const k of ['helmet', 'armor'] as const) if (s.wear[k] && !s.gear[s.wear[k]]) s.wear[k] = '';
     s.pets = { ...r.pets }; for (const k of Object.keys(s.pets)) if (!PETS.some(x => x.id === k) || !GRADES[s.pets[k]?.grade]) delete s.pets[k];
     s.petOn = Array.isArray(r.petOn) ? [...new Set(r.petOn as string[])].filter(k => s.pets[k]).slice(0, 3) : []; s.petBuy = Math.min(2, s.petBuy);
+    s.skills = r.skills && typeof r.skills === 'object' ? { ...r.skills } : {};
     s.name = String(s.name ?? '').slice(0, 10);
-    return s;
+    return world1(s);
   } catch { return f; }
 }
 export const save: SaveData = load();

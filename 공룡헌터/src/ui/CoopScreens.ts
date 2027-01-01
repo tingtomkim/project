@@ -75,7 +75,7 @@ export function lobbyScreen(app: AppApi) {
   const d = mount('lobby', `<header class="top"><button class="btn small" data-act="out">← 방 나가기</button><h2>대기실 <span class="code" data-k="code"></span></h2><span class="lv" data-k="net"></span></header>
     <div class="lbody"><section class="panel lmain"><div class="seats" data-k="seats"></div><div data-k="map"></div>
       <h3>내 공룡</h3><div class="dpick">${SPECIES.map(s => `<button data-act="dino" data-v="${s.id}" title="${s.name}"><img src="${dinoThumb(s.id)}" alt="${s.name}"></button>`).join('')}</div>
-      <div class="row"><button class="btn small" data-act="gear">🪖 장비 바꾸기</button><span data-k="go"></span></div></section>
+      <div class="row"><button class="btn small" data-act="gear">🛡️ 장비 바꾸기</button><span data-k="go"></span></div></section>
     <section class="panel lchat"><h3>채팅</h3><div class="chatbox" data-k="chat"></div></section></div>`, {
     out: () => { leaveCoop(); app.go('menu'); },
     dino: v => { save.dino = v; persist(); app.preview(v); c.setMe(save.name, v); draw(); },

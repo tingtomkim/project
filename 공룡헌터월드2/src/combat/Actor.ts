@@ -1,3 +1,4 @@
+import { CFG } from '../config/gameConfig';
 import * as THREE from 'three';
 import { DinosaurModel, newAnim, type Action } from '../characters/DinosaurModel';
 import type { Species } from '../characters/DinosaurData';
@@ -11,7 +12,9 @@ export abstract class Actor {
   hp = 1; maxHp = 1; dispHp = 1; flash = 0; stun = 0; kbMul = 1; flashColor = 0xffffff;
   action: Action | null = null; actT = 0; actDur = 1;
   moving = 0; // 이번 프레임 이동 정도 0~1
-  constructor(public g: GameScene, public sp: Species, public scale = sp.scale) {
+  scale: number;
+  constructor(public g: GameScene, public sp: Species, scale = sp.scale) {
+    scale = this.scale = scale * CFG.body;
     this.model = new DinosaurModel(sp, scale); this.radius = (sp.plan === 'theropod' || sp.plan === 'ornitho' ? 0.75 : 0.95) * scale;
     g.scene.add(this.model.root);
   }

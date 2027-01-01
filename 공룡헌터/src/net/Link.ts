@@ -126,7 +126,7 @@ export class Link {
       if (!p) {
         if (e[11] & 2) continue; // 이미 쓰러진 적은 새로 만들지 않는다
         p = new Puppet(g, this, e); this.puppets.set(id, p); g.monsters.push(p);
-        if (p.boss && !g.boss) { g.boss = p as unknown as BossMonster; sfx('boss'); bgm('boss'); g.fx.shake(0.8); g.hud.banner(g.map.info.bossName + ' 등장!', '친구와 힘을 합쳐 싸워요', 'boss'); g.hud.refresh(); }
+        if (p.boss && !g.boss) { g.boss = p as unknown as BossMonster; sfx('boss'); bgm('boss'); g.fx.shake(0.8); g.hud.banner(g.plan.bossName + ' 등장!', '친구와 힘을 합쳐 싸워요', 'boss'); g.hud.refresh(); }
       } else p.apply(e);
     }
     for (const [id, p] of this.puppets) if ((!seen.has(id) && !p.dead) || p.gone) { p.gone = true; this.puppets.delete(id); }

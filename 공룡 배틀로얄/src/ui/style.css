@@ -347,3 +347,9 @@ kbd{font:inherit;background:var(--cream);color:var(--ink);border-radius:6px;padd
 .colL{gap:12px}.colL .ib{position:relative}.colL .ib img{width:100%;height:100%;object-fit:contain;transform:scale(1.15)}
 .ib .cap{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);white-space:nowrap;font-size:11px;line-height:1;background:var(--ink,#10262b);color:#fff;border-radius:7px;padding:2px 5px;pointer-events:none}
 @media(max-height:520px) and (min-aspect-ratio:1/1){.colL{grid-template-columns:repeat(3,auto);gap:14px 10px}}
+
+/* 맵 · 게임 모드 · 게임 시작: 메인 화면 가운데 아래에 한 줄로 */
+.lobby footer{justify-content:center}
+.playrow{max-width:560px}.playrow .mapbtn{flex:none;font-size:17px;padding:0 10px 0 8px}.playrow .mapbtn svg{width:34px;height:34px}.playrow .mapbtn small{font-size:12px}
+@media(max-width:430px){.playrow{gap:8px}.playrow .mapbtn{font-size:15px;padding:0 7px 0 5px;gap:4px}.playrow .mapbtn svg{width:28px;height:28px}.playrow .mapbtn small{font-size:11px}.mob .start{font-size:22px}}
+@media(max-height:520px) and (min-aspect-ratio:1/1){.playrow{left:0;right:0;margin:0 auto;width:min(560px,62vw)}}

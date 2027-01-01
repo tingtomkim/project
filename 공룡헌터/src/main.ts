@@ -3,7 +3,9 @@ import './ui/style.css';
 import { speciesById } from './characters/DinosaurData';
 import { GameScene } from './scenes/GameScene';
 import { Showcase } from './scenes/Showcase';
-import { save, type MapId } from './save/SaveManager';
+import { persist, save } from './save/SaveManager';
+import { finishHunt, mapPlan, type HuntPlan } from './meta/Meta';
+import { frame as fr } from './core/frame';
 import { bgm, suspendAudio, unlockAudio } from './audio/AudioManager';
 import { buildThumbs } from './ui/Thumbs';
 import * as S from './ui/Screens';
@@ -19,12 +21,14 @@ buildThumbs(renderer);
 const show = new Showcase();
 let game: GameScene | null = null, mode = 'menu';
 
+/** 모바일 화면 하나로만 그린다: 넓은 화면에서는 가운데에 세로 화면을 둔다 */
 function resize() {
-  const w = innerWidth, h = innerHeight;
+  const { w, h } = fr(), root = document.documentElement.style;
+  root.setProperty('--fw', w + 'px'); root.setProperty('--fl', Math.round((innerWidth - w) / 2) + 'px');
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, save.set.quality === 'high' ? 2 : 1.25)); renderer.setSize(w, h);
-  const tall = w < h; show.shift = mode === 'result' || mode === 'maps' ? { x: 0, y: 0 } : mode === 'menu' ? (tall ? { x: 0, y: -0.04 } : { x: 0.17, y: 0 }) : tall ? { x: 0, y: 0.31 } : { x: 0.28, y: 0.15 };
-  show.dist = mode === 'select' ? 1.35 : 1.1;
-  const z = Math.max(1, Math.min(1.7, Math.min(w / 1280, h / 800))); document.documentElement.style.setProperty('--z', String(z));
+  show.shift = mode === 'result' || mode === 'maps' ? { x: 0, y: 0 } : mode === 'menu' ? { x: 0, y: -0.04 } : { x: 0, y: 0.31 };
+  show.dist = mode === 'select' ? 1.5 : 1.15;
+  root.setProperty('--z', String(Math.max(0.5, Math.min(1.6, w / 400))));
   show.resize(w, h); game?.resize(w, h);
 }
 addEventListener('resize', resize);
@@ -34,28 +38,34 @@ function setMode(m: string) { mode = m; show.victory = m === 'result'; document.
 
 const app: S.AppApi = {
   go(s) {
-    endGame(); bgm('menu'); setMode(s === 'dexDino' || s === 'friends' ? 'select' : s);
+    endGame(); bgm('menu'); setMode(s === 'dexDino' || s === 'friends' ? 'select' : s === 'dexGear' || s === 'pets' ? 'dexWeapon' : s);
     if (s !== 'friends' && coopState.c) leaveCoop();
-    if (s === 'friends') friendsScreen(app); else if (s === 'menu') S.menuScreen(app); else if (s === 'select') S.dinoScreen(app, false); else if (s === 'dexDino') S.dinoScreen(app, true); else if (s === 'maps') S.mapScreen(app); else if (s === 'dexWeapon') S.weaponDex(app); else S.settingsScreen(app);
+    const f: Record<S.Go, () => void> = {
+      friends: () => friendsScreen(app), menu: () => S.menuScreen(app), select: () => S.dinoScreen(app, false), dexDino: () => S.dinoScreen(app, true), maps: () => S.mapScreen(app),
+      dexWeapon: () => S.weaponDex(app, false), dexGear: () => S.weaponDex(app, true), settings: () => S.settingsScreen(app), missions: () => S.missionScreen(app), attend: () => S.attendScreen(app), shop: () => S.shopScreen(app), pets: () => S.petScreen(app), stats: () => S.statScreen(app), skills: () => S.skillScreen(app),
+    };
+    f[s]();
   },
-  play(map: MapId, seed = 0) {
+  play(plan: HuntPlan, seed = 0) {
     endGame(); S.clearScreen(); setMode('game');
     const c = seed ? coopState.c : null;
-    const g: GameScene = new GameScene(save.dino, map, canvas, r => {
+    if (!save.owned[save.dino]) save.dino = Object.keys(save.owned)[0];
+    const g: GameScene = new GameScene(save.dino, plan, canvas, r => {
+      const rw = finishHunt(save, { dino: save.dino, kills: r.kills, combo: r.combo, specials: r.specials, time: r.time, mats: Object.values(r.mats).reduce((a, b) => a + (b ?? 0), 0), drops: r.weapons.length + r.gear.length, plan: r.plan });
+      persist(true);
       endGame(); show.set(save.dino, true); bgm('menu'); setMode('result');
-      if (c?.alive) { c.endRound(); coopState.where = 'result'; S.resultScreen(app, r, true); } else S.resultScreen(app, r);
+      if (c?.alive) { c.endRound(); coopState.where = 'result'; S.resultScreen(app, r, rw, true); } else S.resultScreen(app, r, rw);
     }, w => openMenu(w), c ? { c, seed } : undefined);
     game = g; g.input.onKey = c => {
       if (c === 'Enter' && g.net) openMenu('chat');
-      else if (c === 'KeyI') { if (g.paused) app.resume(); else openMenu('bag'); }
       else if (c === 'Escape' || c === 'KeyP') { if (g.paused) app.resume(); else openMenu('pause'); }
     };
     resize();
   },
-  preview: id => show.set(id, true), demo: () => show.demo(), quality: resize,
+  preview: id => show.set(id, true), demo: (a?: string[]) => show.demo(a as Parameters<typeof show.demo>[0]), quality: resize,
   resume() { if (!game) return; S.clearScreen(); game.paused = false; game.menuOpen = false; game.input.clear(); },
   quit: () => app.go('menu'),
-  coopPlay: (map, seed) => app.play(map, seed),
+  coopPlay: (map, seed) => app.play(mapPlan(save, map), seed),
   coopLost(text) { if (game?.net) { game.net.solo(); game.hud.toast(`<b>${text}</b><br>혼자서 계속 사냥해요`); } },
   lobby() { endGame(); bgm('menu'); setMode('select'); if (coopState.c?.alive) lobbyScreen(app); else friendsScreen(app); },
   bagChanged() { if (!game) { show.set(save.dino, true); return; } game.player.refreshWeapon(); game.player.refreshStats(); game.hud.refresh(); },
@@ -68,7 +78,7 @@ function openMenu(w: 'pause' | 'bag' | 'chat') {
   // 같이하기 중에는 게임을 멈추지 않는다 (친구들은 계속 싸우는 중)
   if (game.net) game.menuOpen = true; else game.paused = true;
   game.input.clear();
-  if (w === 'pause') S.pauseScreen(app); else S.bagScreen(app, speciesById(save.dino).diet, save.points ? 'stats' : 'weapon');
+  S.pauseScreen(app); // 게임 중에는 가방을 열 수 없다 (장비는 사냥 전에만)
 }
 
 for (const t of ['pointerdown', 'keydown']) addEventListener(t, unlockAudio, true);
@@ -76,8 +86,8 @@ document.addEventListener('visibilitychange', () => { suspendAudio(document.hidd
 document.addEventListener('gesturestart', e => e.preventDefault());
 
 let last = performance.now();
-function frame(dt: number) { if (game) { game.update(dt); if (game) renderer.render(game.scene, game.camera); } else if (mode !== 'dexWeapon' && mode !== 'settings') { show.update(dt); renderer.render(show.scene, show.camera); } }
-renderer.setAnimationLoop(() => { const n = performance.now(), dt = Math.min(0.1, (n - last) / 1000); last = n; frame(dt); });
+function tick(dt: number) { if (game) { game.update(dt); if (game) renderer.render(game.scene, game.camera); } else if (mode !== 'dexWeapon' && mode !== 'settings' && mode !== 'missions' && mode !== 'attend' && mode !== 'shop' && mode !== 'stats') { show.update(dt); renderer.render(show.scene, show.camera); } }
+renderer.setAnimationLoop(() => { const n = performance.now(), dt = Math.min(0.1, (n - last) / 1000); last = n; tick(dt); });
 app.go('menu');
 
 // 자동 테스트용 (#test 로 열었을 때만)

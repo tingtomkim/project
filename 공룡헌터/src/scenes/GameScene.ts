@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { CFG, xpNeed } from '../config/gameConfig';
+import { CFG, MOB_GRADES, bossKillsFor, bossTime, mobCount, rollMobGrade, LV_OVER, xpBoss, xpKill, xpNeed } from '../config/gameConfig';
 import { speciesById } from '../characters/DinosaurData';
-import { Player } from '../characters/Player';
+import { Player, type SkillSlot } from '../characters/Player';
+import { addDinoXp, dinoLv, huntDinoXp } from '../skills/SkillManager';
 import { CombatSystem } from '../combat/CombatSystem';
 import { EffectSystem } from '../combat/EffectSystem';
 import { Input } from '../core/input';
@@ -14,6 +15,7 @@ import type { GameMap } from '../maps/GameMap';
 import { GrasslandMap } from '../maps/GrasslandMap';
 import { VolcanoMap } from '../maps/VolcanoMap';
 import { CityMap } from '../maps/CityMap';
+import { GlacierMap } from '../maps/GlacierMap';
 import { UnitMonster } from '../monsters/UnitMonster';
 import { BossMonster } from '../monsters/BossMonster';
 import { Critter } from '../monsters/Critter';
@@ -23,54 +25,81 @@ import { bgm, sfx } from '../audio/AudioManager';
 import { GameHUD } from '../ui/GameHUD';
 import type { Coop } from '../net/Coop';
 import { Link } from '../net/Link';
+import type { HuntPlan } from '../meta/Meta';
+import { foeMul } from '../meta/Themes';
+import { Pet } from '../pets/Pet';
+import { petById } from '../pets/PetData';
+import { activePets } from '../meta/Meta';
 
 const T1 = new THREE.Vector3(), T2 = new THREE.Vector3(), T3 = new THREE.Vector3();
-export interface HuntResult { map: MapId; boss: string; xp: number; score: number; best: boolean; combo: number; time: number; mats: Partial<Record<MatId, number>>; weapons: { id: string; grade: number }[]; gear: { id: string; grade: number }[]; hunted: Record<string, number>; levels: number; downs: number }
+export interface HuntResult { map: MapId; boss: string; xp: number; score: number; best: boolean; combo: number; time: number; mats: Partial<Record<MatId, number>>; weapons: { id: string; grade: number }[]; gear: { id: string; grade: number }[]; hunted: Record<string, number>; levels: number; downs: number; plan: HuntPlan; kills: number; specials: number; dinoXp: number; dinoLv: number; opened: number[] }
 
 /** 사냥 한 판을 진행하는 장면 */
+const BOSS_MATS: MatId[] = ['meat', 'bone', 'stone', 'branch', 'leaf', 'hide', 'fish', 'wool', 'petal', 'fruit', 'pumpkin', 'corn', 'cactus', 'mushroom', 'metal'];
 export class GameScene {
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(38, 1, 0.1, 140);
   input: Input; fx!: EffectSystem; hud!: GameHUD; map!: GameMap; drops!: DropSystem; combat!: CombatSystem; player!: Player;
   monsters: Monster[] = []; critters: Critter[] = []; boss: BossMonster | null = null;
-  state: 'play' | 'won' | 'done' = 'play'; paused = false; hitStop = 0; lastHurt = 0; score = 0; kills = 0; time = 0; mlv!: number;
+  pets: Pet[] = []; cutT = 0; state: 'play' | 'won' | 'done' = 'play'; paused = false; specials = 0; mapId: MapId; foe = { hp: 1, atk: 1 }; hitStop = 0; lastHurt = 0; score = 0; kills = 0; time = 0; mlv!: number;
   weaponsGot: { id: string; grade: number }[] = []; gearGot: { id: string; grade: number }[] = []; private mats: Partial<Record<MatId, number>> = {}; private hunted: Record<string, number> = {}; private xpGot = 0; private levels = 0;
-  private spawnT = 0; introT = 0; private wonT = 0; private zoom = 1.14; private focus = new THREE.Vector3(); private ray = new THREE.Raycaster(); private w = 1; private h = 1;
+  private spawnT = 0; spawned = 0; total = mobCount(); bossKills = 0; bossAt = bossTime(); introT = 0; private wonT = 0; private zoom = 1.14; private focus = new THREE.Vector3(); private ray = new THREE.Raycaster(); private w = 1; private h = 1;
 
   net: Link | null = null; menuOpen = false;
   /** 같이하기에서 내가 방장이 아닌 친구인가 (적은 방장 화면이 움직인다) */
   get guest() { return !!this.net && !this.net.host; }
-  constructor(dinoId: string, public mapId: MapId, canvas: HTMLElement, private onEnd: (r: HuntResult) => void, onMenu: (what: 'pause' | 'bag' | 'chat') => void, coop?: { c: Coop; seed: number }) {
-    this.input = new Input(canvas);
+  constructor(dinoId: string, public plan: HuntPlan, canvas: HTMLElement, private onEnd: (r: HuntResult) => void, onMenu: (what: 'pause' | 'bag' | 'chat') => void, coop?: { c: Coop; seed: number }) {
+    this.mapId = plan.map; this.input = new Input(canvas);
     layoutSeed(coop?.seed ?? 0); try { this.init(dinoId, onMenu, coop?.c); } finally { layoutSeed(0); }
   }
   private init(dinoId: string, onMenu: (what: 'pause' | 'bag' | 'chat') => void, coop?: Coop) {
     const mapId = this.mapId;
     this.fx = new EffectSystem(this.scene);
-    this.map = new ({ grass: GrasslandMap, desert: DesertMap, volcano: VolcanoMap, city: CityMap }[mapId])(this);
-    this.mlv = this.map.info.lv + save.clears[mapId];
+    this.map = new ({ grass: GrasslandMap, desert: DesertMap, volcano: VolcanoMap, city: CityMap, ice: GlacierMap }[mapId])(this);
+    this.mlv = Math.max(1, this.plan.lv); this.foe = foeMul(this.plan.region, this.plan.theme);
     this.drops = new DropSystem(this); this.combat = new CombatSystem(this);
     this.map.build();
     this.player = new Player(this, speciesById(dinoId)); this.player.pos.set(0, 0, 6); this.focus.copy(this.player.pos);
+    this.pets = activePets(save).map((id, i) => new Pet(this, petById(id)!, save.pets[id], i));
     if (coop) this.net = new Link(this, coop);
     this.hud = new GameHUD(this, onMenu);
     for (const k of this.map.critters) this.critters.push(new Critter(this, k));
-    if (!this.guest) for (let i = 0; i < CFG.population; i++) this.spawn(i < 3 ? 12 : 16);
+    this.bossKills = bossKillsFor(this.total);
+    if (!this.guest) for (let i = 0; i < this.population; i++) this.spawn(i < 3 ? 12 : 16);
     if (coop) { this.player.pos.x += (coop.d?.seats.findIndex(s => s.id === coop.me) ?? 0) * 2 - 3; }
     if (mapId === 'city') this.introT = 4.2;
-    bgm(mapId); this.hud.banner(this.map.info.name, mapId === 'city' ? `적 ${CFG.huntGoal}명을 물리치면 보스가 나타나요!` : `공룡 ${CFG.huntGoal}마리를 사냥하면 보스가 나타나요!`);
+    bgm(mapId); this.hud.banner(this.plan.name, this.plan.regionBoss ? '정체를 알 수 없는 보스가 기다려요!' : `${Math.floor(this.bossAt / 60)}분 ${this.bossAt % 60 ? `${this.bossAt % 60}초 ` : ''}뒤 보스 등장! ${mapId === 'city' ? '적' : '공룡'}을 모두 잡으면 바로 나와요`);
   }
   private spawn(minDist: number) {
-    const sp = speciesById(pick(this.map.info.species)), m = new (sp.unit ? UnitMonster : Monster)(this, sp, Math.max(1, this.mlv + (Math.random() < 0.25 ? 1 : 0)));
+    if (this.spawned >= this.total) return; this.spawned++;
+    const sp = speciesById(pick(this.plan.species)), m = new (sp.unit ? UnitMonster : Monster)(this, sp, Math.max(1, this.mlv + (Math.random() < 0.25 ? 1 : 0)));
     for (let i = 0; i < 25; i++) { const a = rand(0, 6.28), r = rand(6, CFG.worldR - 4); m.pos.set(Math.sin(a) * r, 0, Math.cos(a) * r); if (m.distTo(this.player) > minDist && !this.map.blocked(m.pos.x, m.pos.z, m.radius)) break; }
-    m.yaw = rand(0, 6.28); if (!sp.unit && Math.random() < 0.6) m.giveWeapon(rollWeapon(sp.diet)); this.monsters.push(m);
+    this.buff(m); this.elite(m); m.yaw = rand(0, 6.28); if (!sp.unit && Math.random() < 0.6) m.giveWeapon(rollWeapon(sp.diet)); this.monsters.push(m);
   }
+  /** 테마·지역 난이도만큼 적을 강하게 */
+  /** 동시에 나와 있는 적 수 (가벼운 그래픽이면 조금 적게) */
+  get population() { return save.set.quality === 'low' ? 14 : 20; }
+  /** 일반 몹도 등급이 붙으면 더 크고 세진다 */
+  elite(m: Monster) {
+    const g = this.plan.regionBoss ? 0 : rollMobGrade(this.plan.region, this.plan.theme); if (!g) return;
+    const G = MOB_GRADES[g]; m.grade = g; m.maxHp = m.hp = m.dispHp = Math.round(m.maxHp * G.hp); m.atk *= G.atk; m.scale *= G.size; m.radius *= G.size; m.model.root.scale.multiplyScalar(G.size);
+  }
+  buff(m: Monster) { m.maxHp = m.hp = m.dispHp = Math.round(m.maxHp * this.foe.hp); m.atk *= this.foe.atk; }
   spawnBoss() {
-    const info = this.map.info, b = new BossMonster(this, speciesById(info.boss), this.mlv + 1);
+    const info = this.plan, b = new BossMonster(this, speciesById(info.boss), this.mlv + (info.regionBoss ? 2 : 1));
+    this.buff(b);
+    if (info.regionBoss) { b.maxHp = b.hp = b.dispHp = Math.round(b.maxHp * 1.6); b.atk *= 1.15; b.model.root.scale.multiplyScalar(1.15); b.radius *= 1.15; }
     const a = Math.atan2(-this.player.pos.x, -this.player.pos.z); b.pos.set(this.player.pos.x + Math.sin(a) * 13, 0, this.player.pos.z + Math.cos(a) * 13); this.map.collide(b.pos, b.radius); if (!b.sp.unit) { b.giveWeapon(rollWeapon(b.sp.diet)); b.model.weapon!.scale.multiplyScalar(1.1); }
     b.yaw = b.yawTo(this.player); b.start('roar', 1.6); b.cool = 2.4; this.boss = b; this.monsters.push(b);
     sfx('boss'); bgm('boss'); this.fx.shake(0.8); this.fx.ring(b.pos.x, b.pos.z, 8, 0xff5a1f, 0.8); this.hud.banner(info.bossName + ' 등장!', '빨간 바닥을 피하면서 싸워요', 'boss');
   }
   addScore(n: number) { this.score += n; }
+  /** 궁극기 컷인: 화면이 어두워지고 공룡 얼굴 · 스킬 이름 · 줌 · 슬로 모션 (설정에서 끌 수 있다) */
+  cutin(S: SkillSlot) {
+    if (save.set.vib) navigator.vibrate?.([30, 40, 80]);
+    this.fx.shake(0.5); this.hud.flash(S.d.element);
+    if (save.set.ult === false) return;
+    this.cutT = 1.15; this.hud.cutin(this.player.sp, S);
+  }
   /** 적이 노릴 수 있는 사람들 (같이하기면 친구들도) */
   targets() { return this.net ? this.net.targets() : [this.player]; }
   /** 적의 포탄 · 경고 표시 (같이하기면 친구 화면에도) */
@@ -81,15 +110,17 @@ export class GameScene {
   netPromoted() { this.spawnT = 3; (this.map as { hostNow?(): void }).hostNow?.(); }
   gain(m: MatId) { this.mats[m] = (this.mats[m] ?? 0) + 1; }
   private addXp(n: number) {
+    const cap = save.map.lv + LV_OVER; if (save.level >= cap) { save.xp = 0; return; }
     save.xp += n; this.xpGot += n; let up = false;
-    while (save.xp >= xpNeed(save.level)) { save.xp -= xpNeed(save.level); save.level++; save.points++; this.levels++; up = true; }
-    if (up) { const p = this.player; p.refreshStats(); if (p.hp > 0) p.hp = p.maxHp; sfx('level'); this.fx.ring(p.pos.x, p.pos.z, 5, 0xffc42e, 0.8); this.fx.burst(p.pos.x, 1.5, p.pos.z, [0xffc42e, 0xffffff], 26, 'star', 8, 0.22); this.hud.banner(`레벨 ${save.level}!`, '가방에서 능력치를 올릴 수 있어요', 'gold'); }
+    while (save.xp >= xpNeed(save.level) && save.level < cap) { save.xp -= xpNeed(save.level); save.level++; save.points++; this.levels++; up = true; }
+    if (save.level >= cap) save.xp = 0;
+    if (up) { const p = this.player; p.refreshStats(); if (p.hp > 0) p.hp = p.maxHp; sfx('level'); this.fx.ring(p.pos.x, p.pos.z, 5, 0xffc42e, 0.8); this.fx.burst(p.pos.x, 1.5, p.pos.z, [0xffc42e, 0xffffff], 26, 'star', 8, 0.22); this.hud.banner(`레벨 ${save.level}!`, '능력치 포인트 +1! 사냥이 끝나면 찍어요', 'gold'); }
     persist(); this.hud.refresh();
   }
   /** 공룡 사냥 성공 */
   onHunt(m: Monster) {
     if (this.state !== 'play') return;
-    const { x, z } = m.pos, id = m.sp.id, xp = m.boss ? 150 + this.mlv * 25 : 18 + m.lv * 6;
+    const { x, z } = m.pos, id = m.sp.id, G = MOB_GRADES[m.grade], xp = (m.boss ? xpBoss(this.mlv) : xpKill(m.lv)) * G.xp;
     this.hunted[id] = (this.hunted[id] ?? 0) + 1; save.hunted[id] = (save.hunted[id] ?? 0) + 1; this.addScore(m.boss ? 5000 : 200 + m.lv * 30);
     this.fx.burst(x, 1.5, z, [0xffc42e, 0xffffff, 0xff8fc0], m.boss ? 40 : 16, 'star', m.boss ? 10 : 6); this.addXp(xp);
     for (let i = m.boss ? 5 : 1; i > 0; i--) this.drops.mat('scale', x, z);
@@ -99,28 +130,40 @@ export class GameScene {
     this.net?.killed(m);
     if (m.boss) { this.win(m); return; }
     this.kills++;
-    const diet = this.player.sp.diet;
-    if (Math.random() < 0.12) this.drops.gear(rollGear(), rollGrade(Math.min(3, this.mlv * 0.2)), x, z);
-    else if (Math.random() < 0.22) this.drops.weapon(m.weaponId && m.sp.diet === diet && Math.random() < 0.6 ? m.weaponId : rollWeapon(diet), rollGrade(Math.min(3, this.mlv * 0.2)), x, z);
-    this.hud.toast(`<b>${m.sp.name} ${m.sp.unit ? '물리치기' : '사냥'} 성공!</b><br>경험치 +${xp}`, '', id); this.hud.refresh();
-    if (this.kills >= CFG.huntGoal && !this.boss && !this.guest) this.spawnBoss();
+    // 완성된 무기·장비는 떨어지지 않는다: 재료를 모아 직접 만든다
+    if (Math.random() < 0.3) this.drops.mat('scale', x, z);
+    // 스킬 강화석: 일반 몹은 가끔, 등급 몹은 더 좋은 돌을 확실히
+    const g = m.grade;
+    if (Math.random() < 0.16 + g * 0.3) this.drops.mat('sk1', x, z);
+    if (g >= 1 && Math.random() < 0.25 + g * 0.15) this.drops.mat('sk2', x, z);
+    if (g >= 2 && Math.random() < 0.2 * g) this.drops.mat('sk3', x, z);
+    if (g >= 3 && Math.random() < 0.25 * (g - 2)) this.drops.mat('sk4', x, z);
+    if (g >= 4 && Math.random() < 0.25) this.drops.mat('evo', x, z);
+    for (let i = g; i > 0; i--) this.drops.mat('scale', x, z);
+    if (g >= 3 && Math.random() < 0.3) this.drops.mat('gold', x, z);
+    this.hud.toast(`<b>${g ? `<span style="color:${G.css}">[${G.name}]</span> ` : ''}${m.sp.name} ${m.sp.unit ? '물리치기' : '사냥'} 성공!</b><br>경험치 +${xp}`, '', id); this.hud.refresh();
+    if (this.kills >= this.bossKills && !this.boss && !this.guest) this.spawnBoss();
   }
   private win(b: Monster) {
     this.state = 'won'; this.wonT = 5; this.fx.clearWarns();
-    // 보스 보상: 희귀 이상 무기 2개 (바로 지급)
-    for (let i = 0; i < 2; i++) { const id = rollWeapon(this.player.sp.diet), grade = rollGrade(1.5 + this.mlv * 0.2, 2); addWeapon(id, grade); this.weaponsGot.push({ id, grade }); }
-    { const id = rollGear(), grade = rollGrade(1.5 + this.mlv * 0.2, 2); addGear(id, grade); this.gearGot.push({ id, grade }); }
+    // 보스 보상: 완성된 무기·장비 대신 제작 재료 꾸러미 (비늘 + 무작위 재료 2종)
+    { const bag: [MatId, number][] = [['scale', 6 + Math.floor(this.mlv / 10)], [pick(BOSS_MATS), 4], [pick(BOSS_MATS), 4]]; for (const [k, n] of bag) { addMat(k, n); this.mats[k] = (this.mats[k] ?? 0) + n; } }
     // 황금 장비 재료: 보스마다 금화 (도시 보스는 더 많이)
-    const gold = this.mapId === 'city' ? 6 : 2; addMat('gold', gold); this.mats.gold = (this.mats.gold ?? 0) + gold;
+    const gold = this.plan.regionBoss ? 12 : this.mapId === 'city' ? 3 : 2; addMat('gold', gold); this.mats.gold = (this.mats.gold ?? 0) + gold;
+    // 스킬 강화석 · 진화석
+    { const rb = this.plan.regionBoss, st: [MatId, number][] = [['sk1', rb ? 10 : 4], ['sk2', rb ? 4 : 1 + +(Math.random() < 0.5)], ['sk3', rb ? 2 : +(Math.random() < 0.3)], ['sk4', rb ? 1 : +(Math.random() < 0.06)], ['evo', rb ? 1 : +(Math.random() < 0.03)]];
+      for (const [k, n] of st) if (n) { addMat(k, n); this.mats[k] = (this.mats[k] ?? 0) + n; } }
     save.bosses[b.sp.id] = (save.bosses[b.sp.id] ?? 0) + 1; save.clears[this.mapId]++; persist(true);
-    sfx('win'); this.fx.shake(0.8); this.hitStop = 0.25; this.hud.banner('사냥 성공!', `${this.map.info.bossName}를 이겼어요!`, 'gold');
+    sfx('win'); this.fx.shake(0.8); this.hitStop = 0.25; this.hud.banner('사냥 성공!', `${this.plan.bossName}를 이겼어요!`, 'gold');
     for (const m of this.monsters) if (m !== b && m.hp > 0) { m.hp = 0; m.state = 'down'; m.anim.down = 0.01; m.action = null; }
   }
   private finish() {
     if (this.state === 'done') return; this.state = 'done';
     const best = this.score > save.best; if (best) save.best = this.score;
+    // 공룡 경험치: 그 공룡의 스킬이 열린다 (Lv.5 특수 · Lv.10 궁극기)
+    const id = this.player.sp.id, dinoXp = huntDinoXp(this.kills, true), opened = addDinoXp(save, id, dinoXp);
     this.player.refreshWeapon(); persist(true);
-    this.onEnd({ map: this.mapId, boss: this.map.info.boss, xp: this.xpGot, score: this.score, best, combo: this.combat.maxCombo, time: this.time, mats: this.mats, weapons: this.weaponsGot, gear: this.gearGot, hunted: this.hunted, levels: this.levels, downs: this.player.downs });
+    this.onEnd({ plan: this.plan, kills: this.kills, specials: this.specials, map: this.mapId, boss: this.plan.boss, xp: this.xpGot, score: this.score, best, combo: this.combat.maxCombo, time: this.time, mats: this.mats, weapons: this.weaponsGot, gear: this.gearGot, hunted: this.hunted, levels: this.levels, downs: this.player.downs, dinoXp, dinoLv: dinoLv(save, id), opened });
   }
   /** 공격 방향: 마우스가 있으면 커서 쪽, 터치/키보드만이면 가까운 적을 자동 조준 */
   aimYaw(fallback: number) {
@@ -141,20 +184,20 @@ export class GameScene {
   update(real: number) {
     if (this.paused) return;
     let dt = Math.min(real, 0.05);
-    if (this.hitStop > 0) { this.hitStop -= dt; dt *= 0.08; } // 타격 순간 잠깐 멈춤
+    if (this.cutT > 0) { this.cutT -= real; dt *= 0.05; } // 궁극기 컷인: 거의 멈춘 듯한 슬로 모션
+    else if (this.hitStop > 0) { this.hitStop -= dt; dt *= 0.08; } // 타격 순간 잠깐 멈춤
     else if (this.state === 'won' && this.wonT > 3.8) dt *= 0.35;
     this.time += dt; const p = this.player;
     if (this.menuOpen) this.input.clear();
-    p.update(dt); this.net?.update(dt);
+    p.update(dt); this.net?.update(dt); for (const q of this.pets) q.update(dt);
     for (const m of this.monsters) m.update(dt);
     this.separate();
     for (let i = this.monsters.length - 1; i >= 0; i--) if (this.monsters[i].gone) { this.monsters[i].remove(); this.monsters.splice(i, 1); }
     for (const c of this.critters) c.update(dt);
-    if (this.state === 'play' && !this.guest && !this.boss && this.monsters.length < CFG.population && (this.spawnT -= dt) <= 0) { this.spawnT = 3; this.spawn(20); }
-    // E: 주변 아이템 끌어오기 + 가까운 작은 식물 채집
-    const grab = this.input.take('grab');
-    if (grab && p.hp > 0) { this.fx.ring(p.pos.x, p.pos.z, 5, 0xfff4d6, 0.3); const q = this.map.props.find(q => q.alive && Math.hypot(q.x - p.pos.x, q.z - p.pos.z) < 3 && ['grass', 'flower', 'carrot', 'mushroom', 'fishPool', 'corn'].includes(q.kind)); if (q) this.map.hitProp(q, 9); }
-    this.drops.update(dt, grab); this.combat.update(dt); this.map.update(dt); this.fx.update(dt);
+    if (this.state === 'play' && !this.guest && !this.boss && this.monsters.length < this.population && (this.spawnT -= dt) <= 0) { this.spawnT = 1.2; this.spawn(20); }
+    // 보스 카운트: 시간이 다 되면 보스 등장
+    if (this.state === 'play' && !this.guest && !this.boss && this.time >= this.bossAt) { this.spawnBoss(); this.hud.refresh(); }
+    this.drops.update(dt); this.combat.update(dt); this.map.update(dt); this.fx.update(dt);
     this.updateCamera(real); this.hud.update(real);
     if (this.state === 'won' && (this.wonT -= real) <= 0) this.finish();
   }
@@ -164,7 +207,7 @@ export class GameScene {
   }
   private updateCamera(dt: number) {
     const p = this.player, near = this.monsters.some(m => m.hp > 0 && m.state !== 'idle' && m.state !== 'wander' && m.distTo(p) < 7), tall = this.camera.aspect < 1;
-    let z = this.state === 'won' ? 0.75 : this.boss && this.boss.hp > 0 ? 1.28 : near ? 1.02 : 1.14; if (tall) z *= 1.3;
+    let z = this.cutT > 0 ? 0.62 : this.state === 'won' ? 0.75 : this.boss && this.boss.hp > 0 ? 1.28 : near ? 1.02 : 1.14; if (tall) z *= 1.3;
     this.zoom = damp(this.zoom, z, 2.2, dt);
     // 보스전에서는 보스와 플레이어를 함께 비춘다
     let tx = p.pos.x, tz = p.pos.z; if (this.boss && this.boss.hp > 0) { const dx = this.boss.pos.x - tx, dz = this.boss.pos.z - tz, k = Math.min(0.3, 4 / (Math.hypot(dx, dz) + 0.01)); tx += dx * k; tz += dz * k; }
@@ -176,7 +219,7 @@ export class GameScene {
   }
   dispose() {
     this.net?.dispose(); this.input.dispose(); this.hud.dispose();
-    this.player.model.dispose(); for (const m of this.monsters) m.remove();
+    this.player.model.dispose(); for (const q of this.pets) q.dispose(); for (const m of this.monsters) m.remove();
     // 공유 지오메트리도 GPU 버퍼만 풀리고, 다시 쓰일 때 자동으로 올라간다
     this.scene.traverse(o => { const m = o as THREE.InstancedMesh; m.geometry?.dispose(); if (m.isInstancedMesh) m.dispose(); });
     this.map.sun.shadow.map?.dispose(); this.scene.clear();

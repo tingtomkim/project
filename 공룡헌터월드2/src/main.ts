@@ -42,7 +42,7 @@ const app: S.AppApi = {
     if (s !== 'friends' && coopState.c) leaveCoop();
     const f: Record<S.Go, () => void> = {
       friends: () => friendsScreen(app), menu: () => S.menuScreen(app), select: () => S.dinoScreen(app, false), dexDino: () => S.dinoScreen(app, true), maps: () => S.mapScreen(app),
-      dexWeapon: () => S.weaponDex(app, false), dexGear: () => S.weaponDex(app, true), settings: () => S.settingsScreen(app), missions: () => S.missionScreen(app), attend: () => S.attendScreen(app), shop: () => S.shopScreen(app), pets: () => S.petScreen(app), stats: () => S.statScreen(app),
+      dexWeapon: () => S.weaponDex(app, false), dexGear: () => S.weaponDex(app, true), settings: () => S.settingsScreen(app), missions: () => S.missionScreen(app), attend: () => S.attendScreen(app), shop: () => S.shopScreen(app), pets: () => S.petScreen(app), stats: () => S.statScreen(app), skills: () => S.skillScreen(app),
     };
     f[s]();
   },
@@ -58,12 +58,11 @@ const app: S.AppApi = {
     }, w => openMenu(w), c ? { c, seed } : undefined);
     game = g; g.input.onKey = c => {
       if (c === 'Enter' && g.net) openMenu('chat');
-      else if (c === 'KeyI') { if (g.paused) app.resume(); else openMenu('bag'); }
       else if (c === 'Escape' || c === 'KeyP') { if (g.paused) app.resume(); else openMenu('pause'); }
     };
     resize();
   },
-  preview: id => show.set(id, true), demo: () => show.demo(), quality: resize,
+  preview: id => show.set(id, true), demo: (a?: string[]) => show.demo(a as Parameters<typeof show.demo>[0]), quality: resize,
   resume() { if (!game) return; S.clearScreen(); game.paused = false; game.menuOpen = false; game.input.clear(); },
   quit: () => app.go('menu'),
   coopPlay: (map, seed) => app.play(mapPlan(save, map), seed),
@@ -79,7 +78,7 @@ function openMenu(w: 'pause' | 'bag' | 'chat') {
   // 같이하기 중에는 게임을 멈추지 않는다 (친구들은 계속 싸우는 중)
   if (game.net) game.menuOpen = true; else game.paused = true;
   game.input.clear();
-  if (w === 'pause') S.pauseScreen(app); else S.bagScreen(app, speciesById(save.dino).diet, 'weapon');
+  S.pauseScreen(app); // 게임 중에는 가방을 열 수 없다 (장비는 사냥 전에만)
 }
 
 for (const t of ['pointerdown', 'keydown']) addEventListener(t, unlockAudio, true);

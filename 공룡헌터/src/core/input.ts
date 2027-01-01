@@ -1,4 +1,4 @@
-export type Btn = 'slash' | 'smash' | 'spin' | 'special' | 'grab';
+export type Btn = 'slash' | 'special' | 'ult';
 /** 키보드·마우스·터치 입력을 하나로 모은다 */
 export class Input {
   keys = new Set<string>(); mx = 0; my = 0; touch = matchMedia('(pointer:coarse)').matches; joy = { x: 0, y: 0 };
@@ -10,13 +10,14 @@ export class Input {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return; // 채팅 입력 중
       if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return; }
       this.keys.add(e.code); if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
-      if (e.code === 'Space') this.press('spin'); else if (e.code === 'KeyQ') this.press('special'); else if (e.code === 'KeyE') this.press('grab'); else if (e.code === 'KeyJ') this.press('slash'); else if (e.code === 'KeyK') this.press('smash');
+      if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'KeyL') this.press('ult'); else if (e.code === 'KeyQ' || e.code === 'KeyK') this.press('special'); else if (e.code === 'KeyJ') this.press('slash');
       this.onKey(e.code);
     });
     on(window, 'keyup', e => { this.keys.delete(e.code); if (e.code === 'KeyJ') this.release('slash'); });
     on(window, 'blur', () => this.clear());
-    on(window, 'pointermove', e => { if (e.pointerType === 'mouse') { this.mx = e.clientX; this.my = e.clientY; this.touch = false; } });
-    on(canvas, 'pointerdown', e => { if (e.pointerType !== 'mouse') { this.touch = true; return; } this.touch = false; this.mx = e.clientX; this.my = e.clientY; if (e.button === 0) this.press('slash'); else if (e.button === 2) this.press('smash'); });
+    const left = () => canvas.getBoundingClientRect().left;
+    on(window, 'pointermove', e => { if (e.pointerType === 'mouse') { this.mx = e.clientX - left(); this.my = e.clientY; this.touch = false; } });
+    on(canvas, 'pointerdown', e => { if (e.pointerType !== 'mouse') { this.touch = true; return; } this.touch = false; this.mx = e.clientX - left(); this.my = e.clientY; if (e.button === 0) this.press('slash'); else if (e.button === 2) this.press('special'); });
     on(window, 'pointerup', e => { if (e.pointerType === 'mouse' && e.button === 0) this.release('slash'); });
     on(window, 'contextmenu', e => e.preventDefault());
   }

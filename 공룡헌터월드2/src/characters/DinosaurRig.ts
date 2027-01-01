@@ -179,10 +179,114 @@ function sauropod(s: Species): Rig {
     hatP: [0, y + 0.25, z + 0.15], hatS: 0.78, backP: [0, by + 0.56, 0], backS: [w, 1, 1.6], backTilt: tilt,
   };
 }
+/** 익룡: 두 발로 서서 큰 날개를 편 모습. 날개는 몸에 붙이고, 걷는 동안 살짝 들썩인다 */
+function flyer(s: Species): Rig {
+  const [m, b, a] = s.colors, d = shade(m, -0.25), id = s.id, big = id === 'quetzal', micro = id === 'microrap';
+  const legH = 1.0, by = legH + 0.35, ws = big ? 1.5 : id === 'ptera' ? 1.25 : 1;
+  const body = new Geo().ball(0.42, 0.42, 0.6, m, 0, by, 0).ball(0.32, 0.3, 0.45, b, 0, by - 0.12, 0.08);
+  // 날개 막: 팔뼈 + 얇은 막 (양쪽)
+  for (const x of [-1, 1]) {
+    body.box(1.7 * ws, 0.06, 0.16, d, x * (0.3 + 0.85 * ws), by + 0.28, 0.05, 0, 0, x * -0.18);
+    body.box(1.5 * ws, 0.04, 0.9, micro ? 0x1a2a5a : shade(m, 0.08), x * (0.25 + 0.75 * ws), by + 0.2, -0.38, 0, 0, x * -0.16);
+    body.box(0.6 * ws, 0.04, 0.5, b, x * (0.3 + 1.2 * ws), by + 0.12, -0.2, 0, 0, x * -0.16);
+    if (micro) for (let i = 0; i < 4; i++) body.box(0.5, 0.04, 0.12, i % 2 ? 0x6ad0ff : 0x4a8aff, x * (0.4 + i * 0.35), by + 0.24, -0.82);
+  }
+  const head = new Geo().box(0.28, 0.5, 0.28, m, 0, 0.2, 0, 0.5).ball(0.3, 0.28, 0.34, m, 0, 0.5, 0.2);
+  const beak = id === 'dimorph' ? 0.55 : id === 'guidra' ? 0.7 : micro ? 0.35 : big ? 1.3 : 1.0;
+  head.cone(0.14, beak, id === 'guidra' ? m : 0xf0c060, 0, 0.44, 0.35 + beak / 2, Math.PI / 2);
+  if (id === 'dimorph') head.box(0.32, 0.3, 0.4, 0xf0c060, 0, 0.42, 0.5);
+  if (id === 'guidra') for (let i = 0; i < 6; i++) for (const x of [-1, 1]) head.cone(0.025, 0.16, WHITE, x * 0.08, 0.34, 0.5 + i * 0.1, Math.PI);
+  if (id === 'ptera') head.cone(0.16, 0.9, a, 0, 0.72, -0.35, -1.9);
+  if (big) head.cyl(0.3, 0.3, 0.05, a, 0, 0.78, 0.1, 0, Math.PI / 2, 0, 10);
+  if (id === 'guidra') head.box(0.04, 0.3, 0.6, a, 0, 0.7, 0.35);
+  eyes(head, 0.17, 0.6, 0.32, 0.1);
+  const tail = new Geo().cone(0.14, 0.5, m, 0, 0, -0.25, -Math.PI / 2), tail2 = new Geo();
+  if (micro || id === 'dimorph') tail2.cone(0.06, 0.9, m, 0, 0, -0.45, -Math.PI / 2).box(0.3, 0.04, 0.22, a, 0, 0, -0.9);
+  else tail2.ball(0.05, 0.05, 0.05, m, 0, 0, 0);
+  const lg = leg(m, d, 0.2, legH, 0.35);
+  return {
+    body: body.build(), head: head.build(), tail: tail.build(), tail2: tail2.build(),
+    legs: [{ g: lg, p: [-0.18, legH, 0] }, { g: lg, p: [0.18, legH, 0] }],
+    arm: arm(m, d, 0.16, 0.45), headP: [0, by + 0.25, 0.45], tailP: [0, by, -0.55], tail2P: [0, 0, -0.45], armP: [0.42, by, 0.3], armLen: 0.45, height: by + 1.1,
+    hatP: [0, 0.78, 0.2], hatS: 0.6, backP: [0, by + 0.38, -0.05], backS: [0.8, 1, 0.9], backTilt: 0,
+  };
+}
+/** 해양 파충류·물고기: 긴 몸 + 지느러미 4개(다리처럼 파닥) + 꼬리지느러미 */
+function marine(s: Species): Rig {
+  const [m, b, a] = s.colors, d = shade(m, -0.25), id = s.id;
+  const neck = id === 'elasmo' ? 7 : id === 'plesio' ? 4 : 0, fish = id === 'dunkle' || id === 'ichthyo' || id === 'ophthal';
+  const w = id === 'mosa' || id === 'plio' || id === 'krono' ? 1.05 : 0.85, len = id === 'mosa' ? 2.2 : 1.8, by = 0.75;
+  const body = new Geo().ball(w * 0.6, 0.5, len * 0.5, m, 0, by, 0).ball(w * 0.5, 0.36, len * 0.44, b, 0, by - 0.18, 0.05);
+  if (fish) body.cone(0.22, 0.6, m, 0, by + 0.55, 0, 0, 0, 0, 4);
+  if (id === 'dunkle') body.box(w * 1.1, 0.75, 0.8, shade(m, -0.1), 0, by + 0.05, len * 0.35, 0, 0, 0, 0.5);
+  for (let i = 0; i < 4; i++) body.box(0.1, 0.06, 0.2, a, 0, by + 0.5, -0.5 + i * 0.35);
+  const head = new Geo(); let y = 0, z = 0;
+  for (let i = 0; i < neck; i++) { head.box(0.28, 0.28, 0.5, i % 2 ? shade(m, -0.08) : m, 0, y, z + 0.2, -0.35); y += 0.18; z += 0.44; }
+  const hl = id === 'ichthyo' ? 0.9 : id === 'lioplu' || id === 'plio' || id === 'krono' ? 1.0 : id === 'mosa' ? 1.05 : 0.6;
+  const hw = id === 'dunkle' ? 0.9 : neck ? 0.42 : 0.66;
+  head.box(hw, hw * 0.75, hl, id === 'dunkle' ? 0x8a8a8a : m, 0, y + 0.1, z + hl / 2).box(hw * 0.85, hw * 0.3, hl * 0.9, b, 0, y - 0.14, z + hl / 2);
+  if (id !== 'dunkle' && id !== 'ophthal') for (const x of [-1, 1]) for (let i = 0; i < 4; i++) head.cone(0.04, 0.14, WHITE, x * hw * 0.38, y - 0.08, z + 0.2 + i * hl * 0.2, Math.PI);
+  if (id === 'dunkle') for (const x of [-1, 1]) head.box(0.08, 0.3, 0.3, 0xf0f0e0, x * 0.28, y - 0.15, z + hl - 0.05);
+  eyes(head, hw * 0.36, y + 0.3, z + hl * 0.35, id === 'ophthal' ? 0.22 : 0.13);
+  const tail = new Geo().cone(w * 0.36, 1.0, m, 0, 0, -0.45, -Math.PI / 2), tail2 = new Geo();
+  tail2.box(0.08, 0.9, 0.5, a, 0, 0.15, -0.2, 0.3).box(0.08, 0.6, 0.45, a, 0, -0.25, -0.2, -0.4);
+  const fin = new Geo().box(0.55, 0.08, 0.32, d, 0.22, -0.55, 0, 0, 0, -0.35).build();
+  const x = w * 0.5;
+  return {
+    body: body.build(), head: head.build(), tail: tail.build(), tail2: tail2.build(),
+    legs: [{ g: fin, p: [-x, by, -0.5] }, { g: fin, p: [x, by, -0.5] }, { g: fin, p: [x, by, 0.5] }],
+    arm: arm(m, d, 0.22, 0.45), headP: [0, by + 0.1, len * 0.42], tailP: [0, by, -len * 0.45], tail2P: [0, 0, -0.9], armP: [w * 0.62, by, 0.55], armLen: 0.45, height: by + 0.9 + neck * 0.18,
+    hatP: [0, y + hw * 0.5, z + hl * 0.4], hatS: hw * 0.9, backP: [0, by + 0.45, 0], backS: [w, 1, len * 0.7], backTilt: 0,
+  };
+}
+/** 두족류 껍데기: 암모나이트(나선) · 카메로케라스(긴 원뿔) · 디플로모케라스(클립 모양) + 촉수 */
+function shell(s: Species): Rig {
+  const [m, b, a] = s.colors, d = shade(m, -0.25), id = s.id, by = 0.9;
+  const body = new Geo();
+  if (id === 'ammon') {
+    for (let i = 0; i < 9; i++) { const t = i / 9 * TAU * 1.3, r = 0.75 - i * 0.065; body.ball(0.42 - i * 0.03, 0.42 - i * 0.03, 0.34, i % 2 ? m : shade(m, 0.12), 0, by + 0.55 + Math.cos(t) * r * 0.6, -0.2 + Math.sin(t) * r * 0.6); }
+    for (let i = 0; i < 6; i++) body.box(0.5, 0.05, 0.05, a, 0, by + 0.2 + i * 0.2, -0.1 - (i % 2) * 0.1);
+  } else if (id === 'camero') {
+    for (let i = 0; i < 6; i++) body.cyl(0.42 - i * 0.06, 0.36 - i * 0.06, 0.45, i % 2 ? m : shade(m, 0.12), 0, by + 0.1, -0.2 - i * 0.42, Math.PI / 2, 0, 0, 10);
+    body.cone(0.08, 0.5, a, 0, by + 0.1, -2.9, -Math.PI / 2);
+  } else {
+    body.cyl(0.3, 0.3, 1.2, m, 0, by + 0.2, -0.7, Math.PI / 2, 0, 0, 10).cyl(0.26, 0.26, 1.0, shade(m, 0.1), 0, by + 0.8, -0.6, Math.PI / 2, 0, 0, 10);
+    body.ball(0.32, 0.32, 0.32, m, 0, by + 0.5, -1.3).ball(0.26, 0.26, 0.26, m, 0, by + 0.5, 0.0);
+    for (let i = 0; i < 4; i++) body.cyl(0.32, 0.32, 0.04, a, 0, by + 0.2, -0.3 - i * 0.28, Math.PI / 2, 0, 0, 10);
+  }
+  const head = new Geo().ball(0.42, 0.36, 0.34, b, 0, 0, 0.05);
+  eyes(head, 0.2, 0.12, 0.28, 0.13);
+  const tent = new Geo(); for (let i = 0; i < 3; i++) tent.cyl(0.06, 0.03, 0.9, b, (i - 1) * 0.12, -0.45, 0.2, 0.3);
+  const tail = new Geo().ball(0.05, 0.05, 0.05, m, 0, 0, 0), tail2 = new Geo().ball(0.05, 0.05, 0.05, m, 0, 0, 0);
+  const lg = tent.build();
+  return {
+    body: body.build(), head: head.build(), tail: tail.build(), tail2: tail2.build(),
+    legs: [{ g: lg, p: [-0.2, by - 0.1, 0.35] }, { g: lg, p: [0.2, by - 0.1, 0.35] }, { g: lg, p: [0, by - 0.1, 0.45] }],
+    arm: new Geo().cyl(0.07, 0.05, 0.5, d, 0, 0.25, 0, 0, 0, 0, 6).build(), headP: [0, by - 0.05, 0.3], tailP: [0, by, -0.5], tail2P: [0, 0, -0.2], armP: [0.35, by, 0.35], armLen: 0.5, height: id === 'ammon' ? by + 1.2 : by + 0.9,
+    hatP: [0, 0.32, 0.05], hatS: 0.7, backP: [0, by + (id === 'ammon' ? 1.05 : 0.45), -0.3], backS: [0.8, 1, 0.9], backTilt: 0,
+  };
+}
+/** 삼엽충: 납작한 세 갈래 몸 + 작은 다리 여럿 */
+function bug(s: Species): Rig {
+  const [m, b, a] = s.colors, d = shade(m, -0.25), by = 0.45;
+  const body = new Geo().ball(0.75, 0.25, 0.95, m, 0, by, 0);
+  for (let i = 0; i < 7; i++) { body.box(1.35 - i * 0.08, 0.12, 0.12, i % 2 ? b : shade(m, 0.1), 0, by + 0.18, 0.5 - i * 0.17); body.box(0.3, 0.16, 0.13, a, 0, by + 0.24, 0.5 - i * 0.17); }
+  const head = new Geo().ball(0.78, 0.22, 0.42, shade(m, 0.08), 0, 0, 0);
+  for (const x of [-1, 1]) { head.cone(0.08, 0.6, m, x * 0.62, -0.02, -0.4, -Math.PI / 2 - 0.3, 0, x * 0.3); head.ball(0.12, 0.14, 0.12, 0x2a2a2a, x * 0.3, 0.16, 0.08); }
+  eyes(head, 0.3, 0.2, 0.2, 0.09);
+  const tail = new Geo().ball(0.3, 0.12, 0.3, m, 0, 0, -0.1), tail2 = new Geo().ball(0.04, 0.04, 0.04, m, 0, 0, 0);
+  const lg = new Geo(); for (let i = 0; i < 3; i++) lg.box(0.9, 0.05, 0.05, d, 0, -0.3, -0.25 + i * 0.25); const lgb = lg.build();
+  return {
+    body: body.build(), head: head.build(), tail: tail.build(), tail2: tail2.build(),
+    legs: [{ g: lgb, p: [0, by + 0.05, -0.3] }, { g: lgb, p: [0, by + 0.05, 0.2] }],
+    arm: arm(m, d, 0.1, 0.35), headP: [0, by + 0.05, 0.85], tailP: [0, by, -0.9], tail2P: [0, 0, -0.2], armP: [0.55, by + 0.1, 0.6], armLen: 0.35, height: 1.0,
+    hatP: [0, 0.2, 0], hatS: 0.6, backP: [0, by + 0.28, 0], backS: [1.2, 1, 1.2], backTilt: 0,
+  };
+}
 const rigs = new Map<string, Rig>();
 export function getRig(s: Species) {
   let r = rigs.get(s.id);
-  if (!r) rigs.set(s.id, r = s.unit ? unitRig(s) : s.plan === 'quad' ? quad(s) : s.plan === 'sauropod' ? sauropod(s) : biped(s));
+  if (!r) rigs.set(s.id, r = s.unit ? unitRig(s) : s.plan === 'quad' ? quad(s) : s.plan === 'sauropod' ? sauropod(s) : s.plan === 'flyer' ? flyer(s) : s.plan === 'marine' ? marine(s) : s.plan === 'shell' ? shell(s) : s.plan === 'bug' ? bug(s) : biped(s));
   return r;
 }
 let starGeo: THREE.BufferGeometry | null = null;
