@@ -9,6 +9,7 @@ import { GEAR, gearById } from '/src/gear/GearData.ts';
 import { rollGear } from '/src/items/DropSystem.ts';
 import { mapPlan, petSlots, buyPetSlot, togglePet, drawCards, buyStat } from '/src/meta/Meta.ts';
 import { PETS } from '/src/pets/PetData.ts';
+import { SKILLS as SK_ALL, skillsOf as SK_OF } from '/src/skills/SkillData.ts';
 import { SETS } from '/src/items/Bonus.ts';
 import { bossTime, mobCount, bossKillsFor, rollMobGrade } from '/src/config/gameConfig.ts';
 import { SKILLS, skillsOf } from '/src/skills/SkillData.ts';
@@ -49,9 +50,28 @@ export function run() {
   guard('이동', () => { start('veloci'); clear(); g.input.keys.add('KeyD'); step(1); const walk = g.player.pos.x; g.player.pos.set(0, 0, 6); g.input.keys.add('ShiftLeft'); step(1); ok('이동/달리기', walk > 4 && g.player.pos.x > walk * 1.2, `${walk.toFixed(1)} ${g.player.pos.x.toFixed(1)}`); g.input.keys.clear(); });
 
   for (const s of SPECIES) guard(`특수 ${s.name}`, () => {
-    start(s.id); clear(); const m = dummy(2.8); g.input.press('special'); let seen = false, maxY = 0; for (let i = 0; i < 180; i++) { D.step(1); seen ||= g.player.action === s.special.anim; maxY = Math.max(maxY, g.player.pos.y); }
+    start(s.id); clear(); const m = dummy(2.8); g.input.press('special'); let seen = false, maxY = 0; for (let i = 0; i < 180; i++) { D.step(1); seen ||= g.player.action === SK_OF(s.id)[1].animationType; maxY = Math.max(maxY, g.player.pos.y); }
     ok(`특수 ${s.name}`, seen && m.hp < 1e5 && g.player.pos.y === 0 && g.player.cd.special > 0, `피해 ${1e5 - m.hp}`);
     const u = dummy(2.8); g.player.ult = 100; g.input.press('ult'); for (let i = 0; i < 240; i++) D.step(1); ok(`특수 ${s.name} 궁극기`, u.hp < 1e5 && g.player.pos.y === 0, `피해 ${1e5 - u.hp}`);
+  });
+  guard('특수 30종 · 궁극기 30종 · 지도', () => {
+    const sp = SK_ALL.filter(s => s.slot === 2), ul = SK_ALL.filter(s => s.slot === 3);
+    ok('특수 스킬 틀 30종을 모두 씀', new Set(sp.map(s => s.pattern)).size === 30, new Set(sp.map(s => s.pattern)).size);
+    ok('궁극기 틀 30종을 모두 씀', new Set(ul.map(s => s.pattern)).size === 30, new Set(ul.map(s => s.pattern)).size);
+    ok('공룡마다 (특수·궁극기) 조합이 다름', new Set(sp.map((s, i) => s.pattern + ul[i].pattern)).size === SPECIES.length);
+    ok('같은 속성끼리 틀이 안 겹침', new Set(sp.map(s => s.element + s.pattern)).size === sp.length && new Set(ul.map(s => s.element + s.pattern)).size === ul.length);
+    ok('특수와 궁극기 동작이 다름', sp.every((s, i) => s.animationType !== ul[i].animationType));
+    start('trex'); const mb = document.querySelector('[data-m=map]'), mini = document.querySelector('.h-mini');
+    ok('지도는 처음엔 숨김', !!mb && mini.hidden);
+    mb.click(); D.step(10); ok('지도 버튼 → 적 위치 지도', !mini.hidden && g.hud.mapOn && mini.width > 0);
+    mb.click(); ok('다시 누르면 닫힘', mini.hidden);
+    // 탐험 보상 · 엄폐
+    const ch = g.map.props.filter(p => p.kind === 'chest'); ok('숨겨진 보물 상자 5개', ch.length === 5, ch.length);
+    const n0 = g.drops.list.length; g.map.hitProp(ch[0], 9); D.step(3); ok('보물 상자 → 보상', g.chests === 1 && g.drops.list.length > n0 && !ch[0].alive);
+    const rock = g.map.solids.find(q => q.cover !== false && q.r >= 1.2);
+    ok('바위 뒤는 시야가 가려짐', !!rock && !g.map.los(rock.x - rock.r - 2, rock.z, rock.x + rock.r + 2, rock.z) && g.map.blocksShot(rock.x, rock.z));
+    ok('트인 곳은 보임', g.map.los(0, 6, 0.5, 8));
+    const bush = g.map.bushes[0]; ok('수풀 속 숨기', !bush || g.map.inBush(bush.x, bush.z));
   });
   guard('스킬 데이터 · 강화 · 진화 · 바꾸기', () => {
     ok('공룡마다 고유 스킬 3개 (총 213개)', SKILLS.length === SPECIES.length * 3 && SPECIES.every(s => skillsOf(s.id).every(Boolean)));

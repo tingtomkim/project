@@ -36,6 +36,7 @@ export const DROPS: Record<SourceKind, { mats: MatRoll[]; weapon: number }> = {
   vending: { mats: [['fruit', 1, 2, 1], ['corn', 1, 2, 0.7], ['metal', 1, 1, 0.6], ['gold', 1, 1, 0.08]], weapon: 0.14 }, car: { mats: [['metal', 2, 3, 1], ['hide', 1, 1, 0.3]], weapon: 0.14 },
   lamp: { mats: [['metal', 1, 2, 1]], weapon: 0.08 }, trash: { mats: [['fruit', 1, 1, 0.6], ['metal', 1, 1, 0.6], ['bone', 1, 1, 0.4]], weapon: 0.1 },
   crate: { mats: [['metal', 2, 3, 1], ['gold', 1, 2, 0.7], ['scale', 1, 2, 0.6]], weapon: 0.6 },
+  chest: { mats: [['gold', 2, 3, 1], ['sk1', 2, 4, 1], ['sk2', 1, 2, 0.6], ['sk3', 1, 1, 0.2], ['bone', 1, 2, 0.6], ['scale', 1, 2, 0.8]], weapon: 0.5 },
   person: { mats: [['fruit', 1, 2, 1], ['corn', 1, 1, 0.5], ['gold', 1, 1, 0.05]], weapon: 0.1 }, dog: { mats: [['bone', 1, 2, 1], ['wool', 1, 1, 0.5]], weapon: 0.12 },
   cat: { mats: [['fish', 1, 2, 1], ['wool', 1, 1, 0.5]], weapon: 0.12 }, chick: { mats: [['corn', 1, 2, 1], ['petal', 1, 1, 0.5]], weapon: 0.1 },
   goat: { mats: [['wool', 1, 2, 1], ['meat', 1, 1, 0.5]], weapon: 0.12 }, cow: { mats: [['hide', 1, 1, 1], ['meat', 1, 3, 1]], weapon: 0.14 }, rabbit: { mats: [['wool', 1, 1, 1], ['carrot', 1, 1, 0.6]], weapon: 0.1 },
@@ -103,7 +104,7 @@ export class DropSystem {
       }
       const big = d.weapon || d.gear;
       if (d.t > 60 && !big) { this.remove(i); continue; }
-      d.o.position.set(d.x, d.y + (big ? 0 : Math.sin(d.t * 3) * 0.12), d.z); if (big) d.o.rotation.y = d.t * 1.5;
+      d.o.position.set(d.x, this.g.map.hAt(d.x, d.z) + d.y + (big ? 0 : Math.sin(d.t * 3) * 0.12), d.z); if (big) d.o.rotation.y = d.t * 1.5;
     }
     while (this.list.length > 70) { const i = this.list.findIndex(d => !d.weapon && !d.gear); this.remove(i < 0 ? 0 : i); }
   }

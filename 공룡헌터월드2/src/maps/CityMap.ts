@@ -13,6 +13,8 @@ const ROAD_R = 30, ROAD_W = 5.5;
 export class CityMap extends GameMap {
   info = mapInfo('city'); theme = { rock: 0xb8b8b0, leaf: 0x4fa03c, leaf2: 0x74c24f }; dust = 0xc9c9c0;
   ground = [0x67ad4a, 0x76bd55, 0x86c963]; sky = 0x9fd6f5; fog: [number, number] = [44, 110];
+  decorList: [import('./Decor').DecorKind, number][] = [['bush', 24], ['pine', 14], ['boulder', 4]];
+  ridges = 0; hill = 0; path = 0x76bd55;
   propList: [PropKind, number][] = [['tree', 22], ['flower', 26], ['bench', 9], ['hydrant', 6], ['vending', 5], ['car', 5], ['lamp', 8], ['trash', 7], ['grass', 10], ['fruitTree', 4]];
   critters: CritterKind[] = ['person', 'person', 'person', 'person', 'dog', 'dog', 'cat', 'cat', 'chick', 'chick', 'chick'];
   pads: { x: number; z: number; m: THREE.Mesh; squash: number }[] = [];

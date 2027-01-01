@@ -46,6 +46,11 @@ function biped(s: Species): Rig {
   if (id === 'carno') for (let i = 0; i < 8; i++) body.ball(0.07, 0.06, 0.07, a, (i % 2 ? 1 : -1) * w * 0.45, 1.3 + (i % 3) * 0.12, -0.5 + i * 0.13);
   if (id === 'para') body.box(w * 1.02, 0.5, 0.5, a, 0, 1.42, -0.3, -0.28);
   if (id === 'pachy') for (let i = 0; i < 4; i++) body.ball(0.12, 0.08, 0.12, a, i % 2 ? .2 : -.2, 1.66, -0.4 + i * 0.22);
+  if (id === 'trex') {
+    // 근육질 허벅지 · 옆구리 줄무늬 · 등 비늘 돌기
+    for (const x of [-1, 1]) { body.ball(0.36, 0.42, 0.46, shade(m, -0.08), x * w * 0.44, 1.0, -0.12); for (let i = 0; i < 4; i++) body.box(0.05, 0.5 - i * 0.06, 0.1, d, x * w * 0.51, 1.25, -0.42 + i * 0.26, -0.28, 0, x * 0.12); }
+    for (let i = 0; i < 6; i++) body.ball(0.07, 0.06, 0.09, shade(m, -0.15), 0, 1.72 - i * 0.03, -0.55 + i * 0.22);
+  }
 
   const hw = 0.82 * hs, hy = 0.52, hz = 0.3, head = new Geo();
   head.box(0.5 * (raptor ? 0.85 : 1), 0.85, 0.5, m, 0, 0.12, 0.02, 0.35).box(0.4, 0.6, 0.2, b, 0, 0.1, 0.26, 0.35);
@@ -63,7 +68,15 @@ function biped(s: Species): Rig {
   eyes(head, hw * 0.4, hy + 0.17 * hs, hz + 0.28 * hs, 0.15 * Math.max(hs, 1));
   const top = hy + 0.33 * hs;
   switch (id) {
-    case 'trex': for (const x of [-1, 1]) head.box(0.26, 0.1, 0.34, a, x * 0.3, top, hz + 0.25, 0, 0, x * -0.2); break;
+    case 'trex':
+      for (const x of [-1, 1]) {
+        head.box(0.26, 0.12, 0.36, a, x * 0.3, top, hz + 0.25, 0, 0, x * -0.2); // 눈썹 뼈
+        head.ball(0.16, 0.14, 0.2, shade(m, -0.1), x * hw * 0.47, hy - 0.12 * hs, hz + 0.1); // 턱 근육
+        for (let i = 0; i < 5; i++) head.cone(0.04 * hs, 0.12 * hs, 0xfff4d6, x * hw * 0.3, hy - 0.22 * hs, sz - sn * 0.4 + i * sn * 0.2, Math.PI); // 윗니
+        for (let i = 0; i < 4; i++) head.cone(0.035 * hs, 0.1 * hs, 0xfff4d6, x * hw * 0.26, hy - 0.26 * hs, sz - sn * 0.3 + i * sn * 0.22); // 아랫니
+        head.box(0.05, 0.03, 0.22, d, x * hw * 0.3, hy + 0.13 * hs, sz - 0.05); // 주둥이 주름
+      }
+      break;
     case 'carno': for (const x of [-1, 1]) head.cone(0.15, 0.55, 0xf4e6c8, x * 0.42, top + 0.2, hz + 0.1, 0, 0, x * -0.6); break;
     case 'allo': for (const x of [-1, 1]) head.cone(0.15, 0.32, 0xe4552b, x * 0.25, top + 0.1, hz + 0.3, 0.2, 0, x * -0.15, 4); break;
     case 'dilo':
@@ -91,6 +104,7 @@ function biped(s: Species): Rig {
   const armL = new Geo().box(aw, al, aw, m, 0, -al / 2, 0.06, -0.3).box(aw * 1.2, aw, aw * 1.3, d, 0, -al, 0.14);
   if (id === 'igua') armL.cone(0.1, 0.42, WHITE, 0, -al + 0.22, 0.2);
   if (raptor) for (let i = 0; i < 3; i++) armL.box(0.05, 0.4, 0.16, i % 2 ? a : b, 0.1, -0.18 - i * 0.12, -0.12, 0.5);
+  if (id === 'trex') for (const x of [-1, 1]) armL.cone(0.035, 0.12, 0xfff4d6, x * 0.05, -al - 0.06, 0.24, 2.2); // 작은 앞발톱
   const lg = leg(m, d, raptor ? 0.28 : 0.38, legH, 0.5);
   return {
     body: body.build(), head: head.build(), tail: tail.build(), tail2: tail2.build(),

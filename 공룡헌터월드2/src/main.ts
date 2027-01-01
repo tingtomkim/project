@@ -3,7 +3,7 @@ import './ui/style.css';
 import { speciesById } from './characters/DinosaurData';
 import { GameScene } from './scenes/GameScene';
 import { Showcase } from './scenes/Showcase';
-import { persist, save } from './save/SaveManager';
+import { persist, save , qLv } from './save/SaveManager';
 import { finishHunt, mapPlan, type HuntPlan } from './meta/Meta';
 import { frame as fr } from './core/frame';
 import { bgm, suspendAudio, unlockAudio } from './audio/AudioManager';
@@ -16,6 +16,8 @@ let renderer: THREE.WebGLRenderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); }
 catch (e) { document.getElementById('ui')!.innerHTML = '<p class="fatal">이 브라우저에서는 3D 화면을 켤 수 없어요. 다른 브라우저로 열어 주세요.</p>'; throw e; }
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+// 색을 살리는 톤매핑 (밝은 하늘·용암도 하얗게 날아가지 않게)
+renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0;
 buildThumbs(renderer);
 
 const show = new Showcase();
@@ -25,7 +27,7 @@ let game: GameScene | null = null, mode = 'menu';
 function resize() {
   const { w, h } = fr(), root = document.documentElement.style;
   root.setProperty('--fw', w + 'px'); root.setProperty('--fl', Math.round((innerWidth - w) / 2) + 'px');
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, save.set.quality === 'high' ? 2 : 1.25)); renderer.setSize(w, h);
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, [1, 1.3, 1.7, 2][qLv()])); renderer.shadowMap.enabled = qLv() > 0; renderer.setSize(w, h);
   show.shift = mode === 'result' || mode === 'maps' ? { x: 0, y: 0 } : mode === 'menu' ? { x: 0, y: -0.04 } : { x: 0, y: 0.31 };
   show.dist = mode === 'select' ? 1.5 : 1.15;
   root.setProperty('--z', String(Math.max(0.5, Math.min(1.6, w / 400))));

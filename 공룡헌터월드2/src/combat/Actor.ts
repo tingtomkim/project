@@ -13,6 +13,8 @@ export abstract class Actor {
   action: Action | null = null; actT = 0; actDur = 1;
   moving = 0; // 이번 프레임 이동 정도 0~1
   scale: number;
+  /** 발밑 지형 높이 (언덕 위에 서 있으면 높다) */
+  gy = 0;
   constructor(public g: GameScene, public sp: Species, scale = sp.scale) {
     scale = this.scale = scale * CFG.body;
     this.model = new DinosaurModel(sp, scale); this.radius = (sp.plan === 'theropod' || sp.plan === 'ornitho' ? 0.75 : 0.95) * scale;
@@ -37,7 +39,7 @@ export abstract class Actor {
     a.move = damp(a.move, this.moving, 12, dt); a.action = this.action; a.t = this.prog; a.stun = this.stun;
     this.dispHp = damp(this.dispHp, this.hp, 7, dt);
     this.model.animate(dt, a); this.model.setFlash(this.flashColor, Math.min(1, this.flash));
-    this.model.root.position.copy(this.pos); this.model.root.rotation.y = this.yaw;
+    this.gy = this.g.map.hAt(this.pos.x, this.pos.z); this.model.root.position.set(this.pos.x, this.pos.y + this.gy, this.pos.z); this.model.root.rotation.y = this.yaw;
   }
   distTo(o: { pos: THREE.Vector3 }) { return Math.hypot(this.pos.x - o.pos.x, this.pos.z - o.pos.z); }
   yawTo(o: { pos: THREE.Vector3 }) { return Math.atan2(o.pos.x - this.pos.x, o.pos.z - this.pos.z); }

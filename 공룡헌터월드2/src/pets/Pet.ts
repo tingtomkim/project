@@ -38,7 +38,7 @@ export class Pet {
     if (t && d <= stop + 0.3) this.fight(t);
     g.map.collide(this.pos, 0.3);
     a.move = damp(a.move, mv, 10, dt); a.run = mv > 0.7; a.action = this.actT > 0 ? 'bite' : null; a.t = this.actT > 0 ? 1 - this.actT / 0.35 : 0;
-    this.model.animate(dt, a); this.model.root.position.copy(this.pos); this.model.root.position.y = Math.abs(Math.sin(performance.now() / 160)) * 0.08 * mv; this.model.root.rotation.y = this.yaw;
+    this.model.animate(dt, a); this.model.root.position.copy(this.pos); this.model.root.position.y = this.g.map.hAt(this.pos.x, this.pos.z) + Math.abs(Math.sin(performance.now() / 160)) * 0.08 * mv; this.model.root.rotation.y = this.yaw;
   }
   private pick() {
     const p = this.g.player; let best: Monster | null = null, bd = 9;

@@ -9,6 +9,10 @@ import { GameMap, mapInfo } from './GameMap';
 export class VolcanoMap extends GameMap {
   info = mapInfo('volcano'); theme = { rock: 0x3d3432, leaf: 0x6b7a3a, leaf2: 0x8f9a45 }; dust = 0x6b5750;
   ground = [0x4d3b36, 0x5c4740, 0x6e5549]; sky = 0x8a4a3a; fog: [number, number] = [30, 60];
+  /** 화산 지대: 검은 화산암 절벽 · 불탄 나무 · 바위 기둥 */
+  decorList: [import('./Decor').DecorKind, number][] = [['deadTree', 26], ['boulder', 20], ['pillar', 12], ['stump', 10]];
+  ridges = 5; hill = 1.5; path = 0x3a2c28; edge: import('./Decor').DecorKind[] = ['deadTree', 'pillar'];
+  get dtheme() { return { leaf: 0x5a3a2a, leaf2: 0xff6a2a, rock: 0x2e2826, wood: 0x2b211c }; }
   propList: [PropKind, number][] = [['rock', 26], ['burntTree', 22], ['fossil', 8], ['mushroom', 8], ['grass', 8], ['flower', 4], ['pumpkin', 5], ['carrot', 4], ['corn', 4]];
   critters: CritterKind[] = ['boar', 'boar', 'boar', 'goat', 'goat', 'bird', 'cow'];
   private next = 12; private smoke = 0; private cracks!: THREE.MeshBasicMaterial; private glow!: THREE.PointLight;

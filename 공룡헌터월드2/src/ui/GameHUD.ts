@@ -25,13 +25,15 @@ export class GameHUD {
     this.el.innerHTML = `
       <div class="h-me"><img src="${dinoThumb(sp.id)}" alt=""><div><div class="h-name"><b data-k="lv"></b>${sp.name}</div><div class="bar hp"><i data-k="hpl"></i><i data-k="hp"></i><span data-k="hpt"></span></div><div class="bar xp"><i data-k="xp"></i></div></div></div>
       <div class="h-top"><div class="h-map">${g.plan.name}</div><div class="h-goal" data-k="goal"></div><div class="h-boss" data-k="boss" hidden><span>${g.plan.bossName}</span><div class="bar"><i data-k="bossl"></i><i data-k="bosshp"></i></div></div></div>
-      <div class="h-right"><div class="h-btns">${g.net ? '<button data-a="chat" aria-label="채팅">💬<em data-k="unread" hidden></em></button>' : ''}<button data-a="pause" aria-label="일시정지">❚❚</button></div></div>
+      <div class="h-right"><div class="h-btns">${g.net ? '<button data-a="chat" aria-label="채팅">💬<em data-k="unread" hidden></em></button>' : ''}<button data-m="map" aria-label="지도">🗺️</button><button data-a="pause" aria-label="일시정지">❚❚</button></div><canvas class="h-mini" data-k="mini" hidden></canvas></div>
       <div class="h-toasts" data-k="toasts"></div><div class="h-banner" data-k="banner"></div><div class="h-hurt" data-k="hurt"></div>
       <div class="h-joy" data-k="joy"><i data-k="knob"></i></div>
       <div class="h-skills">${(['slash', 'special', 'ult'] as const).map((b, i) => { const S = P.slots[i], E = ELEMENTS[S.d.element], R = rarCol(S.d.rarity); return `<button class="sk sk-${b}${S.open ? '' : ' locked'}" data-b="${b}" style="--el:${E.css};--rc:${R}" aria-label="${S.d.skillName}"><span class="ic">${S.open ? E.icon : '🔒'}</span><span class="nm">${S.open ? (S.evo ? S.d.evoName : S.d.skillName) : `공룡 Lv.${UNLOCK[i]}`}</span><kbd>${['J', 'Q', 'Space'][i]}</kbd><em class="lv">${S.open ? `Lv.${S.lv}` : ''}</em><u data-k="cd-${b}"></u><i class="t" data-k="ct-${b}"></i></button>`; }).join('')}</div>
       <div class="h-cut" data-k="cut"></div><div class="h-flash" data-k="flash"></div>`;
     document.getElementById('ui')!.append(this.el);
     this.el.querySelectorAll<HTMLElement>('[data-k]').forEach(e => { this.q[e.dataset.k!] = e; });
+    const mb = this.el.querySelector<HTMLElement>('[data-m=map]')!, toggle = () => { mb.blur(); this.mapOn = !this.mapOn; this.q.mini.hidden = !this.mapOn; mb.classList.toggle('on', this.mapOn); this.mapT = 0; sfx('pop'); };
+    mb.addEventListener('click', toggle); this.q.mini.addEventListener('click', toggle);
     this.el.querySelectorAll<HTMLElement>('[data-a]').forEach(e => e.addEventListener('click', () => { e.blur(); onMenu(e.dataset.a as 'pause' | 'bag' | 'chat'); }));
     if (g.net) {
       const c = g.net.c, hook = (l: { u: string; name: string; text: string } | null) => {
@@ -103,6 +105,30 @@ export class GameHUD {
     if (this.bT > 0 && (this.bT -= dt) <= 0) q.banner.className = 'h-banner';
     this.comboPop = Math.max(0, this.comboPop - dt * 5); this.comboBig = Math.max(0, this.comboBig - dt * 1.2);
     this.draw();
+    if (this.mapOn && (this.mapT -= dt) <= 0) { this.mapT = 0.1; this.drawMini(); }
+  }
+  /** 지도: 🗺️ 버튼으로 켜고 끈다 (기본은 꺼짐). 물·바위는 한 번만 그려 두고, 적 위치는 0.1초마다 */
+  mapOn = false; private mapT = 0; private miniBg: HTMLCanvasElement | null = null;
+  private drawMini() {
+    const cv = this.q.mini as HTMLCanvasElement, g = this.g, R = CFG.worldR, S = 240, k = S / (R * 2 + 4), X = (x: number) => S / 2 + x * k;
+    if (cv.width !== S) { cv.width = cv.height = S; }
+    if (!this.miniBg) {
+      const b = this.miniBg = document.createElement('canvas'); b.width = b.height = S; const c = b.getContext('2d')!;
+      c.fillStyle = '#2b1d14'; c.beginPath(); c.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2); c.fill();
+      c.fillStyle = "#" + (g.map.ground[1] ?? g.map.ground[0]).toString(16).padStart(6, "0"); c.beginPath(); c.arc(S / 2, S / 2, R * k, 0, Math.PI * 2); c.fill();
+      for (const z of g.map.zones) { c.fillStyle = z.type === 'lava' ? '#e8501f' : '#3f9fd6'; c.beginPath(); c.arc(X(z.x), X(z.z), Math.max(1.5, z.r * k), 0, Math.PI * 2); c.fill(); }
+      c.fillStyle = 'rgba(43,29,20,.55)'; for (const s of g.map.solids) { if (Math.hypot(s.x, s.z) > R) continue; c.beginPath(); c.arc(X(s.x), X(s.z), Math.max(1, s.r * k), 0, Math.PI * 2); c.fill(); }
+    }
+    const c = cv.getContext('2d')!; c.clearRect(0, 0, S, S); c.drawImage(this.miniBg, 0, 0);
+    for (const m of g.monsters) {
+      if (m.hp <= 0) continue; const x = X(m.pos.x), y = X(m.pos.z);
+      c.fillStyle = m.boss ? '#ff2a2a' : m.grade ? MOB_GRADES[m.grade].css : '#fff4d6'; c.strokeStyle = '#2b1d14'; c.lineWidth = 1.5;
+      c.beginPath(); c.arc(x, y, m.boss ? 7 : m.grade ? 3.6 : 2.8, 0, Math.PI * 2); c.fill(); c.stroke();
+      if (m.boss) { c.font = '12px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText('👑', x, y - 11); }
+    }
+    if (g.net) for (const gh of g.net.ghosts.values()) { c.fillStyle = '#5fb2ff'; c.beginPath(); c.arc(X(gh.pos.x), X(gh.pos.z), 4, 0, Math.PI * 2); c.fill(); }
+    const p = g.player; c.save(); c.translate(X(p.pos.x), X(p.pos.z)); c.rotate(-p.yaw + Math.PI); c.fillStyle = '#ffc42e'; c.strokeStyle = '#2b1d14'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(0, -8); c.lineTo(6, 6); c.lineTo(0, 3); c.lineTo(-6, 6); c.closePath(); c.fill(); c.stroke(); c.restore();
   }
   private skBtns: Record<string, HTMLElement> = {};
   private skBtn(b: string) { return this.skBtns[b] ??= this.el.querySelector<HTMLElement>('.sk-' + b)!; }
@@ -112,7 +138,7 @@ export class GameHUD {
     const c = this.ctx, g = this.g; c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.clearRect(0, 0, this.w, this.h); c.textAlign = 'center'; c.textBaseline = 'middle';
     for (const m of g.monsters) {
       if (m.hp <= 0 || m.distTo(g.player) > 26) continue;
-      const s = this.proj(m.pos.x, m.pos.y + m.model.height + 0.45, m.pos.z); if (!s.ok || s.x < -60 || s.x > this.w + 60) continue;
+      const s = this.proj(m.pos.x, m.model.root.position.y + m.model.height + 0.45, m.pos.z); if (!s.ok || s.x < -60 || s.x > this.w + 60) continue;
       if (!m.boss) {
         const w = 62 * this.uz, x = s.x - w / 2, y = s.y; c.fillStyle = '#2b1d14'; c.beginPath(); c.roundRect(x - 2, y - 2, w + 4, 11, 5); c.fill();
         const G = MOB_GRADES[m.grade];
@@ -134,11 +160,11 @@ export class GameHUD {
     if (net) {
       const bubble = (u: string, x: number, y: number) => { const b = net.bubbles.get(u); if (!b) return; c.globalAlpha = Math.min(1, b.t * 2); c.font = `${15 * this.uz}px Jua, sans-serif`; const w = c.measureText(b.text).width + 20 * this.uz, h = 28 * this.uz; c.fillStyle = '#fffdf2'; c.strokeStyle = '#2b1d14'; c.lineWidth = 3; c.beginPath(); c.roundRect(x - w / 2, y - h, w, h, 12); c.fill(); c.stroke(); c.beginPath(); c.moveTo(x - 6, y); c.lineTo(x, y + 8); c.lineTo(x + 6, y); c.fill(); c.fillStyle = '#2b1d14'; c.fillText(b.text, x, y - h / 2); c.globalAlpha = 1; };
       for (const gh of net.ghosts.values()) {
-        const s = this.proj(gh.pos.x, gh.pos.y + gh.model.height + 0.5, gh.pos.z); if (!s.ok) continue;
+        const s = this.proj(gh.pos.x, gh.model.root.position.y + gh.model.height + 0.5, gh.pos.z); if (!s.ok) continue;
         const w = 56 * this.uz; c.fillStyle = '#2b1d14'; c.beginPath(); c.roundRect(s.x - w / 2 - 2, s.y - 2, w + 4, 10, 5); c.fill(); c.fillStyle = '#5fb2ff'; c.beginPath(); c.roundRect(s.x - w / 2, s.y, w * Math.max(0, gh.hp / gh.maxHp), 6, 3); c.fill();
         this.txt(gh.name, s.x, s.y - 12, 15, '#9fe8ff', 4); bubble(gh.id, s.x, s.y - 26 * this.uz);
       }
-      const p = g.player, s = this.proj(p.pos.x, p.pos.y + p.model.height + 0.5, p.pos.z); if (s.ok) bubble(net.c.me, s.x, s.y - 8);
+      const p = g.player, s = this.proj(p.pos.x, p.model.root.position.y + p.model.height + 0.5, p.pos.z); if (s.ok) bubble(net.c.me, s.x, s.y - 8);
     }
     if (this.comboN >= 1) {
       const x = this.w - Math.max(90, this.w * 0.1), y = this.h * 0.38, k = 1 + this.comboPop * 0.4, n = this.comboN, col = n >= 20 ? '#ff6bd0' : n >= 10 ? '#ff6b35' : n >= 5 ? '#ffc42e' : '#fff4d6';

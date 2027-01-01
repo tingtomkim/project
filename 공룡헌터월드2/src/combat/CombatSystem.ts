@@ -45,7 +45,8 @@ export class CombatSystem {
   hitMonster(m: Monster, mul: number, kb: number, kind: HitKind, stun = 0, e: Elem = {}) {
     const g = this.g, p = g.player, el = e.el, E = el ? ELEMENTS[el] : null;
     const crit = Math.random() < p.critRate + (e.ult ? 0.1 : 0), aff = el ? affinity(el, elementOf(m.sp.id)) : 1;
-    const dmg = calcDamage(p.atkPower, mul * aff, m.def, crit);
+    const high = p.gy - m.gy > 0.45 ? 1.15 : 1; // 높은 곳에서 내려치면 더 세다
+    const dmg = calcDamage(p.atkPower, mul * aff * high, m.def, crit);
     // 콤보 · 궁극기 게이지
     this.combo++; this.comboT = CFG.comboWindow; this.maxCombo = Math.max(this.maxCombo, this.combo);
     g.hud.combo(this.combo, this.combo % 5 === 0);
@@ -60,12 +61,12 @@ export class CombatSystem {
     // 타격감: 넉백 · 반짝임 · 별 · 흔들림 · 이펙트 · 소리 · 피해 숫자
     const big = e.ult || (kind === 'special' && mul > 1.4), tier = e.tier ?? 0;
     m.hurt(dmg, p.pos, kb * kbk * p.kbPower * (crit ? 1.4 : 1), stun);
-    const y = Math.min(m.model.height * 0.6, 2.2);
+    const y = Math.min(m.model.height * 0.6, 2.2) + m.gy;
     this.impact(m.pos.x, y, m.pos.z, crit, big, E ? E.color : undefined);
     g.fx.burst(m.pos.x, y, m.pos.z, E ? [E.color, E.color2, ...p.weaponFx.slice(0, 1)] : p.weaponFx, (big ? 10 : 6) + tier * 2, 'chip', big ? 7 : 5, 0.18);
     if (E && tier >= 3) g.fx.ring(m.pos.x, m.pos.z, 1.6 + tier * 0.3, E.color, 0.35, 0.5);
     const col = e.ult ? '#ffd23a' : crit ? '#ffe14a' : el && DMG_COLOR[el] ? DMG_COLOR[el]! : '#ffffff';
-    g.fx.text(m.pos.x, m.model.height + 0.5, m.pos.z, String(dmg) + (aff > 1 ? '↑' : ''), col, e.ult ? 48 : crit ? 40 : big ? 32 : 25, crit);
+    g.fx.text(m.pos.x, m.gy + m.model.height + 0.5, m.pos.z, String(dmg) + (aff > 1 ? '↑' : ''), col, e.ult ? 48 : crit ? 40 : big ? 32 : 25, crit);
     sfx(crit ? 'crit' : big ? 'hitBig' : 'hit');
     if (crit && save.set.vib) navigator.vibrate?.(20);
     g.fx.shake(e.ult ? 0.6 : crit ? 0.5 : big ? 0.42 : 0.16 + tier * 0.03); g.hitStop = Math.max(g.hitStop, crit || big ? 0.085 : 0.035);
@@ -93,6 +94,7 @@ export class CombatSystem {
       s.x += s.vx * dt; s.z += s.vz * dt; const flat = s.look === 'bullet' || s.look === 'shell'; s.m.position.set(s.x, s.y + (flat ? 0 : Math.sin(s.t * 6) * 0.15), s.z); if (flat) s.m.rotation.y = Math.atan2(s.vx, s.vz); else s.m.rotation.y += dt * 9;
       let end = s.t > s.life;
       if (s.mine) { for (const m of g.monsters) if (m.hp > 0 && Math.hypot(m.pos.x - s.x, m.pos.z - s.z) < m.radius + s.r) { this.hitMonster(m, s.dmg, 4, 'special', 0.9, { el: s.el, spow: s.el ? 1 : 0, slot: 2 }); end = true; break; } }
+      else if (g.map.blocksShot(s.x, s.z)) { end = true; g.fx.burst(s.x, 1, s.z, [0xd8cfc0, 0xffffff], 6, 'chip', 4, 0.16); } // 바위·나무 뒤에 숨으면 탄이 막힌다
       else { if (s.look === 'tornado' && Math.random() < 0.4) g.fx.puff(s.x, 0.4, s.z, 0xe8c27a); if (p.hp > 0 && Math.hypot(p.pos.x - s.x, p.pos.z - s.z) < p.radius + s.r) { p.hurt(s.dmg, new THREE.Vector3(s.x, 0, s.z), 12); end = true; } }
       if (end) { if (s.mine) { g.fx.burst(s.x, s.y, s.z, s.el ? [ELEMENTS[s.el].color, ELEMENTS[s.el].color2] : [0x7dff5a, 0xd8ffc0], 6, 'chip', 4, 0.16); sfx('bubble'); } s.m.removeFromParent(); this.shots.splice(i, 1); }
     }

@@ -60,6 +60,6 @@ export class Critter {
     if (v) { this.yaw += angDiff(this.yaw, this.to) * Math.min(1, dt * 6); this.pos.x += Math.sin(this.yaw) * v * dt; this.pos.z += Math.cos(this.yaw) * v * dt; this.hop += dt * (v > 3 ? 14 : 8); }
     this.pos.x += this.kx * dt; this.pos.z += this.kz * dt; this.kx *= Math.exp(-5 * dt); this.kz *= Math.exp(-5 * dt);
     const x = this.pos.x, z = this.pos.z; this.g.map.collide(this.pos, 0.5); if (x !== this.pos.x || z !== this.pos.z) this.to = this.yaw + rand(1.5, 4);
-    this.m.position.set(this.pos.x, (v ? Math.abs(Math.sin(this.hop)) * 0.28 : 0) + this.pop * 0.6, this.pos.z); this.m.rotation.set(-this.pop * 0.5, this.yaw, v ? Math.sin(this.hop) * 0.08 : 0); const s = 1 + this.pop * 0.25; this.m.scale.set(s, 2 - s, s);
+    this.m.position.set(this.pos.x, this.g.map.hAt(this.pos.x, this.pos.z) + (v ? Math.abs(Math.sin(this.hop)) * 0.28 : 0) + this.pop * 0.6, this.pos.z); this.m.rotation.set(-this.pop * 0.5, this.yaw, v ? Math.sin(this.hop) * 0.08 : 0); const s = 1 + this.pop * 0.25; this.m.scale.set(s, 2 - s, s);
   }
 }

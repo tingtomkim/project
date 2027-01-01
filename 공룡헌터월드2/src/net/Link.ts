@@ -40,7 +40,7 @@ export class Ghost {
     const k = Math.min(1, dt * 12); this.pos.lerp(this.to, k); this.yaw += angDiff(this.yaw, this.toYaw) * k;
     const a = this.anim; a.move = damp(a.move, this.mv, 10, dt); a.action = this.act; a.t = this.prog; this.prog = Math.min(1, this.prog + dt * 1.5);
     a.down = this.hp <= 0 ? Math.max(0.01, a.down + dt) : 0;
-    this.model.animate(dt, a); this.model.root.position.copy(this.pos); this.model.root.rotation.y = this.yaw;
+    this.model.animate(dt, a); this.model.root.position.copy(this.pos); this.model.root.position.y += this.link.g.map.hAt(this.pos.x, this.pos.z); this.model.root.rotation.y = this.yaw;
   }
   dispose() { this.model.dispose(); }
 }

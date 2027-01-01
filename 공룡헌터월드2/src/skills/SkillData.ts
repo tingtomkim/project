@@ -1,4 +1,5 @@
 import { SPECIES, type SpecialAnim, type Step, type Species } from '../characters/DinosaurData';
+import { SPECIAL_PATTERNS, ULT_PATTERNS, assign } from './SkillPatterns';
 
 // ───────────────── 속성 ─────────────────
 export type Element = 'fire' | 'ice' | 'thunder' | 'poison' | 'earth' | 'water' | 'wind' | 'dark' | 'light' | 'lava';
@@ -95,6 +96,8 @@ export interface SkillDef {
   icon: string; description: string;
   /** 동작 (특수·궁극기). 기본 공격은 비어 있고 휘두르기 동작을 쓴다 */
   steps: Step[]; dur: number;
+  /** 동작 틀 id (특수·궁극기, SkillPatterns) */
+  pattern?: string;
 }
 export const UNLOCK = [1, 5, 10];
 const BASIC_CD = 0.45, SPECIAL_CD = 8;
@@ -107,6 +110,10 @@ const NAMED: Record<string, [string, string, string]> = {
   spino: ['아쿠아 슬래시', '타이달 웨이브', '오션 카타스트로피'],
   anky: ['아이언 테일', '메탈 스매시', '인빈서블 포트리스'],
   ptera: ['윈드 커터', '스카이 다이브', '스톰 타이푼'],
+};
+/** 이름에 맞춘 동작 틀 [특수, 궁극기] */
+const FIX: Record<string, [string, string]> = {
+  trex: ['s_pound', 'u_apocalypse'], trike: ['s_rush', 'u_quake'], veloci: ['s_zigzag', 'u_hunters'], spino: ['s_sweepwave', 'u_vortex'], anky: ['s_tailcrash', 'u_overdrive'], ptera: ['s_pounce', 'u_storm'],
 };
 const BASIC_NAMES: Record<Element, string[]> = {
   fire: ['플레임 팽', '버닝 클로', '파이어 스윕', '히트 바이트', '스코치 스트라이크', '블레이즈 테일', '이그니스 킥', '플레어 피크'],
@@ -134,23 +141,8 @@ const ULT_NAMES: Record<Element, string[]> = {
 };
 const EVO_PRE: Record<Element, string> = { fire: '인페르노', lava: '볼케이노', ice: '앱솔루트', thunder: '기가볼트', poison: '팬데믹', earth: '가이아', water: '리바이어던', wind: '템페스트', dark: '어비스', light: '셀레스티얼' };
 
-/** 궁극기 동작 틀: 특수 능력과 다른 모양을 고른다 */
-type Ult = { anim: SpecialAnim; cam: 'zoom' | 'cutin'; steps: (r: number) => Step[]; note: string };
-const arc = (at: number, range: number, arc: number, mul: number, kb: number, fx?: 'ring' | 'quake' | 'sonic', stun?: number): Step => ({ type: 'arc', at, range, arc, mul, kb, fx, stun });
-const ALL = 7;
-const ULTS: Record<string, Ult> = {
-  nova: { anim: 'roar', cam: 'cutin', note: '포효 후 거대한 에너지 충격파 3연속', steps: r => [arc(0.3, r * 0.75, ALL, 2.2, 12, 'ring'), arc(0.55, r * 0.9, ALL, 2.2, 16, 'sonic'), arc(0.82, r * 1.1, ALL, 2.8, 24, 'ring', 1)] },
-  meteor: { anim: 'leap', cam: 'cutin', note: '하늘 높이 뛰어올라 운석처럼 내리꽂기', steps: r => [{ type: 'dash', at: 0.08, to: 0.6, dist: 8, mul: 0, kb: 0, hop: 4.5 }, arc(0.66, r * 0.85, ALL, 4, 26, 'quake', 1.3), arc(0.82, r * 1.1, ALL, 1.6, 10, 'ring')] },
-  storm: { anim: 'whirl', cam: 'cutin', note: '빙글빙글 돌며 폭풍처럼 다단 히트', steps: r => [...[0.15, 0.27, 0.39, 0.51, 0.63].map(t => arc(t, r * 0.7, ALL, 0.9, 5, 'ring')), arc(0.85, r, ALL, 2.6, 22, 'sonic', 0.8)] },
-  rampage: { anim: 'charge', cam: 'cutin', note: '세 번 돌진해 모두 짓밟기', steps: r => [{ type: 'dash', at: 0.05, to: 0.3, dist: 8, mul: 1.6, kb: 10 }, { type: 'dash', at: 0.33, to: 0.58, dist: 8, mul: 1.6, kb: 10, side: 0.9 }, { type: 'dash', at: 0.6, to: 0.82, dist: 8, mul: 1.8, kb: 12, side: -0.9 }, arc(0.9, r * 0.8, ALL, 2.2, 20, 'quake', 1)] },
-  quake: { anim: 'stomp', cam: 'cutin', note: '땅을 세 번 굴러 점점 커지는 지진', steps: r => [arc(0.25, r * 0.6, ALL, 1.6, 10, 'quake', 0.5), arc(0.5, r * 0.85, ALL, 1.9, 14, 'quake', 0.7), arc(0.78, r * 1.15, ALL, 2.6, 22, 'quake', 1.2)] },
-  barrage: { anim: 'shoot', cam: 'cutin', note: '에너지 탄을 잔뜩 쏘고 마무리 폭발', steps: r => [{ type: 'shot', at: 0.25, n: 7, mul: 1.6 }, { type: 'shot', at: 0.45, n: 7, mul: 1.6 }, arc(0.8, r * 0.9, ALL, 2.2, 18, 'ring')] },
-};
-const ULT_FOR_ANIM: Record<SpecialAnim, string[]> = {
-  roar: ['meteor', 'storm', 'quake'], flurry: ['nova', 'meteor', 'rampage'], whirl: ['nova', 'meteor', 'quake'], charge: ['nova', 'storm', 'meteor'],
-  stomp: ['nova', 'meteor', 'storm'], shoot: ['nova', 'quake', 'storm'], leap: ['nova', 'storm', 'rampage'], neck: ['nova', 'quake', 'barrage'],
-  tailslam: ['storm', 'nova', 'meteor'], sweep: ['meteor', 'nova', 'rampage'], headbutt: ['rampage', 'quake', 'nova'], punch: ['nova', 'meteor', 'storm'], bounce: ['quake', 'nova', 'rampage'],
-};
+/** 특수 스킬 이름 앞말 (속성마다) */
+const SP_PRE: Record<Element, string> = { fire: '플레임', lava: '마그마', ice: '프로스트', thunder: '볼트', poison: '베놈', earth: '테라', water: '아쿠아', wind: '게일', dark: '섀도우', light: '루멘' };
 /** 공룡 등급 → 스킬 희귀도 (강할수록 높다, 하이브리드·바다의 왕은 신화) */
 export const dinoTier = (id: string) => tierOf(SPECIES.find(s => s.id === id)!);
 function tierOf(s: Species) {
@@ -163,9 +155,13 @@ const BASIC_ANIM = (s: Species): 'slash' | 'bite' => s.plan === 'theropod' || s.
 
 function build(): SkillDef[] {
   const out: SkillDef[] = [], used: Record<Element, number> = Object.fromEntries(ELEMENT_IDS.map(e => [e, 0])) as Record<Element, number>;
+  // 특수 스킬 30종 · 궁극기 30종을 공룡마다 다르게 나눠 준다 (같은 속성끼리는 겹치지 않게)
+  const SP = assign(SPECIES.map(s => ({ id: s.id, anim: s.special.anim, el: elementOf(s.id) ?? 'earth', fix: FIX[s.id]?.[0] })), SPECIAL_PATTERNS, hash);
+  const UL = assign(SPECIES.map(s => ({ id: s.id, anim: s.special.anim, el: elementOf(s.id) ?? 'earth', avoid: SP.get(s.id)!.anim ?? s.special.anim, pair: SP.get(s.id)!.id, fix: FIX[s.id]?.[1] })), ULT_PATTERNS, hash);
   for (const s of SPECIES) {
     const el = elementOf(s.id) ?? 'earth', E = ELEMENTS[el], t = tierOf(s), named = NAMED[s.id], k = used[el]++;
-    const bName = named?.[0] ?? BASIC_NAMES[el][k % 8], sName = named?.[1] ?? s.special.name, uName = named?.[2] ?? ULT_NAMES[el][k % 8];
+    const P = SP.get(s.id)!, U = UL.get(s.id)!, sAnim = P.anim ?? s.special.anim, sr = 4 + s.scale * 0.8;
+    const bName = named?.[0] ?? BASIC_NAMES[el][k % 8], sName = named?.[1] ?? `${SP_PRE[el]} ${P.name}`, uName = named?.[2] ?? ULT_NAMES[el][k % 8];
     const range = 7 + s.scale * 1.5;
     out.push({
       skillId: `${s.id}_1`, skillName: bName, evoName: `${EVO_PRE[el]} ${bName}`, dinosaurId: s.id, skillType: 'basic', slot: 1, element: el, rarity: t, maxLevel: MAX_SKILL_LV, unlockLevel: UNLOCK[0],
@@ -176,15 +172,14 @@ function build(): SkillDef[] {
     out.push({
       skillId: `${s.id}_2`, skillName: sName, evoName: `${sName} 오메가`, dinosaurId: s.id, skillType: 'special', slot: 2, element: el, rarity: Math.min(5, t + (t < 5 ? 1 : 0)), maxLevel: MAX_SKILL_LV, unlockLevel: UNLOCK[1],
       damageMultiplier: 1 + t * 0.04, cooldown: Math.max(6, Math.min(10, s.special.cd + 1)), attackRange: 1, hitCount: 1, criticalRate: s.crit, statusEffect: E.status, effectDuration: 3,
-      animationType: s.special.anim, particleEffect: `${el}-burst`, soundEffect: s.special.anim === 'roar' ? 'roar' : 'swingBig', cameraEffect: 'zoom', icon: E.icon,
-      description: `${s.special.desc} + ${E.statusName}`, steps: s.special.steps, dur: s.special.dur,
+      animationType: sAnim, particleEffect: `${el}-burst`, soundEffect: sAnim === 'roar' ? 'roar' : 'swingBig', cameraEffect: 'zoom', icon: E.icon,
+      description: `${P.note} + ${E.statusName}`, steps: P.steps(sr), dur: P.dur, pattern: P.id,
     });
-    const opts = ULT_FOR_ANIM[s.special.anim], U = ULTS[opts[hash(s.id) % opts.length]];
     out.push({
       skillId: `${s.id}_3`, skillName: uName, evoName: `신화의 ${uName}`, dinosaurId: s.id, skillType: 'ultimate', slot: 3, element: el, rarity: Math.min(5, t + 1), maxLevel: MAX_SKILL_LV, unlockLevel: UNLOCK[2],
       damageMultiplier: 1 + t * 0.05, cooldown: 0, attackRange: range, hitCount: 3, criticalRate: s.crit + 0.1, statusEffect: E.status, effectDuration: 4,
-      animationType: U.anim, particleEffect: `${el}-ultimate`, soundEffect: 'roar', cameraEffect: U.cam, icon: E.icon,
-      description: `궁극기: ${U.note}. ${E.desc}`, steps: U.steps(range), dur: 1.25,
+      animationType: U.anim ?? s.special.anim, particleEffect: `${el}-ultimate`, soundEffect: 'roar', cameraEffect: U.cam ?? 'cutin', icon: E.icon,
+      description: `궁극기: ${U.note}. ${E.desc}`, steps: U.steps(range), dur: U.dur, pattern: U.id,
     });
   }
   return out;

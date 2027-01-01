@@ -1,8 +1,8 @@
 export const CFG = {
-  worldR: 44,
+  worldR: 72,              // 사냥터 반지름 (예전 44 → 약 2.7배 넓게)
   population: 10,          // 맵에 동시에 있는 일반 공룡 수
   huntGoal: 20,            // (옛 값) 지금은 맵마다 mobCount() 마리
-  body: 0.78,              // 플레이어·적 몸 크기 배율 (작게 해서 화면에 더 많이 보이게)
+  body: 0.6,               // 플레이어·적 몸 크기 배율 (배틀로얄처럼 작게 해서 화면에 더 많이 보이게)
   comboWindow: 2.3,
   critMul: 1.9,
   reviveTime: 3.5,

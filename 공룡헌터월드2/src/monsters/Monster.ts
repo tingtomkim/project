@@ -18,7 +18,7 @@ export class Monster extends Actor {
   tx = 0; tz = 0; atkCd = 1; hitDone = false; provoked = false; fled = false; weaponId: string | null = null; icon = ''; iconT = 0;
   atk: number; def: number; temper: Temper; boss = false; grade = 0; downT = 0; gone = false; private acc = 0; private skip = 0;
   /** 상태 이상: 남은 시간 · 지속 피해 */
-  sts: Partial<Record<StatusId, { t: number; dmg: number }>> = {}; private tick = 0; private weakOn = false;
+  sts: Partial<Record<StatusId, { t: number; dmg: number }>> = {}; lost = 0; private tick = 0; private weakOn = false;
   get slowK() { return (this.sts.slow?.t ?? 0) > 0 ? 0.55 : 1; }
   constructor(g: GameScene, sp: Species, public lv: number, scale = sp.scale * 0.95) {
     super(g, sp, scale);
@@ -81,7 +81,8 @@ export class Monster extends Actor {
   }
   protected think(dt: number) { updateAI(this, dt); }
   walk(yaw: number, speed: number, dt: number, turnK = 8) {
-    this.turn(yaw, turnK, dt); const v = speed * this.slowK * this.g.map.slowAt(this.pos);
+    this.turn(this.g.map.steer(this.pos.x, this.pos.z, yaw, this.radius), turnK, dt); // 바위·나무를 비켜 간다
+    const v = speed * this.slowK * this.g.map.slowAt(this.pos);
     this.pos.x += Math.sin(this.yaw) * v * dt; this.pos.z += Math.cos(this.yaw) * v * dt; this.moving = 1;
   }
   remove() { this.model.dispose(); }

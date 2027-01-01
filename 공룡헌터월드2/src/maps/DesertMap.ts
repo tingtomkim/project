@@ -8,6 +8,10 @@ import { GameMap, mapInfo } from './GameMap';
 export class DesertMap extends GameMap {
   info = mapInfo('desert'); theme = { rock: 0xc98f55, leaf: 0x5aa84a, leaf2: 0x86c95a }; dust = 0xe8c98a;
   ground = [0xd9ab62, 0xe6bd74, 0xf2d08c]; sky = 0xf7dca4; fog: [number, number] = [32, 60];
+  /** 화석 사막: 거대한 공룡 뼈 · 모래 언덕 · 붉은 협곡 · 야자수 */
+  decorList: [import('./Decor').DecorKind, number][] = [['bones', 12], ['palm', 18], ['boulder', 14], ['pillar', 10], ['deadTree', 8], ['bush', 12]];
+  ridges = 6; hill = 1.9; path = 0xc99a58; edge: import('./Decor').DecorKind[] = ['pillar', 'palm'];
+  get dtheme() { return { leaf: 0x5aa84a, leaf2: 0x86c95a, rock: 0xb8734a, wood: 0x8a6a3a }; }
   propList: [PropKind, number][] = [['cactus', 24], ['rock', 18], ['fossil', 12], ['fruitTree', 5], ['grass', 8], ['mushroom', 4], ['pumpkin', 4], ['fishPool', 2]];
   critters: CritterKind[] = ['camel', 'camel', 'camel', 'goat', 'goat', 'rabbit', 'bird', 'bird'];
   private next = 14; private storm = 0; private dir = 1;

@@ -7,7 +7,8 @@ import { STAR_MAX, bonusText, setOf, setPieces, type Bonus } from '../items/Bonu
 import { PETS, petById, petInfo } from '../pets/PetData';
 import { GEAR, SLOT_NAME, gearById, gearStat } from '../gear/GearData';
 import { MATS, MAT_IDS } from '../items/Item';
-import { persist, resetSave, save, type MapId, type StatId } from '../save/SaveManager';
+import { QUALITIES, QUALITY_NAME, persist, qLv, resetSave, save, type MapId, type StatId } from '../save/SaveManager';
+import { setGfx } from '../core/geo';
 import { GRADES, WEAPONS, weaponById } from '../weapons/WeaponData';
 import { rollGrade } from '../items/DropSystem';
 import { applyVolume, sfx } from '../audio/AudioManager';
@@ -336,7 +337,7 @@ export function petScreen(app: AppApi) {
 function settingsBody() {
   const s = save.set;
   return `<label>배경음악 <input type="range" min="0" max="1" step="0.05" value="${s.bgm}" data-s="bgm"></label><label>효과음 <input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-s="sfx"></label>
-    <div class="opt"><span>화면 흔들림</span><button class="btn small" data-act="shake">${s.shake ? '켜짐' : '꺼짐'}</button></div><div class="opt"><span>그래픽</span><button class="btn small" data-act="quality">${s.quality === 'high' ? '좋음' : '가볍게'}</button></div>
+    <div class="opt"><span>화면 흔들림</span><button class="btn small" data-act="shake">${s.shake ? '켜짐' : '꺼짐'}</button></div><div class="opt"><span>그래픽 품질</span><button class="btn small" data-act="quality">${QUALITY_NAME[qLv()]}</button></div>
     <div class="opt"><span>궁극기 컷인 연출</span><button class="btn small" data-act="ult">${s.ult !== false ? '켜짐' : '꺼짐'}</button></div><div class="opt"><span>진동</span><button class="btn small" data-act="vib">${s.vib ? '켜짐' : '꺼짐'}</button></div>`;
 }
 function bindSettings(d: HTMLElement) { d.querySelectorAll<HTMLInputElement>('[data-s]').forEach(i => i.addEventListener('input', () => { save.set[i.dataset.s as 'bgm' | 'sfx'] = +i.value; applyVolume(); persist(); })); }
@@ -344,7 +345,7 @@ const setActs = (app: AppApi): Acts => ({
   shake: (_, e) => { save.set.shake = !save.set.shake; e.textContent = save.set.shake ? '켜짐' : '꺼짐'; persist(); },
   ult: (_, e) => { save.set.ult = save.set.ult === false; e.textContent = save.set.ult ? '켜짐' : '꺼짐'; persist(); },
   vib: (_, e) => { save.set.vib = !save.set.vib; e.textContent = save.set.vib ? '켜짐' : '꺼짐'; persist(); if (save.set.vib) navigator.vibrate?.(40); },
-  quality: (_, e) => { save.set.quality = save.set.quality === 'high' ? 'low' : 'high'; e.textContent = save.set.quality === 'high' ? '좋음' : '가볍게'; persist(); app.quality(); },
+  quality: (_, e) => { save.set.quality = QUALITIES[(qLv() + 1) % 4]; e.textContent = QUALITY_NAME[qLv()]; setGfx(qLv()); persist(); app.quality(); },
 });
 export function settingsScreen(app: AppApi) {
   let sure = false;

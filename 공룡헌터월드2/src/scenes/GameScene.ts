@@ -40,9 +40,9 @@ export class GameScene {
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(38, 1, 0.1, 140);
   input: Input; fx!: EffectSystem; hud!: GameHUD; map!: GameMap; drops!: DropSystem; combat!: CombatSystem; player!: Player;
   monsters: Monster[] = []; critters: Critter[] = []; boss: BossMonster | null = null;
-  pets: Pet[] = []; cutT = 0; state: 'play' | 'won' | 'done' = 'play'; paused = false; specials = 0; mapId: MapId; foe = { hp: 1, atk: 1 }; hitStop = 0; lastHurt = 0; score = 0; kills = 0; time = 0; mlv!: number;
+  pets: Pet[] = []; cutT = 0; state: 'play' | 'won' | 'done' = 'play'; paused = false; specials = 0; chests = 0; mapId: MapId; foe = { hp: 1, atk: 1 }; hitStop = 0; lastHurt = 0; score = 0; kills = 0; time = 0; mlv!: number;
   weaponsGot: { id: string; grade: number }[] = []; gearGot: { id: string; grade: number }[] = []; private mats: Partial<Record<MatId, number>> = {}; private hunted: Record<string, number> = {}; private xpGot = 0; private levels = 0;
-  private spawnT = 0; spawned = 0; total = mobCount(); bossKills = 0; bossAt = bossTime(); introT = 0; private wonT = 0; private zoom = 1.14; private focus = new THREE.Vector3(); private ray = new THREE.Raycaster(); private w = 1; private h = 1;
+  private spawnT = 0; spawned = 0; total = mobCount(); bossKills = 0; bossAt = bossTime(); introT = 0; private wonT = 0; private zoom = 1.14; private focus = new THREE.Vector3(); private fy = 0; private ray = new THREE.Raycaster(); private w = 1; private h = 1;
 
   net: Link | null = null; menuOpen = false;
   /** 같이하기에서 내가 방장이 아닌 친구인가 (적은 방장 화면이 움직인다) */
@@ -72,7 +72,7 @@ export class GameScene {
   private spawn(minDist: number) {
     if (this.spawned >= this.total) return; this.spawned++;
     const sp = speciesById(pick(this.plan.species)), m = new (sp.unit ? UnitMonster : Monster)(this, sp, Math.max(1, this.mlv + (Math.random() < 0.25 ? 1 : 0)));
-    for (let i = 0; i < 25; i++) { const a = rand(0, 6.28), r = rand(6, CFG.worldR - 4); m.pos.set(Math.sin(a) * r, 0, Math.cos(a) * r); if (m.distTo(this.player) > minDist && !this.map.blocked(m.pos.x, m.pos.z, m.radius)) break; }
+    for (let i = 0; i < 25; i++) { const a = rand(0, 6.28), r = rand(minDist, minDist + 16), P = this.player.pos; m.pos.set(P.x + Math.sin(a) * r, 0, P.z + Math.cos(a) * r); const l = Math.hypot(m.pos.x, m.pos.z), R = CFG.worldR - 4; if (l > R) m.pos.multiplyScalar(R / l); if (m.distTo(this.player) > minDist && !this.map.blocked(m.pos.x, m.pos.z, m.radius)) break; }
     this.buff(m); this.elite(m); m.yaw = rand(0, 6.28); if (!sp.unit && Math.random() < 0.6) m.giveWeapon(rollWeapon(sp.diet)); this.monsters.push(m);
   }
   /** 테마·지역 난이도만큼 적을 강하게 */
@@ -191,6 +191,8 @@ export class GameScene {
     if (this.menuOpen) this.input.clear();
     p.update(dt); this.net?.update(dt); for (const q of this.pets) q.update(dt);
     for (const m of this.monsters) m.update(dt);
+    // 넓은 맵: 너무 멀리 떨어진 적은 플레이어 근처로 다시 데려온다
+    if (!this.guest) for (const m of this.monsters) if (!m.boss && m.hp > 0 && m.state !== 'chase' && m.distTo(p) > 50) { const a = rand(0, 6.28), r = rand(22, 30); m.pos.set(p.pos.x + Math.sin(a) * r, 0, p.pos.z + Math.cos(a) * r); const l = Math.hypot(m.pos.x, m.pos.z), R = CFG.worldR - 4; if (l > R) m.pos.multiplyScalar(R / l); m.state = 'idle'; }
     this.separate();
     for (let i = this.monsters.length - 1; i >= 0; i--) if (this.monsters[i].gone) { this.monsters[i].remove(); this.monsters.splice(i, 1); }
     for (const c of this.critters) c.update(dt);
@@ -213,7 +215,7 @@ export class GameScene {
     let tx = p.pos.x, tz = p.pos.z; if (this.boss && this.boss.hp > 0) { const dx = this.boss.pos.x - tx, dz = this.boss.pos.z - tz, k = Math.min(0.3, 4 / (Math.hypot(dx, dz) + 0.01)); tx += dx * k; tz += dz * k; }
     this.focus.x = damp(this.focus.x, tx, 6, dt); this.focus.z = damp(this.focus.z, tz, 6, dt);
     const s = this.fx.shakeV, sx = rand(-s, s) * 0.6, sy = rand(-s, s) * 0.6;
-    this.camera.position.set(this.focus.x + sx, 14.5 * this.zoom + sy, this.focus.z + 14 * this.zoom); this.camera.lookAt(this.focus.x + sx, 1.1 + sy, this.focus.z - 0.6);
+    this.fy = damp(this.fy, p.gy, 4, dt); this.camera.position.set(this.focus.x + sx, this.fy + 14.5 * this.zoom + sy, this.focus.z + 14 * this.zoom); this.camera.lookAt(this.focus.x + sx, this.fy + 1.1 + sy, this.focus.z - 0.6);
     // 도시: 시작할 때 하늘 쪽 63빌딩·자유의 여신상을 잠깐 올려다본다
     if (this.introT > 0) { this.introT -= dt; const k = Math.min(1, this.introT / 1.2), e = k * k * (3 - 2 * k); this.camera.position.lerp(T1.set(0, 4, 2), e); this.camera.lookAt(T2.set(this.focus.x, 1.1, this.focus.z - 0.6).lerp(T3.set(0, 20, -50), e)); }
   }

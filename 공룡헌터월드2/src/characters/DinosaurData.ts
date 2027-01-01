@@ -9,7 +9,10 @@ export type Step =
   | { type: 'arc'; at: number; range: number; arc: number; mul: number; kb: number; stun?: number; fx?: 'ring' | 'quake' | 'sonic' }
   | { type: 'dash'; at: number; to: number; dist: number; mul: number; kb: number; stun?: number; side?: number; hop?: number }
   | { type: 'shot'; at: number; n: number; mul: number }
-  | { type: 'buff'; at: number; atk?: number; def?: number; time: number; heal?: number };
+  | { type: 'buff'; at: number; atk?: number; def?: number; time: number; heal?: number }
+  /** 여러 지점 연속 폭발: 패턴대로 n곳을 gap초 간격으로 터뜨린다. kb < 0 이면 폭발 중심으로 빨아들인다 */
+  | { type: 'blast'; at: number; pat: BlastPat; n: number; gap: number; dist: number; r: number; mul: number; kb: number; stun?: number; fx?: 'pillar' | 'ring' | 'quake' };
+export type BlastPat = 'line' | 'ring' | 'rain' | 'cross' | 'spiral' | 'fan' | 'near' | 'front';
 export interface Special { name: string; desc: string; cd: number; dur: number; anim: SpecialAnim; steps: Step[] }
 export interface Species {
   id: string; name: string; diet: Diet; plan: Plan; scale: number; colors: [number, number, number];

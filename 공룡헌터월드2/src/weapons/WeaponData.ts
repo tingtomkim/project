@@ -8,7 +8,7 @@ export const GRADES = [
   { name: '유니크', color: 0xb76bff, css: '#cf9cff', mul: 1.95, size: 1.2 },
   { name: '레전드', color: 0xff7a1f, css: '#ff8a2a', mul: 2.5, size: 1.3 },
 ];
-export type PropKind = 'rock' | 'tree' | 'fruitTree' | 'grass' | 'flower' | 'pumpkin' | 'carrot' | 'mushroom' | 'cactus' | 'fossil' | 'corn' | 'burntTree' | 'fishPool' | 'bench' | 'hydrant' | 'vending' | 'car' | 'lamp' | 'crate' | 'trash';
+export type PropKind = 'rock' | 'tree' | 'fruitTree' | 'grass' | 'flower' | 'pumpkin' | 'carrot' | 'mushroom' | 'cactus' | 'fossil' | 'corn' | 'burntTree' | 'fishPool' | 'bench' | 'hydrant' | 'vending' | 'car' | 'lamp' | 'crate' | 'trash' | 'chest';
 export type CritterKind = 'goat' | 'cow' | 'rabbit' | 'boar' | 'camel' | 'bird' | 'person' | 'dog' | 'cat' | 'chick';
 export type SourceKind = PropKind | CritterKind;
 

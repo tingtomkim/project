@@ -15,7 +15,7 @@ export const newAnim = (): AnimState => ({ move: 0, run: false, action: null, t:
 /** 공룡 3D 모델 + 절차적 애니메이션. 앞 방향은 +Z, 오른손은 -X */
 export class DinosaurModel {
   root = new THREE.Group();
-  mat = toon({ emissive: 0xffffff, emissiveIntensity: 0 });
+  mat = toon({ emissive: 0xffffff, emissiveIntensity: 0 }, 'skin');
   rig: Rig;
   height: number;
   slot = new THREE.Group();

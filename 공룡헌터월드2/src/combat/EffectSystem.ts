@@ -84,6 +84,12 @@ export class EffectSystem {
     if (!a) { if (this.rings.length > 16) return; const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }); a = { m: new THREE.Mesh(this.ringGeo, mat), mat, t: 0, dur: 0, from: 0, to: 0, op: 0.8 }; this.scene.add(a.m); this.rings.push(a); }
     a.mat.color.set(color); a.m.position.set(x, y, z); Object.assign(a, { t: 0, dur, from: 0.3, to: r }); a.m.visible = true;
   }
+  /** 솟구치는 속성 기둥 (바닥 고리 + 위로 뿜는 입자) */
+  pillar(x: number, z: number, r: number, c1: number, c2: number, n = 14) {
+    if (save.set.quality === 'low') n = Math.ceil(n * 0.5);
+    this.ring(x, z, r, c1, 0.4, 0.2);
+    for (let i = 0; i < n; i++) { const a = rand(0, TAU), d = rand(0, r * 0.6); this.chips.emit(x + Math.sin(a) * d, 0.2, z + Math.cos(a) * d, rand(-.5, .5), rand(5, 11), rand(-.5, .5), rand(0.35, 0.7), rand(0.15, 0.32), i % 3 ? c1 : c2, 6); }
+  }
   impact(x: number, y: number, z: number, color: number, size: number) {
     let a = this.hits.find(q => q.t >= q.dur);
     if (!a) { if (this.hits.length > 12) return; const mat = new THREE.SpriteMaterial({ map: this.tex, transparent: true, depthTest: false }); a = { m: new THREE.Sprite(mat), mat, t: 0, dur: 0, from: 0, to: 0, op: 1 }; this.scene.add(a.m); this.hits.push(a); }

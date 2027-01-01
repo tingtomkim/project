@@ -62,7 +62,7 @@ export class Player extends Actor {
   get hasteK() { return this.hasteT > 0 ? 1.3 : 1; }
   get critRate() { return this.st.crit; }
   get kbPower() { return this.sp.kb * this.wKb; }
-  get reach() { return (1.7 + this.wLen * 0.62) * this.sp.scale ** 0.5 * this.sp.reach * this.wReach; }
+  get reach() { return (1.7 + this.wLen * 0.62) * this.sp.scale ** 0.5 * this.sp.reach * this.wReach * 0.88; } // 몸이 작아진 만큼 조금 짧게
   heal(k: number) { if (this.hp <= 0) return; const v = Math.min(this.maxHp - this.hp, this.maxHp * k); this.hp += v; if (v >= 1) this.g.fx.text(this.pos.x, this.model.height + 0.4, this.pos.z, '+' + Math.round(v), '#7dff7a', 26); }
 
   hurt(atk: number, from: THREE.Vector3, kb: number, pure = false) {
@@ -95,7 +95,7 @@ export class Player extends Actor {
     const g = this.g, inp = g.input;
     for (const k of ['special', 'ult'] as const) this.cd[k] = Math.max(0, this.cd[k] - dt);
     this.hasteT -= dt; this.healT -= dt;
-    this.inv = Math.max(0, this.inv - dt);
+    this.inv = Math.max(0, this.inv - dt); this.tickBlasts(dt);
     if ((this.buffAtkT -= dt) <= 0) this.buffAtk = 1; if ((this.buffDefT -= dt) <= 0) this.buffDef = 1;
     this.moving = 0; this.anim.tired = this.hp / this.maxHp < 0.25;
 
@@ -147,6 +147,41 @@ export class Player extends Actor {
     if (this.skill && this.slotOf(this.skill).tier >= 4 && Math.random() < 0.6) { const E = ELEMENTS[this.slotOf(this.skill).d.element]; g.fx.puff(this.pos.x, 0.6 + Math.random(), this.pos.z, Math.random() < 0.5 ? E.color : E.color2, 1, 0.3, 0.6); }
     if (this.actT >= this.actDur) { this.action = null; this.skill = null; }
   }
+  /** 연속 폭발 대기열: 패턴대로 자리를 정해 두고 하나씩 터뜨린다 */
+  private blasts: { t: number; x: number; z: number; r: number; mul: number; kb: number; stun?: number; fx: string; S: SkillSlot; ult: boolean }[] = [];
+  private queueBlast(st: Extract<Step, { type: 'blast' }>, S: SkillSlot, ult: boolean) {
+    const g = this.g, px = this.pos.x, pz = this.pos.z, yw = this.yaw, D = Math.abs(st.dist) * S.range, sgn = st.dist < 0 ? -1 : 1, r = st.r * S.range, n = st.n;
+    const at = (a: number, d: number) => [px + Math.sin(a) * d, pz + Math.cos(a) * d] as const;
+    const spots: (readonly [number, number])[] = [];
+    const ms = g.monsters.filter(m => m.hp > 0 && Math.hypot(m.pos.x - px, m.pos.z - pz) < D).sort((a, b) => Math.hypot(a.pos.x - px, a.pos.z - pz) - Math.hypot(b.pos.x - px, b.pos.z - pz));
+    if (st.pat === 'near') {
+      for (let i = 0; i < n; i++) { const m = ms[i % Math.max(1, ms.length)]; spots.push(m ? [m.pos.x, m.pos.z] : at(yw + rand(-1.2, 1.2), rand(D * 0.3, D * 0.8))); }
+    } else for (let i = 0; i < n; i++) {
+      const u = (i + 1) / n;
+      if (st.pat === 'line') spots.push(n === 1 ? at(yw, D * sgn) : at(yw + (sgn < 0 ? Math.PI : 0), D * u));
+      else if (st.pat === 'ring') spots.push(at(yw + i / n * Math.PI * 2, D));
+      else if (st.pat === 'rain') { const m = i % 3 === 0 && ms.length ? ms[Math.floor(rand(0, Math.min(ms.length, 6)))] : null; if (m) spots.push([m.pos.x, m.pos.z]); else { const a = rand(0, Math.PI * 2), d = Math.sqrt(rand(0.05, 1)) * D; spots.push(at(a, d)); } } // 운석 셋 중 하나는 적을 노린다
+      else if (st.pat === 'cross') { const arm = i % 4, k = Math.floor(i / 4) + 1, m = Math.ceil(n / 4); spots.push(at(yw + arm * Math.PI / 2, D * k / m)); }
+      else if (st.pat === 'spiral') spots.push(at(yw + sgn * i * 0.95, D * (0.25 + 0.75 * u)));
+      else if (st.pat === 'fan') spots.push(at(yw + (n === 1 ? 0 : (i / (n - 1) - 0.5) * 1.5), D * (i % 2 ? 1 : 0.6)));
+      else { const d = D * (0.3 + 0.7 * (i % 4) / 3); spots.push(at(yw + rand(-0.9, 0.9) / Math.max(1, d * 0.4), d)); }
+    }
+    spots.forEach(([x, z], i) => { if (Math.hypot(x, z) > CFG.worldR) { const k = CFG.worldR / Math.hypot(x, z); x *= k; z *= k; } this.blasts.push({ t: i * st.gap, x, z, r, mul: st.mul, kb: st.kb, stun: st.stun, fx: st.fx ?? 'pillar', S, ult }); });
+  }
+  private tickBlasts(dt: number) {
+    const g = this.g;
+    for (let i = this.blasts.length - 1; i >= 0; i--) {
+      const b = this.blasts[i]; if ((b.t -= dt) > 0) continue; this.blasts.splice(i, 1);
+      const S = b.S, E = ELEMENTS[S.d.element];
+      g.combat.playerHit({ x: b.x, z: b.z, yaw: 0, range: b.r, arc: 7, mul: b.mul * S.mul, kb: b.kb, stun: b.stun, kind: 'special', el: S.d.element, spow: S.spow, tier: S.tier, slot: b.ult ? 3 : 2, ult: b.ult });
+      if (b.fx === 'pillar') g.fx.pillar(b.x, b.z, b.r, E.color, E.color2, 10 + S.tier * 2);
+      else if (b.fx === 'quake') { g.fx.ring(b.x, b.z, b.r, E.color, 0.45); g.fx.burst(b.x, 0.3, b.z, [g.map.dust, E.color, E.color2], 8 + S.tier, 'chip', 6, 0.24); }
+      else { g.fx.ring(b.x, b.z, b.r, E.color, 0.4, 0.6); g.fx.ring(b.x, b.z, b.r * 0.6, E.color2, 0.35, 1); }
+      if (b.kb < 0) g.fx.burst(b.x, 1, b.z, [E.color2, 0xffffff], 6, 'star', -4, 0.2);
+      g.fx.burst(b.x, 0.8, b.z, [E.color, E.color2, 0xffffff], 5 + S.tier * 2 + (b.ult ? 4 : 0), S.tier >= 3 ? 'star' : 'chip', 5, 0.2);
+      g.fx.shake(b.ult ? 0.22 : 0.1); if (Math.random() < 0.5) sfx(b.fx === 'quake' ? 'quake' : 'swing');
+    }
+  }
   private leapD = 99;
   /** 덮치기 기술은 앞에 있는 적 위치에 착지한다 */
   private leapMax(st: { mul: number }) { return st.mul > 0 ? 99 : this.leapD; }
@@ -175,7 +210,8 @@ export class Player extends Actor {
         // 속성 폭발: 단계가 높을수록 입자가 많고 크다
         g.fx.burst(this.pos.x, 1, this.pos.z, [E.color, E.color2, 0xffffff], 8 + S.tier * 5 + (ult ? 14 : 0), S.tier >= 3 ? 'star' : 'chip', 6 + S.tier, 0.2 + S.tier * 0.03);
         if (!st.fx) sfx('swing'); g.fx.shake(ult ? 0.55 : 0.2 + S.tier * 0.05);
-      } else if (st.type === 'shot') { for (let n = 0; n < st.n; n++) g.combat.shoot(this.pos.x + Math.sin(this.yaw), this.pos.z + Math.cos(this.yaw), this.yaw + (n - (st.n - 1) / 2) * 0.24, { mine: true, dmg: st.mul * S.mul, speed: rand(11, 14), r: 0.6, life: 0.9, el: d.element }); sfx('bubble'); }
+      } else if (st.type === 'blast') this.queueBlast(st, S, ult);
+      else if (st.type === 'shot') { for (let n = 0; n < st.n; n++) g.combat.shoot(this.pos.x + Math.sin(this.yaw), this.pos.z + Math.cos(this.yaw), this.yaw + (n - (st.n - 1) / 2) * 0.24, { mine: true, dmg: st.mul * S.mul, speed: rand(11, 14), r: 0.6, life: 0.9, el: d.element }); sfx('bubble'); }
       else { if (st.atk) { this.buffAtk = st.atk; this.buffAtkT = st.time; } if (st.def) { this.buffDef = st.def; this.buffDefT = st.time; } if (st.heal) this.heal(st.heal); g.fx.burst(this.pos.x, 1.2, this.pos.z, [0xffc42e, E.color], 14, 'star', 5); }
     });
   }

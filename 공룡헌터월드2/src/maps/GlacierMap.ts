@@ -8,6 +8,10 @@ import { GameMap, mapInfo } from './GameMap';
 export class GlacierMap extends GameMap {
   info = mapInfo('ice'); theme = { rock: 0xb9d6e6, leaf: 0xeaf6fc, leaf2: 0xffffff }; dust = 0xeaf6ff;
   ground = [0xd6e9f3, 0xe6f2f9, 0xf6fbfe]; sky = 0xcbe4f2; fog: [number, number] = [30, 60];
+  /** 설원 빙하: 눈 덮인 소나무 숲 · 얼음 기둥 · 눈 덮인 바위 절벽 */
+  decorList: [import('./Decor').DecorKind, number][] = [['snowPine', 34], ['iceSpike', 18], ['boulder', 16], ['bush', 10], ['log', 6]];
+  ridges = 4; hill = 1.4; path = 0xb9cfdc; edge: import('./Decor').DecorKind[] = ['snowPine'];
+  get dtheme() { return { leaf: 0x2f5a44, leaf2: 0x3f6f54, rock: 0x9fb8c8, wood: 0x5a4a3a, snow: true }; }
   propList: [PropKind, number][] = [['tree', 22], ['rock', 20], ['fishPool', 6], ['fossil', 6], ['mushroom', 4], ['grass', 6]];
   critters: CritterKind[] = ['rabbit', 'rabbit', 'rabbit', 'goat', 'goat', 'bird', 'bird', 'boar'];
   private next = 16; private blizzard = 0;
