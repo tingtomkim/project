@@ -1,0 +1,19 @@
+export const CFG = {
+  worldR: 44,
+  population: 10,          // 맵에 동시에 있는 일반 공룡 수
+  huntGoal: 8,             // 보스 등장까지 사냥 수
+  comboWindow: 2.3,
+  critMul: 1.9,
+  reviveTime: 3.5,
+  maxAttackers: 3,         // 동시에 공격하는 적 수 제한
+  aiFarDist: 24,           // 이보다 멀면 AI 갱신 빈도를 낮춤
+  maxWeaponLv: 10,
+};
+export type AtkKind = 'slash' | 'smash' | 'spin';
+/** 기본 공격 3종: dur 동작 시간, hits 판정 시점(0~1), mul 피해 배율 */
+export const ATTACKS: Record<AtkKind, { name: string; dur: number; hits: number[]; mul: number; kb: number; arc: number; reach: number; cd: number }> = {
+  slash: { name: '일반 공격', dur: 0.38, hits: [0.45], mul: 1, kb: 7, arc: 2.5, reach: 1, cd: 0 },
+  smash: { name: '강한 공격', dur: 0.85, hits: [0.6], mul: 2.3, kb: 15, arc: 1.9, reach: 1.15, cd: 1.6 },
+  spin: { name: '회전 공격', dur: 0.75, hits: [0.22, 0.48, 0.74], mul: 0.75, kb: 8, arc: 7, reach: 1.15, cd: 3.2 },
+};
+export const xpNeed = (lv: number) => 40 + 30 * lv;

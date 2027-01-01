@@ -1,0 +1,22 @@
+{
+  "name": "dinosaur-hunter-world-2",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "test:meta": "rolldown tests/meta.ts --platform node -f esm -o node_modules/.cache/meta.mjs && node node_modules/.cache/meta.mjs"
+  },
+  "dependencies": {
+    "firebase": "^13.5.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

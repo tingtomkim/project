@@ -1,0 +1,61 @@
+import { SPECIES } from '../characters/DinosaurData';
+import type { MatId } from '../items/Item';
+import { GRADES, START_WEAPON, WEAPONS, type OwnedWeapon } from '../weapons/WeaponData';
+import { GEAR, type OwnedGear, type Slot } from '../gear/GearData';
+
+export type StatId = 'hp' | 'atk' | 'def' | 'spd' | 'crit';
+export type MapId = 'grass' | 'desert' | 'volcano' | 'city';
+export interface Owned { star: number; skill?: string; hunts: number }
+export interface Mission { id: string; goal: number; n: number; got: boolean }
+export interface SaveData {
+  level: number; xp: number; points: number; stats: Record<StatId, number>;
+  weapons: Record<string, OwnedWeapon>; weapon: string; mats: Partial<Record<MatId, number>>;
+  gear: Record<string, OwnedGear>; wear: Record<Slot, string>; name: string;
+  hunted: Record<string, number>; bosses: Record<string, number>; clears: Record<MapId, number>; best: number; dino: string;
+  set: { bgm: number; sfx: number; shake: boolean; quality: 'high' | 'low' };
+  // ── 공룡헌터월드2: 카드 머지 · 맵 레벨 · 미션 · 출석 · 상점 ──
+  coins: number; wild: number; cards: Record<string, number[]>; owned: Record<string, Owned>;
+  map: { lv: number; boss: number }; region: number; games: number; buys: number;
+  daily: { day: string; list: Mission[]; all: boolean }; weekly: { week: string; list: Mission[]; dinos: string[] };
+  attend: { day: string; count: number; streak: number }; shop: { day: string; n: number; scale: number };
+}
+const KEY = 'dino-hunter-world2-v1';
+export const START_DINO = 'trex';
+const coarse = matchMedia('(pointer:coarse)').matches;
+const fresh = (): SaveData => ({
+  level: 1, xp: 0, points: 0, stats: { hp: 0, atk: 0, def: 0, spd: 0, crit: 0 },
+  weapons: { [START_WEAPON]: { grade: 0, lv: 0, dup: 0 } }, weapon: START_WEAPON, mats: {}, gear: {}, wear: { helmet: '', armor: '' }, name: '',
+  hunted: {}, bosses: {}, clears: { grass: 0, desert: 0, volcano: 0, city: 0 }, best: 0, dino: START_DINO,
+  set: { bgm: 0.5, sfx: 0.8, shake: true, quality: coarse ? 'low' : 'high' },
+  coins: 0, wild: 0, cards: {}, owned: { [START_DINO]: { star: 0, hunts: 0 } }, map: { lv: 0, boss: 0 }, region: 0, games: 0, buys: 0,
+  daily: { day: '', list: [], all: false }, weekly: { week: '', list: [], dinos: [] }, attend: { day: '', count: 0, streak: 0 }, shop: { day: '', n: 0, scale: 0 },
+});
+function load(): SaveData {
+  const f = fresh();
+  try {
+    const r = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (!r || typeof r !== 'object') return f;
+    const s: SaveData = { ...f, ...r, stats: { ...f.stats, ...r.stats }, clears: { ...f.clears, ...r.clears }, set: { ...f.set, ...r.set }, weapons: { ...f.weapons, ...r.weapons }, gear: { ...r.gear }, wear: { ...f.wear, ...r.wear }, owned: { ...f.owned, ...r.owned }, cards: { ...r.cards }, map: { ...f.map, ...r.map }, daily: { ...f.daily, ...r.daily }, weekly: { ...f.weekly, ...r.weekly }, attend: { ...f.attend, ...r.attend }, shop: { ...f.shop, ...r.shop } };
+    // 손상되거나 옛 버전의 값 정리
+    if (!(s.level >= 1)) s.level = 1;
+    for (const k of Object.keys(s.weapons)) if (!WEAPONS.some(w => w.id === k) || !GRADES[s.weapons[k]?.grade]) delete s.weapons[k];
+    if (!s.weapons[s.weapon]) { s.weapon = START_WEAPON; s.weapons[START_WEAPON] ??= { grade: 0, lv: 0, dup: 0 }; }
+    for (const k of Object.keys(s.owned)) if (!SPECIES.some(x => x.id === k)) delete s.owned[k];
+    for (const k of Object.keys(s.cards)) { const c = s.cards[k]; if (!SPECIES.some(x => x.id === k) || !Array.isArray(c)) delete s.cards[k]; else s.cards[k] = [0, 1, 2, 3, 4, 5].map(i => Math.max(0, Math.floor(+c[i] || 0))); }
+    for (const n of ['coins', 'wild', 'games', 'buys'] as const) s[n] = Math.max(0, Math.floor(+s[n] || 0));
+    if (!s.owned[s.dino]) s.dino = Object.keys(s.owned)[0] ?? f.dino;
+    for (const k of Object.keys(s.gear)) if (!GEAR.some(g => g.id === k) || !GRADES[s.gear[k]?.grade]) delete s.gear[k];
+    for (const k of ['helmet', 'armor'] as const) if (s.wear[k] && !s.gear[s.wear[k]]) s.wear[k] = '';
+    s.name = String(s.name ?? '').slice(0, 10);
+    return s;
+  } catch { return f; }
+}
+export const save: SaveData = load();
+let timer = 0;
+export function persist(now = false) {
+  clearTimeout(timer); timer = 0;
+  const w = () => { timer = 0; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* 저장 불가 환경에서는 메모리로만 진행 */ } };
+  if (now) w(); else timer = window.setTimeout(w, 400);
+}
+addEventListener('pagehide', () => { if (timer) persist(true); });
+export function resetSave() { Object.assign(save, fresh(), { set: save.set }); persist(true); }

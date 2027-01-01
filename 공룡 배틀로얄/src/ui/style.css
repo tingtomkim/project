@@ -343,3 +343,7 @@ kbd{font:inherit;background:var(--cream);color:var(--ink);border-radius:6px;padd
 @media(max-height:520px){.mstage{height:190px}.mstage .cardface{width:104px;margin-left:-52px;top:16px}.boom,.wave,.cf{top:95px}.mtitle b{font-size:26px}}
 @media(prefers-reduced-motion:reduce){.mergefx .rays,.mstage .new{animation:none}}
 .buywild svg{width:22px;height:22px;vertical-align:-4px;margin-right:3px}
+/* 왼쪽 메뉴: 맵 · 게임 모드 · 게임 시작 · 능력치 · 공룡 선택 */
+.colL{gap:12px}.colL .ib{position:relative}.colL .ib img{width:100%;height:100%;object-fit:contain;transform:scale(1.15)}
+.ib .cap{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);white-space:nowrap;font-size:11px;line-height:1;background:var(--ink,#10262b);color:#fff;border-radius:7px;padding:2px 5px;pointer-events:none}
+@media(max-height:520px) and (min-aspect-ratio:1/1){.colL{grid-template-columns:repeat(3,auto);gap:14px 10px}}
