@@ -1,5 +1,6 @@
 import type { MatId } from '../items/Item';
 import { GRADES } from '../weapons/WeaponData';
+import { speciesById } from '../characters/DinosaurData';
 
 /** 펫이 올려 주는 능력치 */
 export type PetStat = 'hp' | 'atk' | 'def' | 'crit' | 'spd';
@@ -28,6 +29,22 @@ export const PETS: PetDef[] = [
   a('pSpino', '아기 스피노', 'spino', { name: '꼬마 포효', fx: 'sonic', range: 5 }, '꼬리로 철썩 때려요', { fish: 14, metal: 6, scale: 10 }),
   a('pGiga', '아기 기가노토', 'giga', { name: '대왕 발구르기', fx: 'quake', range: 5.5 }, '작지만 제일 힘이 세요', { meat: 16, metal: 10, scale: 14 }),
 ];
+
+// ── 나머지 40종: 버프형 20 (초식 아기) + 공격형 20 (육식 아기 + 스티기) ──
+const HERB_MATS: MatId[] = ['leaf', 'petal', 'fruit', 'corn', 'carrot', 'pumpkin', 'mushroom', 'branch', 'cactus', 'wool'];
+const CARN_MATS: MatId[] = ['meat', 'bone', 'fish', 'hide', 'stone', 'metal'];
+const ORDERS: PetStat[][] = [['hp', 'def', 'atk', 'crit', 'spd'], ['def', 'hp', 'spd', 'atk', 'crit'], ['atk', 'hp', 'crit', 'def', 'spd'], ['crit', 'atk', 'spd', 'hp', 'def'], ['spd', 'crit', 'hp', 'atk', 'def']];
+const BUFF_DESC: Record<PetStat, string> = { hp: '곁에 있으면 튼튼해져요', def: '곁에 있으면 단단해져요', atk: '곁에 있으면 힘이 세져요', crit: '급소를 잘 찾게 도와줘요', spd: '곁에 있으면 발이 빨라져요' };
+const SKILLS: [string, 'ring' | 'quake' | 'sonic'][] = [['이빨 회오리', 'ring'], ['꼬마 돌진', 'quake'], ['앙칼진 포효', 'sonic'], ['발톱 난무', 'ring'], ['꼬리 휘두르기', 'ring'], ['쿵쿵 점프', 'quake'], ['얼음 입김', 'sonic'], ['불꽃 재채기', 'sonic'], ['모래 폭풍', 'ring'], ['바위 깨기', 'quake']];
+const ATK_DESC = ['작은 이빨로 앙! 물어요', '재빠르게 달려들어 할퀴어요', '꼬리로 철썩 때려요', '작지만 용감하게 덤벼요', '몰래 다가가 콱 물어요'];
+const recipe = (pool: MatId[], i: number, t: number): PetDef['recipe'] => ({ [pool[i % pool.length]]: 10 + 4 * t, [pool[(i + 3) % pool.length]]: 6 + 3 * t, scale: 4 + 3 * t });
+const baby = (look: string) => '아기 ' + speciesById(look).name.replace(/사우루스$|사우르스$/, '');
+['brachio', 'stego', 'apato', 'diplo', 'igua', 'proto', 'styraco', 'pachyrhino', 'kentro', 'nodo', 'edmonto', 'corytho', 'lambeo', 'maia', 'argenti', 'mamenchi', 'camara', 'amarga', 'therizino', 'gallimimus']
+  .forEach((look, i) => { const st = ORDERS[i % 5]; PETS.push(b('pb_' + look, baby(look), look, st, BUFF_DESC[st[0]], recipe(HERB_MATS, i, Math.floor(i / 4)))); });
+['carno', 'allo', 'deino', 'tarbo', 'albert', 'cerato', 'baryo', 'sucho', 'megalo', 'torvo', 'cryolo', 'micro', 'troodon', 'compy', 'majunga', 'acro', 'yutyr', 'concav', 'carcharo', 'stygi']
+  .forEach((look, i) => { const [n, fx] = SKILLS[i % SKILLS.length]; PETS.push(a('pa_' + look, baby(look), look, { name: n, fx, range: 4 + (i % 4) * 0.5 }, ATK_DESC[i % 5], recipe(look === 'stygi' ? HERB_MATS : CARN_MATS, i, Math.floor(i / 4)))); });
+// 도감 순서: 버프형 25 → 공격형 25
+PETS.sort((x, y) => +(x.kind === 'atk') - +(y.kind === 'atk'));
 export const petById = (id: string) => PETS.find(p => p.id === id);
 export interface OwnedPet { grade: number; lv: number; dup: number }
 

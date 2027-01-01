@@ -10,6 +10,7 @@ import { rollGear } from '/src/items/DropSystem.ts';
 import { mapPlan, petSlots, buyPetSlot, togglePet, drawCards, buyStat } from '/src/meta/Meta.ts';
 import { PETS } from '/src/pets/PetData.ts';
 import { SETS } from '/src/items/Bonus.ts';
+import { bossTime } from '/src/config/gameConfig.ts';
 
 export function run() {
   const D = window.__dh, res = [], ok = (n, c, info = '') => res.push(`${c ? 'PASS' : 'FAIL'} ${n} ${info}`);
@@ -87,8 +88,15 @@ export function run() {
     D.app.go('dexWeapon'); ok('무기 도감: 별·세트·공격 길이 표시', !!document.querySelector('.starbox') && document.body.innerHTML.includes('공격 길이'));
     start('trex'); let big = 0; for (let i = 0; i < 300; i++) g.drops.fromSource('crate', 0, 0); for (const d of g.drops.list) if (d.weapon || d.gear) big++; ok('완성 무기·장비는 떨어지지 않음', big === 0);
   });
+  guard('보스 카운트', () => {
+    const ts = []; for (let i = 0; i < 200; i++) ts.push(bossTime()); ok('보스 시간 3~5분, 대부분 5분', ts.every(t => t >= 180 && t <= 300) && ts.filter(t => t === 300).length > 100, Math.min(...ts) + '~' + Math.max(...ts));
+    resetSave(); start('trex'); g.player.hp = g.player.maxHp = 1e7; g.bossAt = 20; step(10); ok('시간 전에는 보스 없음', !g.boss); step(12); ok('시간이 되면 보스 등장', !!g.boss && g.kills < 20, `kills ${g.kills}`);
+    start('trex'); ok('HUD에 남은 공룡·보스 시간', document.querySelector('.h-goal')?.textContent.includes('보스'), document.querySelector('.h-goal')?.textContent);
+  });
   guard('펫 · 보석 · 코인 능력치', () => {
-    resetSave(); ok('펫 10종 (버프형 5 · 공격형 5)', PETS.length === 10 && PETS.filter(p => p.kind === 'buff').length === 5);
+    resetSave(); ok('펫 50종 (버프형 25 · 공격형 25)', PETS.length === 50 && PETS.filter(p => p.kind === 'buff').length === 25 && new Set(PETS.map(p => p.id)).size === 50 && new Set(PETS.map(p => p.name)).size === 50);
+    D.app.go('shop'); const pays = document.querySelectorAll('.pay'); pays[1]?.click(); ok('상점: 광고 끄기·보석 현금·코인 구매 → 준비 중', pays.length === 3 && document.querySelector('.poptoast')?.textContent.includes('준비 중'));
+    D.app.go('pets'); ok('펫 도감 50칸', document.querySelectorAll('.wgrid .wcard').length === 50);
     ok('도시 전에는 펫 칸 0', petSlots(D.save) === 0); D.save.map.lv = 25; ok('도시가 열리면 1칸', petSlots(D.save) === 1);
     D.save.gems = 99999; ok('보석으로 2칸 더', buyPetSlot(D.save) && buyPetSlot(D.save) && petSlots(D.save) === 3);
     const g0 = D.save.gems, r = drawCards(D.save, 11); ok('보석 100개로 카드 11장', r && r.cards + r.wild === 11 && D.save.gems === g0 - 100);
@@ -108,7 +116,7 @@ export function run() {
   const maps = [['grass', 'trike'], ['desert', 'spino'], ['volcano', 'trex'], ['city', 'megatank'], ['ice', 'yutyr']];
   for (const [map, boss] of maps) guard(`맵 ${map}`, () => {
     resetSave(); start('allo', map); const sp = new Set(g.monsters.map(m => m.sp.id)); ok(`${map} 전용 공룡`, [...sp].every(x => g.plan.species.includes(x)), [...sp].join()); step(40); ok(`${map} 40초 생존 진행`, g.state === 'play');
-    g.player.hp = g.player.maxHp = 1e5; for (let i = 0; i < 400 && !g.boss; i++) { const m = g.monsters.find(x => x.hp > 0); if (m) { m.hurt(1e5, g.player.pos, 5, 0); } step(0.5); } ok(`${map} 8마리 사냥 후 보스`, g.boss && g.boss.sp.id === boss, `처치 ${g.kills}`);
+    g.player.hp = g.player.maxHp = 1e5; for (let i = 0; i < 400 && !g.boss; i++) { const m = g.monsters.find(x => x.hp > 0); if (m) { m.hurt(1e5, g.player.pos, 5, 0); } step(0.5); } ok(`${map} 맵의 공룡을 모두 잡으면 바로 보스`, g.boss && g.boss.sp.id === boss, `처치 ${g.kills}`);
     const pats = new Set(); let hurt = false; let lv0 = D.save.level; for (let i = 0; i < 60 * 70; i++) { D.step(1); hurt ||= g.lastHurt > 0.5; if (g.boss.pat) pats.add(g.boss.pat); if (i === 60 * 35) g.boss.hp = g.boss.maxHp * 0.45; } ok(`${map} 보스 패턴`, pats.size >= 3 && hurt && g.boss.rage, [...pats].join() + ' 피해:' + hurt + ' 분노:' + g.boss.rage + ' pos:' + g.player.pos.x.toFixed(1) + ',' + g.player.pos.z.toFixed(1));
     const lava = g.map.zones.find(z => z.type === 'lava'), oasis = g.map.zones.find(z => z.type === 'oasis'); g.boss.cool = 99; g.boss.pat = null;
     if (lava) { g.player.pos.set(lava.x, 0, lava.z); const h = g.player.hp; step(1); ok('용암 피해', g.player.hp < h); } if (oasis) { g.player.maxHp = 200; g.player.hp = 50; g.player.pos.set(oasis.x, 0, oasis.z); step(1.2); ok('오아시스 회복', g.player.hp > 50); }

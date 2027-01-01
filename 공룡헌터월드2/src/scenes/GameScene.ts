@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CFG, LV_OVER, SKILL_LV, SKILL_NAME, xpBoss, xpKill, xpNeed } from '../config/gameConfig';
+import { CFG, bossTime, LV_OVER, SKILL_LV, SKILL_NAME, xpBoss, xpKill, xpNeed } from '../config/gameConfig';
 import { speciesById } from '../characters/DinosaurData';
 import { Player } from '../characters/Player';
 import { CombatSystem } from '../combat/CombatSystem';
@@ -41,7 +41,7 @@ export class GameScene {
   monsters: Monster[] = []; critters: Critter[] = []; boss: BossMonster | null = null;
   pets: Pet[] = []; state: 'play' | 'won' | 'done' = 'play'; paused = false; specials = 0; mapId: MapId; foe = { hp: 1, atk: 1 }; hitStop = 0; lastHurt = 0; score = 0; kills = 0; time = 0; mlv!: number;
   weaponsGot: { id: string; grade: number }[] = []; gearGot: { id: string; grade: number }[] = []; private mats: Partial<Record<MatId, number>> = {}; private hunted: Record<string, number> = {}; private xpGot = 0; private levels = 0;
-  private spawnT = 0; introT = 0; private wonT = 0; private zoom = 1.14; private focus = new THREE.Vector3(); private ray = new THREE.Raycaster(); private w = 1; private h = 1;
+  private spawnT = 0; spawned = 0; bossAt = bossTime(); introT = 0; private wonT = 0; private zoom = 1.14; private focus = new THREE.Vector3(); private ray = new THREE.Raycaster(); private w = 1; private h = 1;
 
   net: Link | null = null; menuOpen = false;
   /** 같이하기에서 내가 방장이 아닌 친구인가 (적은 방장 화면이 움직인다) */
@@ -65,9 +65,10 @@ export class GameScene {
     if (!this.guest) for (let i = 0; i < CFG.population; i++) this.spawn(i < 3 ? 12 : 16);
     if (coop) { this.player.pos.x += (coop.d?.seats.findIndex(s => s.id === coop.me) ?? 0) * 2 - 3; }
     if (mapId === 'city') this.introT = 4.2;
-    bgm(mapId); this.hud.banner(this.plan.name, this.plan.regionBoss ? '정체를 알 수 없는 보스가 기다려요!' : mapId === 'city' ? `적 ${CFG.huntGoal}명을 물리치면 보스가 나타나요!` : `공룡 ${CFG.huntGoal}마리를 사냥하면 보스가 나타나요!`);
+    bgm(mapId); this.hud.banner(this.plan.name, this.plan.regionBoss ? '정체를 알 수 없는 보스가 기다려요!' : `${Math.floor(this.bossAt / 60)}분 ${this.bossAt % 60 ? `${this.bossAt % 60}초 ` : ''}뒤 보스 등장! ${mapId === 'city' ? '적' : '공룡'}을 모두 잡으면 바로 나와요`);
   }
   private spawn(minDist: number) {
+    if (this.spawned >= CFG.huntGoal) return; this.spawned++;
     const sp = speciesById(pick(this.plan.species)), m = new (sp.unit ? UnitMonster : Monster)(this, sp, Math.max(1, this.mlv + (Math.random() < 0.25 ? 1 : 0)));
     for (let i = 0; i < 25; i++) { const a = rand(0, 6.28), r = rand(6, CFG.worldR - 4); m.pos.set(Math.sin(a) * r, 0, Math.cos(a) * r); if (m.distTo(this.player) > minDist && !this.map.blocked(m.pos.x, m.pos.z, m.radius)) break; }
     this.buff(m); m.yaw = rand(0, 6.28); if (!sp.unit && Math.random() < 0.6) m.giveWeapon(rollWeapon(sp.diet)); this.monsters.push(m);
@@ -165,6 +166,8 @@ export class GameScene {
     for (let i = this.monsters.length - 1; i >= 0; i--) if (this.monsters[i].gone) { this.monsters[i].remove(); this.monsters.splice(i, 1); }
     for (const c of this.critters) c.update(dt);
     if (this.state === 'play' && !this.guest && !this.boss && this.monsters.length < CFG.population && (this.spawnT -= dt) <= 0) { this.spawnT = 3; this.spawn(20); }
+    // 보스 카운트: 시간이 다 되면 보스 등장
+    if (this.state === 'play' && !this.guest && !this.boss && this.time >= this.bossAt) { this.spawnBoss(); this.hud.refresh(); }
     this.drops.update(dt); this.combat.update(dt); this.map.update(dt); this.fx.update(dt);
     this.updateCamera(real); this.hud.update(real);
     if (this.state === 'won' && (this.wonT -= real) <= 0) this.finish();

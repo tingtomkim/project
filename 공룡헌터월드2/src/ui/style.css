@@ -365,3 +365,9 @@ h1,h2,h3,p,ul{margin:0;padding:0;font-weight:400}
 .stats .stat{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:6px}
 .stats .stat .btn.small{min-width:0;padding:6px 10px;font-size:15px;height:auto}
 .stats .stat em{font-size:13px;white-space:nowrap}
+/* 특별 상점 (준비 중) */
+.paybox{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.pay{display:flex;flex-direction:column;align-items:center;gap:2px;background:linear-gradient(#fff3c4,#ffd23a);border:3px solid var(--ink);border-radius:14px;padding:8px 4px;font:inherit;color:var(--ink);box-shadow:0 4px 0 var(--ink)}
+.pay span{font-size:24px}.pay b{font-size:14px}.pay small{font-size:11px;opacity:.7}
+.pay:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.sbox h3{margin:6px 0 4px}

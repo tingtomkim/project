@@ -231,7 +231,8 @@ export function attendScreen(app: AppApi) {
 export function shopScreen(app: AppApi) {
   const draw = () => {
     const s = M.META.shop, wl = M.shopLeft(save), sl = M.scaleLeft(save);
-    d.querySelector('.sbox')!.innerHTML = `<div class="item"><span class="big">🥚</span><div><b>공룡 알 카드 1장</b><small>아직 없는 공룡 카드가 잘 나와요</small></div><button class="btn small" data-act="draw" data-v="1" ${M.canDraw(save, 1) ? '' : 'disabled'}>💎 ${M.META.draw.one}</button></div>
+    d.querySelector('.sbox')!.innerHTML = `<h3>💳 특별 상점</h3><div class="paybox"><button class="pay" data-act="soon" data-v="광고 끄기"><span>🚫📺</span><b>광고 끄기</b></button><button class="pay" data-act="soon" data-v="보석 구매"><span>💎</span><b>보석 구매</b><small>현금</small></button><button class="pay" data-act="soon" data-v="코인 구매"><span>💰</span><b>코인 구매</b></button></div>
+      <h3>🛒 보석·코인으로 사기</h3><div class="item"><span class="big">🥚</span><div><b>공룡 알 카드 1장</b><small>아직 없는 공룡 카드가 잘 나와요</small></div><button class="btn small" data-act="draw" data-v="1" ${M.canDraw(save, 1) ? '' : 'disabled'}>💎 ${M.META.draw.one}</button></div>
       <div class="item"><span class="big">🎁</span><div><b>공룡 알 카드 11장</b><small>10장 값으로 1장 더!</small></div><button class="btn small" data-act="draw" data-v="11" ${M.canDraw(save, 11) ? '' : 'disabled'}>💎 ${M.META.draw.ten}</button></div>
       <div class="item"><span class="big">🃏</span><div><b>만능 카드</b><small>원하는 공룡의 공룡 알 카드 1장으로 바꿔 써요 · 오늘 ${wl}/${s.perDay}번 남음</small></div><button class="btn small" data-act="wild" ${wl > 0 && save.gems >= s.gems ? '' : 'disabled'}>💎 ${s.gems}</button></div>
       <div class="item"><span class="big">💠</span><div><b>공룡 비늘 ${s.scale.n}개</b><small>무기·장비·펫 강화 재료 · 오늘 ${sl}/${s.scale.perDay}번 남음</small></div><button class="btn small" data-act="scale" ${sl > 0 && save.coins >= s.scale.coins ? '' : 'disabled'}>💰 ${s.scale.coins}</button></div>
@@ -241,6 +242,7 @@ export function shopScreen(app: AppApi) {
   const d = mount('shop', `${head('상점')}<div class="panel sbox"></div>`, {
     back: () => app.go('menu'),
     draw: v => { const g = M.drawCards(save, +v === 11 ? 11 : 1); if (g) { persist(); sfx('rare'); pop(`<b>카드 ${g.cards}장!</b><br>${giftHtml({ list: g.list, wild: g.wild })}`); } draw(); },
+    soon: v => pop(`<b>${v}</b><br>🛠️ 준비 중이에요! 조금만 기다려 주세요`),
     wild: () => { if (M.buyWild(save)) { persist(); sfx('pop'); } draw(); }, scale: () => { if (M.buyScale(save)) { persist(); sfx('pop'); } draw(); },
   });
   draw();

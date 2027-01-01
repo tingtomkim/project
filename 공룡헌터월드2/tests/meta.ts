@@ -21,7 +21,7 @@ const fresh = (): SaveData => ({
 let seed = 1; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
 let fails = 0; const ok = (n: string, c: boolean, info = '') => { console.log(`${c ? 'PASS' : 'FAIL'} ${n} ${info}`); if (!c) fails++; };
 
-const KILLS = 8, GATE = 0.85;
+const KILLS = 20, GATE = 0.85;
 const byPow = WEAPONS.filter(w => !w.gold).sort((a, b) => a.power - b.power), goldW = WEAPONS.find(w => w.gold)!;
 const helm = GEAR.filter(g => g.slot === 'helmet').sort((a, b) => a.def + a.hp / 4 - b.def - b.hp / 4), arm = GEAR.filter(g => g.slot === 'armor' && !g.gold).sort((a, b) => a.def + a.hp / 4 - b.def - b.hp / 4), goldA = GEAR.find(g => g.gold)!;
 const NO = { hp: 0, atk: 0, def: 0, crit: 0, spd: 0 };
@@ -45,7 +45,7 @@ function run(perDay: number, opt: { upgrade: boolean; slots?: boolean; days?: nu
     const e = gearUp(d, goldDay, armorDay), pb = { ...NO }; let pa = 0;
     if (petDay) { // 도시가 열린 날부터 펫: 1칸은 버프형(아기 티라노), 2칸째 공격형, 3칸째 버프형(트리케)
       const o = { grade: Math.min(4, Math.floor((d - petDay) / 6)), lv: Math.min(10, Math.floor((d - petDay) / 3)), dup: 0 };
-      const on = [PETS[1], PETS[9], PETS[0]].slice(0, M.petSlots(p));
+      const on = ['pTrex', 'pGiga', 'pTrike'].map(id => PETS.find(x => x.id === id)!).slice(0, M.petSlots(p));
       for (const pd of on) { if (pd.kind === 'atk') pa += PET_HIT[o.grade] * (1 + o.lv * 0.1) * 0.5; else for (const [k, v] of Object.entries(petBuff(pd, o))) pb[k as StatId] += v as number; }
     }
     return cpOf(heroStats(speciesById(main), p.level, p.stats, e.gear, M.starMul(p, main), pb), e.w, pa);

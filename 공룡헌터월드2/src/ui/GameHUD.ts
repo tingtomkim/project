@@ -66,7 +66,7 @@ export class GameHUD {
     q.pt.hidden = !save.points; q.pt.textContent = String(save.points);
     for (const k of ['smash', 'spin', 'special'] as const) { const b = this.el.querySelector<HTMLElement>('.sk-' + k); if (b) { const lock = save.level < SKILL_LV[k]; b.classList.toggle('locked', lock); b.querySelector('kbd')!.textContent = lock ? `🔒Lv.${SKILL_LV[k]}` : b.dataset.key!; } }
     if (q.unread) { const n = this.g.net?.c.unread ?? 0; q.unread.hidden = !n; q.unread.textContent = String(n); }
-    q.goal.innerHTML = this.g.boss ? '보스를 사냥하세요!' : `${this.g.mapId === 'city' ? '적 물리치기' : '공룡 사냥'} <b>${Math.min(this.g.kills, CFG.huntGoal)}</b> / ${CFG.huntGoal}`; q.boss.hidden = !this.g.boss;
+    q.goal.innerHTML = this.goalText(); q.boss.hidden = !this.g.boss;
   }
   toast(html: string, weapon = '', dino = '', gear = '') {
     const src = weapon ? weaponThumb(weapon) : gear ? gearThumb(gear) : dino ? dinoThumb(dino) : '';
@@ -76,7 +76,15 @@ export class GameHUD {
   }
   banner(t: string, sub: string, cls = '') { const b = this.q.banner; b.className = 'h-banner'; b.innerHTML = `<b>${t}</b><span>${sub}</span>`; void b.offsetWidth; b.className = `h-banner show ${cls}`; this.bT = 2.8; }
   combo(n: number, bonus: boolean) { this.comboN = n; this.comboPop = 1; if (bonus) this.comboBig = 1; }
+  /** 남은 공룡 수 + 보스까지 남은 시간 */
+  goalText() {
+    const g = this.g; if (g.boss) return '보스를 사냥하세요!';
+    const left = Math.max(0, Math.ceil(g.bossAt - g.time)), mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, '0');
+    return `${g.mapId === 'city' ? '남은 적' : '남은 공룡'} <b>${Math.max(0, CFG.huntGoal - g.kills)}</b> · 보스 ⏱ <b>${mm}:${ss}</b>`;
+  }
+  private goalT = 0;
   update(dt: number) {
+    if ((this.goalT -= dt) <= 0) { this.goalT = 0.25; const t = this.goalText(); if (this.q.goal.innerHTML !== t) this.q.goal.innerHTML = t; }
     const g = this.g, p = g.player, q = this.q;
     q.hp.style.width = p.hp / p.maxHp * 100 + '%'; q.hpl.style.width = p.dispHp / p.maxHp * 100 + '%'; q.hpt.textContent = `${Math.ceil(p.hp)} / ${p.maxHp}`; q.hp.classList.toggle('low', p.hp / p.maxHp < 0.25);
     if (g.boss) { q.bosshp.style.width = g.boss.hp / g.boss.maxHp * 100 + '%'; q.bossl.style.width = g.boss.dispHp / g.boss.maxHp * 100 + '%'; }

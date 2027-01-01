@@ -1,7 +1,7 @@
 export const CFG = {
   worldR: 44,
   population: 10,          // 맵에 동시에 있는 일반 공룡 수
-  huntGoal: 8,             // 보스 등장까지 사냥 수
+  huntGoal: 20,            // 맵 하나에 나오는 일반 공룡 수. 모두 잡으면 바로 보스
   comboWindow: 2.3,
   critMul: 1.9,
   reviveTime: 3.5,
@@ -25,3 +25,6 @@ export const LV_OVER = 5;
 /** 처음엔 일반 공격만. 헌터 레벨 20부터 기술이 하나씩 열린다 */
 export const SKILL_LV = { slash: 1, smash: 20, spin: 30, special: 40 } as const;
 export const SKILL_NAME = { slash: '일반 공격', smash: '강한 공격', spin: '회전 공격', special: '특수 능력' } as const;
+
+/** 보스 카운트: 맵에 들어가고 3~5분 뒤 보스 등장 (대부분 5분) */
+export const bossTime = (rnd = Math.random) => rnd() < 0.7 ? 300 : Math.round(180 + rnd() * 120);
