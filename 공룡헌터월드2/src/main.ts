@@ -38,11 +38,11 @@ function setMode(m: string) { mode = m; show.victory = m === 'result'; document.
 
 const app: S.AppApi = {
   go(s) {
-    endGame(); bgm('menu'); setMode(s === 'dexDino' || s === 'friends' ? 'select' : s === 'dexGear' ? 'dexWeapon' : s);
+    endGame(); bgm('menu'); setMode(s === 'dexDino' || s === 'friends' ? 'select' : s === 'dexGear' || s === 'pets' ? 'dexWeapon' : s);
     if (s !== 'friends' && coopState.c) leaveCoop();
     const f: Record<S.Go, () => void> = {
       friends: () => friendsScreen(app), menu: () => S.menuScreen(app), select: () => S.dinoScreen(app, false), dexDino: () => S.dinoScreen(app, true), maps: () => S.mapScreen(app),
-      dexWeapon: () => S.weaponDex(app, false), dexGear: () => S.weaponDex(app, true), settings: () => S.settingsScreen(app), missions: () => S.missionScreen(app), attend: () => S.attendScreen(app), shop: () => S.shopScreen(app), stats: () => S.statScreen(app),
+      dexWeapon: () => S.weaponDex(app, false), dexGear: () => S.weaponDex(app, true), settings: () => S.settingsScreen(app), missions: () => S.missionScreen(app), attend: () => S.attendScreen(app), shop: () => S.shopScreen(app), pets: () => S.petScreen(app), stats: () => S.statScreen(app),
     };
     f[s]();
   },
@@ -79,7 +79,7 @@ function openMenu(w: 'pause' | 'bag' | 'chat') {
   // 같이하기 중에는 게임을 멈추지 않는다 (친구들은 계속 싸우는 중)
   if (game.net) game.menuOpen = true; else game.paused = true;
   game.input.clear();
-  if (w === 'pause') S.pauseScreen(app); else S.bagScreen(app, speciesById(save.dino).diet, save.points ? 'stats' : 'weapon');
+  if (w === 'pause') S.pauseScreen(app); else S.bagScreen(app, speciesById(save.dino).diet, 'weapon');
 }
 
 for (const t of ['pointerdown', 'keydown']) addEventListener(t, unlockAudio, true);

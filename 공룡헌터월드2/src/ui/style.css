@@ -325,6 +325,28 @@ h1,h2,h3,p,ul{margin:0;padding:0;font-weight:400}
 /* 게임 화면: 세로 모바일 배치로 고정 */
 .h-me>div{width:120px}.h-right{right:8px}.h-me{left:8px}
 .menu nav.colL,.menu nav.colR{display:flex;flex-direction:column;gap:10px;margin:0;width:auto;align-self:center}
-.menu nav.dock{display:grid;grid-template-columns:repeat(3,1fr);margin:0;width:auto}
+.menu nav.dock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;width:auto}
 .menu nav .btn:not(.big){padding:initial}
 .cards{grid-template-columns:repeat(4,minmax(0,1fr))}.wgrid{grid-template-columns:repeat(4,minmax(0,1fr))}.card img{max-width:100%}
+
+/* ── 보석 · 전투력 · 펫 ── */
+.wal .gem{color:#9ff0ff}
+.pw{display:inline-block;border-radius:9px;padding:2px 8px;font-size:13px;background:#2b1d14;color:#fff}
+.pw small{font-size:11px;opacity:.9}
+.pw.ok{background:#3f8f3a}.pw.hard{background:#d98a1a}.pw.danger{background:#c8412c}
+.power{margin:4px 0;text-align:center}
+.tcard .pw{margin-top:2px;font-size:10px;padding:1px 5px}
+.tcard .petnote{color:#8a4fd8;font-size:10px}
+.buywild{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.buywild span{flex:1;min-width:0}
+.petslots{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:4px 0 6px}
+.petslots .hint{width:100%;text-align:center;margin:0}
+.pslot{width:64px;height:64px;border-radius:14px;border:3px dashed #b9a98a;background:#fffaf0;display:flex;flex-direction:column;align-items:center;justify-content:center;font:inherit;color:#7a6650;padding:2px}
+.pslot.on{border:3px solid #8a4fd8;background:#f4ecff}
+.pslot img{width:40px;height:40px;object-fit:contain}
+.pslot small{font-size:10px;line-height:1.1}
+.pslot.lock{border-style:solid;background:#efe6d4}
+.pslot.lock:disabled{opacity:.6}
+.petinfo{background:#f4ecff;border-radius:10px;padding:6px 8px;font-size:13px;color:#4a2c7a}
+.stat small{font-size:11px;opacity:.75}
+.menu nav.dock .ib{flex-direction:column;gap:0;height:62px}.menu nav.dock .ib .ic{font-size:24px}.menu nav.dock .ib .nm{font-size:13px}

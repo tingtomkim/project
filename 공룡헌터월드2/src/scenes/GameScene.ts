@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CFG, xpNeed } from '../config/gameConfig';
+import { CFG, LV_OVER, xpBoss, xpKill, xpNeed } from '../config/gameConfig';
 import { speciesById } from '../characters/DinosaurData';
 import { Player } from '../characters/Player';
 import { CombatSystem } from '../combat/CombatSystem';
@@ -14,6 +14,7 @@ import type { GameMap } from '../maps/GameMap';
 import { GrasslandMap } from '../maps/GrasslandMap';
 import { VolcanoMap } from '../maps/VolcanoMap';
 import { CityMap } from '../maps/CityMap';
+import { GlacierMap } from '../maps/GlacierMap';
 import { UnitMonster } from '../monsters/UnitMonster';
 import { BossMonster } from '../monsters/BossMonster';
 import { Critter } from '../monsters/Critter';
@@ -24,6 +25,10 @@ import { GameHUD } from '../ui/GameHUD';
 import type { Coop } from '../net/Coop';
 import { Link } from '../net/Link';
 import { withSkill, type HuntPlan } from '../meta/Meta';
+import { foeMul } from '../meta/Themes';
+import { Pet } from '../pets/Pet';
+import { petById } from '../pets/PetData';
+import { activePets } from '../meta/Meta';
 
 const T1 = new THREE.Vector3(), T2 = new THREE.Vector3(), T3 = new THREE.Vector3();
 export interface HuntResult { map: MapId; boss: string; xp: number; score: number; best: boolean; combo: number; time: number; mats: Partial<Record<MatId, number>>; weapons: { id: string; grade: number }[]; gear: { id: string; grade: number }[]; hunted: Record<string, number>; levels: number; downs: number; plan: HuntPlan; kills: number; specials: number }
@@ -33,7 +38,7 @@ export class GameScene {
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(38, 1, 0.1, 140);
   input: Input; fx!: EffectSystem; hud!: GameHUD; map!: GameMap; drops!: DropSystem; combat!: CombatSystem; player!: Player;
   monsters: Monster[] = []; critters: Critter[] = []; boss: BossMonster | null = null;
-  state: 'play' | 'won' | 'done' = 'play'; paused = false; specials = 0; mapId: MapId; hitStop = 0; lastHurt = 0; score = 0; kills = 0; time = 0; mlv!: number;
+  pets: Pet[] = []; state: 'play' | 'won' | 'done' = 'play'; paused = false; specials = 0; mapId: MapId; foe = { hp: 1, atk: 1 }; hitStop = 0; lastHurt = 0; score = 0; kills = 0; time = 0; mlv!: number;
   weaponsGot: { id: string; grade: number }[] = []; gearGot: { id: string; grade: number }[] = []; private mats: Partial<Record<MatId, number>> = {}; private hunted: Record<string, number> = {}; private xpGot = 0; private levels = 0;
   private spawnT = 0; introT = 0; private wonT = 0; private zoom = 1.14; private focus = new THREE.Vector3(); private ray = new THREE.Raycaster(); private w = 1; private h = 1;
 
@@ -47,11 +52,12 @@ export class GameScene {
   private init(dinoId: string, onMenu: (what: 'pause' | 'bag' | 'chat') => void, coop?: Coop) {
     const mapId = this.mapId;
     this.fx = new EffectSystem(this.scene);
-    this.map = new ({ grass: GrasslandMap, desert: DesertMap, volcano: VolcanoMap, city: CityMap }[mapId])(this);
-    this.mlv = Math.max(1, this.plan.lv);
+    this.map = new ({ grass: GrasslandMap, desert: DesertMap, volcano: VolcanoMap, city: CityMap, ice: GlacierMap }[mapId])(this);
+    this.mlv = Math.max(1, this.plan.lv); this.foe = foeMul(this.plan.region, this.plan.theme);
     this.drops = new DropSystem(this); this.combat = new CombatSystem(this);
     this.map.build();
     this.player = new Player(this, withSkill(save, dinoId)); this.player.pos.set(0, 0, 6); this.focus.copy(this.player.pos);
+    this.pets = activePets(save).map((id, i) => new Pet(this, petById(id)!, save.pets[id], i));
     if (coop) this.net = new Link(this, coop);
     this.hud = new GameHUD(this, onMenu);
     for (const k of this.map.critters) this.critters.push(new Critter(this, k));
@@ -63,10 +69,13 @@ export class GameScene {
   private spawn(minDist: number) {
     const sp = speciesById(pick(this.plan.species)), m = new (sp.unit ? UnitMonster : Monster)(this, sp, Math.max(1, this.mlv + (Math.random() < 0.25 ? 1 : 0)));
     for (let i = 0; i < 25; i++) { const a = rand(0, 6.28), r = rand(6, CFG.worldR - 4); m.pos.set(Math.sin(a) * r, 0, Math.cos(a) * r); if (m.distTo(this.player) > minDist && !this.map.blocked(m.pos.x, m.pos.z, m.radius)) break; }
-    m.yaw = rand(0, 6.28); if (!sp.unit && Math.random() < 0.6) m.giveWeapon(rollWeapon(sp.diet)); this.monsters.push(m);
+    this.buff(m); m.yaw = rand(0, 6.28); if (!sp.unit && Math.random() < 0.6) m.giveWeapon(rollWeapon(sp.diet)); this.monsters.push(m);
   }
+  /** 테마·지역 난이도만큼 적을 강하게 */
+  buff(m: Monster) { m.maxHp = m.hp = m.dispHp = Math.round(m.maxHp * this.foe.hp); m.atk *= this.foe.atk; }
   spawnBoss() {
     const info = this.plan, b = new BossMonster(this, speciesById(info.boss), this.mlv + (info.regionBoss ? 2 : 1));
+    this.buff(b);
     if (info.regionBoss) { b.maxHp = b.hp = b.dispHp = Math.round(b.maxHp * 1.6); b.atk *= 1.15; b.model.root.scale.multiplyScalar(1.15); b.radius *= 1.15; }
     const a = Math.atan2(-this.player.pos.x, -this.player.pos.z); b.pos.set(this.player.pos.x + Math.sin(a) * 13, 0, this.player.pos.z + Math.cos(a) * 13); this.map.collide(b.pos, b.radius); if (!b.sp.unit) { b.giveWeapon(rollWeapon(b.sp.diet)); b.model.weapon!.scale.multiplyScalar(1.1); }
     b.yaw = b.yawTo(this.player); b.start('roar', 1.6); b.cool = 2.4; this.boss = b; this.monsters.push(b);
@@ -83,15 +92,17 @@ export class GameScene {
   netPromoted() { this.spawnT = 3; (this.map as { hostNow?(): void }).hostNow?.(); }
   gain(m: MatId) { this.mats[m] = (this.mats[m] ?? 0) + 1; }
   private addXp(n: number) {
+    const cap = save.map.lv + LV_OVER; if (save.level >= cap) { save.xp = 0; return; }
     save.xp += n; this.xpGot += n; let up = false;
-    while (save.xp >= xpNeed(save.level)) { save.xp -= xpNeed(save.level); save.level++; save.points++; this.levels++; up = true; }
-    if (up) { const p = this.player; p.refreshStats(); if (p.hp > 0) p.hp = p.maxHp; sfx('level'); this.fx.ring(p.pos.x, p.pos.z, 5, 0xffc42e, 0.8); this.fx.burst(p.pos.x, 1.5, p.pos.z, [0xffc42e, 0xffffff], 26, 'star', 8, 0.22); this.hud.banner(`레벨 ${save.level}!`, '가방에서 능력치를 올릴 수 있어요', 'gold'); }
+    while (save.xp >= xpNeed(save.level) && save.level < cap) { save.xp -= xpNeed(save.level); save.level++; this.levels++; up = true; }
+    if (save.level >= cap) save.xp = 0;
+    if (up) { const p = this.player; p.refreshStats(); if (p.hp > 0) p.hp = p.maxHp; sfx('level'); this.fx.ring(p.pos.x, p.pos.z, 5, 0xffc42e, 0.8); this.fx.burst(p.pos.x, 1.5, p.pos.z, [0xffc42e, 0xffffff], 26, 'star', 8, 0.22); this.hud.banner(`레벨 ${save.level}!`, '체력·공격력이 올랐어요! 능력치는 코인으로 올려요', 'gold'); }
     persist(); this.hud.refresh();
   }
   /** 공룡 사냥 성공 */
   onHunt(m: Monster) {
     if (this.state !== 'play') return;
-    const { x, z } = m.pos, id = m.sp.id, xp = m.boss ? 150 + this.mlv * 25 : 18 + m.lv * 6;
+    const { x, z } = m.pos, id = m.sp.id, xp = m.boss ? xpBoss(this.mlv) : xpKill(m.lv);
     this.hunted[id] = (this.hunted[id] ?? 0) + 1; save.hunted[id] = (save.hunted[id] ?? 0) + 1; this.addScore(m.boss ? 5000 : 200 + m.lv * 30);
     this.fx.burst(x, 1.5, z, [0xffc42e, 0xffffff, 0xff8fc0], m.boss ? 40 : 16, 'star', m.boss ? 10 : 6); this.addXp(xp);
     for (let i = m.boss ? 5 : 1; i > 0; i--) this.drops.mat('scale', x, z);
@@ -147,7 +158,7 @@ export class GameScene {
     else if (this.state === 'won' && this.wonT > 3.8) dt *= 0.35;
     this.time += dt; const p = this.player;
     if (this.menuOpen) this.input.clear();
-    p.update(dt); this.net?.update(dt);
+    p.update(dt); this.net?.update(dt); for (const q of this.pets) q.update(dt);
     for (const m of this.monsters) m.update(dt);
     this.separate();
     for (let i = this.monsters.length - 1; i >= 0; i--) if (this.monsters[i].gone) { this.monsters[i].remove(); this.monsters.splice(i, 1); }
@@ -178,7 +189,7 @@ export class GameScene {
   }
   dispose() {
     this.net?.dispose(); this.input.dispose(); this.hud.dispose();
-    this.player.model.dispose(); for (const m of this.monsters) m.remove();
+    this.player.model.dispose(); for (const q of this.pets) q.dispose(); for (const m of this.monsters) m.remove();
     // 공유 지오메트리도 GPU 버퍼만 풀리고, 다시 쓰일 때 자동으로 올라간다
     this.scene.traverse(o => { const m = o as THREE.InstancedMesh; m.geometry?.dispose(); if (m.isInstancedMesh) m.dispose(); });
     this.map.sun.shadow.map?.dispose(); this.scene.clear();

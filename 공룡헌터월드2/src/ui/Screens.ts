@@ -1,6 +1,8 @@
-import { CFG, xpNeed } from '../config/gameConfig';
+import { CFG, LV_OVER, xpNeed } from '../config/gameConfig';
 import { DIET_NAME, SPECIES, speciesById, type Diet, type Species } from '../characters/DinosaurData';
-import { canCraft, canCraftGear, canUpDup, canUpGearDup, canUpGearMat, canUpMat, costHtml, craft, craftGear, dupCost, equip, gearMatCost, matCost, matCount, ownPower, playerStats, upgrade, upgradeGear, wear } from '../items/Inventory';
+import { canCraft, canCraftGear, canUpDup, canUpGearDup, canUpGearMat, canUpMat, costHtml, craft, craftGear, craftPet, canCraftPet, canUpPetDup, canUpPetMat, combatPower, dupCost, equip, gearMatCost, matCost, matCount, ownPower, petMatCost, playerStats, upgrade, upgradeGear, upgradePet, wear } from '../items/Inventory';
+import { POWER_TEXT, powerTag, recCP } from '../meta/Power';
+import { PETS, petById, petInfo } from '../pets/PetData';
 import { GEAR, SLOT_NAME, gearById, gearStat } from '../gear/GearData';
 import { MATS, MAT_IDS } from '../items/Item';
 import { persist, resetSave, save, type MapId, type StatId } from '../save/SaveManager';
@@ -10,9 +12,9 @@ import { applyVolume, sfx } from '../audio/AudioManager';
 import { dinoThumb, gearThumb, weaponThumb } from './Thumbs';
 import type { HuntResult } from '../scenes/GameScene';
 import * as M from '../meta/Meta';
-import { PER_REGION, PER_THEME, REGIONS, REGION_BOSS, THEMES, themeName } from '../meta/Themes';
+import { PER_REGION, PER_THEME, PET_THEME, REGIONS, REGION_BOSS, THEMES, themeName } from '../meta/Themes';
 
-export type Go = 'menu' | 'select' | 'maps' | 'dexDino' | 'dexWeapon' | 'dexGear' | 'settings' | 'friends' | 'missions' | 'attend' | 'shop' | 'stats';
+export type Go = 'menu' | 'select' | 'maps' | 'dexDino' | 'dexWeapon' | 'dexGear' | 'settings' | 'friends' | 'missions' | 'attend' | 'shop' | 'stats' | 'pets';
 export interface AppApi {
   go(s: Go): void;
   coopPlay(map: MapId, seed: number): void; coopLost(text: string): void; lobby(): void;
@@ -30,11 +32,13 @@ export function bind(d: HTMLElement, acts: Acts) {
   d.addEventListener('click', ev => { const e = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]'); if (!e || (e as HTMLButtonElement).disabled) return; sfx('ui'); acts[e.dataset.act!]?.(e.dataset.v ?? '', e); });
 }
 const num = (n: number) => Math.round(n).toLocaleString('ko-KR');
-const wallet = () => `<span class="coin">💰 ${num(save.coins)}</span><span class="wild">🃏 ${save.wild}</span>`;
+const wallet = () => `<span class="coin">💰 ${num(save.coins)}</span><span class="gem">💎 ${num(save.gems)}</span><span class="wild">🃏 ${save.wild}</span>`;
+/** 전투력 vs 권장 전투력 */
+const powerHtml = (pl: { lv: number; region: number; theme: number }, id = save.dino) => { const cp = combatPower(id), rec = recCP(pl), t = powerTag(cp, rec); return `<span class="pw ${t}">⚔️ ${num(cp)} <small>/ 권장 ${num(rec)} · ${POWER_TEXT[t]}</small></span>`; };
 const head = (t: string, back = 'back') => `<header class="top"><button class="btn small" data-act="${back}">←</button><h2>${t}</h2><span class="wal">${wallet()}</span></header>`;
 const badge = (n: number) => n > 0 ? `<em class="bd">${n}</em>` : '';
 const stars = (n: number) => n ? `<span class="stars">${'★'.repeat(n)}</span>` : '';
-const giftHtml = (g: M.Gift | null) => !g ? '' : [(g.list ?? []).length ? `<span class="gcards">${(g.list ?? []).map(id => `<img src="${dinoThumb(id)}" title="${speciesById(id).name}" alt="">`).join('')}</span>` : '', g.wild ? `🃏 만능 카드 ${g.wild}` : '', g.coins ? `💰 ${num(g.coins)}` : ''].filter(Boolean).join(' ');
+const giftHtml = (g: M.Gift | null) => !g ? '' : [(g.list ?? []).length ? `<span class="gcards">${(g.list ?? []).map(id => `<img src="${dinoThumb(id)}" title="${speciesById(id).name}" alt="">`).join('')}</span>` : '', g.gems ? `💎 ${num(g.gems)}` : '', g.wild ? `🃏 만능 카드 ${g.wild}` : '', g.coins ? `💰 ${num(g.coins)}` : ''].filter(Boolean).join(' ');
 /** 잠깐 떴다 사라지는 알림 */
 export function pop(html: string) { const e = document.createElement('div'); e.className = 'poptoast'; e.innerHTML = html; ui().append(e); setTimeout(() => e.classList.add('bye'), 2200); setTimeout(() => e.remove(), 2600); }
 
@@ -45,17 +49,17 @@ export function menuScreen(app: AppApi) {
   const ib = (act: string, icon: string, name: string, b = '') => `<button class="ib" data-act="${act}"><span class="ic">${icon}</span><span class="nm">${name}</span>${b}</button>`;
   mount('menu', `<header class="lb-top"><span class="lv">헌터 Lv.${save.level}</span><span class="wal">${wallet()}</span><button class="ib sm" data-act="settings" aria-label="설정"><span class="ic">⚙️</span></button></header>
     <div class="title"><h1><span>DINO</span><span>HUNTER 2</span></h1><p>공룡 헌터 월드 2</p></div>
-    <nav class="colL">${ib('maps', '🗺️', '지도')}${ib('stats', '📈', '능력치', badge(save.points))}${ib('select', `<img src="${dinoThumb(save.dino)}" alt="">`, '공룡 선택')}</nav>
+    <nav class="colL">${ib('maps', '🗺️', '지도')}${ib('stats', '📈', '능력치', M.canBuyStat(save, 'atk') ? badge(1) : '')}${ib('select', `<img src="${dinoThumb(save.dino)}" alt="">`, '공룡 선택')}</nav>
     <nav class="colR">${ib('missions', '📋', '미션', badge(mb))}${ib('attend', '📅', '출석', att ? badge(1) : '')}${ib('shop', '🛒', '상점')}</nav>
-    <div class="playbox"><p class="where"><b>${pl.name}</b> · ${pl.regionBoss ? '??? 보스전' : `맵 Lv.${pl.climb ? pl.lv : save.map.lv}`}</p>
+    <div class="playbox"><p class="where"><b>${pl.name}</b> · ${pl.regionBoss ? '??? 보스전' : `맵 Lv.${pl.climb ? pl.lv : save.map.lv}`}</p><p class="power">${powerHtml(pl)}</p>
       <button class="btn big" data-act="start">사냥 시작</button><button class="btn friends" data-act="friends">👫 친구와 함께하기</button></div>
-    <nav class="dock">${ib('dexDino', '🦕', '공룡 도감', badge(mg))}${ib('dexWeapon', '🗡️', '무기 도감')}${ib('dexGear', '🛡️', '장비 도감')}</nav>`, {
+    <nav class="dock">${ib('dexDino', '🦕', '공룡 도감', badge(mg))}${ib('dexWeapon', '🗡️', '무기 도감')}${ib('dexGear', '🛡️', '장비 도감')}${ib('pets', M.petOpen(save) ? '🐾' : '🔒', '펫', M.petOpen(save) && !save.petOn.length && Object.keys(save.pets).length ? badge(1) : '')}</nav>`, {
     maps: () => app.go('maps'), stats: () => app.go('stats'), select: () => app.go('select'), missions: () => app.go('missions'), attend: () => app.go('attend'), shop: () => app.go('shop'),
-    dexDino: () => app.go('dexDino'), dexWeapon: () => app.go('dexWeapon'), dexGear: () => app.go('dexGear'), settings: () => app.go('settings'), friends: () => app.go('friends'),
+    dexDino: () => app.go('dexDino'), dexWeapon: () => app.go('dexWeapon'), dexGear: () => app.go('dexGear'), pets: () => app.go('pets'), settings: () => app.go('settings'), friends: () => app.go('friends'),
     start: () => app.play(M.nextPlan(save)),
   });
   app.preview(save.dino);
-  if (daily.cards || daily.wild || daily.coins) pop(`<b>어제 못 받은 미션 보상을 넣어 두었어요</b><br>${giftHtml(daily)}`);
+  if (daily.cards || daily.wild || daily.coins || daily.gems) pop(`<b>어제 못 받은 미션 보상을 넣어 두었어요</b><br>${giftHtml(daily)}`);
 }
 
 // ───────────────── 공룡 선택 · 공룡 도감 (카드 머지) ─────────────────
@@ -69,7 +73,7 @@ function dinoDetail(s: Species, dex: boolean) {
   const prog = own ? '' : `<div class="prog"><i><b style="width:${Math.min(100, M.valueOf(save, s.id) / M.NEED * 100)}%"></b></i><span>공룡 알 카드로 ${M.valueOf(save, s.id)} / ${M.NEED}</span></div>`;
   return `<div class="dd-h"><h3>${s.name}</h3><span class="tag ${s.diet}">${DIET_NAME[s.diet]}</span>${own ? stars(own.star) : '<span class="tag lock">🔒 아직 없어요</span>'}</div>
     ${meter('체력', s.hp, 240, own ? b.hp : s.hp)}${meter('공격력', s.atk, 19, Math.round(own ? b.atk : s.atk))}${meter('방어력', s.def, 19, Math.round(own ? b.def : s.def))}${meter('이동 속도', s.spd, 7.8, s.spd.toFixed(1))}
-    <p class="sp"><b>⭐ ${sk.special.name}</b> ${sk.special.desc}${sk.id !== s.id ? ` <small>(${sk.name}의 기술)</small>` : ''}</p>
+    ${own ? `<p class="power">${powerHtml(M.nextPlan(save), s.id)}</p>` : ''}<p class="sp"><b>⭐ ${sk.special.name}</b> ${sk.special.desc}${sk.id !== s.id ? ` <small>(${sk.name}의 기술)</small>` : ''}</p>
     ${dex ? `${prog}${stageRow(s.id)}<div class="row"><button class="btn small" data-act="merge" ${M.canMergeAny(save, s.id) ? '' : 'disabled'}>✨ 머지하기</button><button class="btn small" data-act="wild" ${save.wild > 0 && need > 0 ? '' : 'disabled'}>🃏 만능 카드 쓰기 (${Math.min(save.wild, need)})</button>${own && sc ? `<button class="btn small" data-act="star" ${M.canStar(save, s.id) ? '' : 'disabled'}>★ 별 올리기 (${M.STAGE_ICON[sc.stage]}1 + 💰${sc.coins})</button>` : ''}${M.surplus(save, s.id) ? `<button class="btn small" data-act="recycle">남는 카드 → 🃏${M.surplus(save, s.id)}</button>` : ''}<button class="btn small" data-act="demo">기술 보기</button></div>`
       : `<div class="row"><button class="btn small" data-act="demo">기술 보기</button><button class="btn small" data-act="gear">🛡️ 장비</button><button class="btn small" data-act="reroll" ${M.canReroll(save) && save.coins >= M.META.reroll ? '' : 'disabled'}>🎲 스킬 바꾸기 💰${M.META.reroll}</button>${sc ? `<button class="btn small" data-act="star" ${M.canStar(save, s.id) ? '' : 'disabled'}>★ 별 올리기</button>` : ''}</div>${M.canReroll(save) ? '' : `<p class="hint">스킬 바꾸기는 ${REGIONS[M.META.skillRegion].name}이 열리면 할 수 있어요</p>`}<button class="btn big" data-act="ok">이 공룡으로 사냥!</button>`}
     <p class="msg" data-k="msg"></p>`;
@@ -81,6 +85,8 @@ function mergeShow(id: string, top: number, unlocked: boolean, n: number) {
   e.innerHTML = `<div class="ms-in"><span class="ms-a"><img src="${dinoThumb(id)}" alt=""></span><span class="ms-b"><img src="${dinoThumb(id)}" alt=""></span><div class="ms-out"><i>${ic}</i><img src="${dinoThumb(id)}" alt=""><b>${speciesById(id).name}</b><span>${nm}${n > 1 ? ` (머지 ${n}번)` : ''}</span></div>${Array.from({ length: 18 }, (_, i) => `<u style="--a:${i * 20}deg;--c:${['#ffc42e', '#ff8fc0', '#6cc04a', '#5fb2ff'][i % 4]}"></u>`).join('')}</div>`;
   ui().append(e); sfx(unlocked ? 'level' : 'rare'); e.addEventListener('click', () => e.remove()); setTimeout(() => e.remove(), unlocked ? 2600 : 1700);
 }
+/** 💎 보석으로 카드 뽑기 줄 (도감·상점) */
+const drawBar = () => `<span>💎 ${num(save.gems)} · 🃏 ${save.wild}</span><button class="btn small" data-act="draw" data-v="1" ${M.canDraw(save, 1) ? '' : 'disabled'}>🥚1장 💎${M.META.draw.one}</button><button class="btn small" data-act="draw" data-v="11" ${M.canDraw(save, 11) ? '' : 'disabled'}>🥚11장 💎${M.META.draw.ten}</button><button class="btn small" data-act="shop">🛒</button>`;
 export function dinoScreen(app: AppApi, dex: boolean) {
   let id = dex || save.owned[save.dino] ? save.dino : Object.keys(save.owned)[0], f: Diet | 'all' = 'all';
   const list = () => {
@@ -89,8 +95,9 @@ export function dinoScreen(app: AppApi, dex: boolean) {
   };
   const card = (s: Species) => { const o = save.owned[s.id], mg = dex && M.canMergeAny(save, s.id); return `<button class="card ${s.diet}${s.id === id ? ' on' : ''}${o ? '' : ' locked'}${mg ? ' mg' : ''}" data-act="pick" data-v="${s.id}"><img src="${dinoThumb(s.id)}" alt=""><b>${s.name}</b><small>${o ? stars(o.star) || `<span class="tag ${s.diet}">${DIET_NAME[s.diet]}</span>` : `🥚 ${M.valueOf(save, s.id)}/${M.NEED}`}</small>${mg ? '<em class="mgb">머지!</em>' : ''}</button>`; };
   const title = () => dex ? `공룡 도감 <small>${Object.keys(save.owned).length}/${SPECIES.length}</small>` : '공룡 선택';
-  const d = mount('select', `${head(title())}<div class="sbody"><aside class="detail">${dinoDetail(speciesById(id), dex)}</aside><div class="pane"><div class="tabs">${([['all', '모두'], ['carn', '육식'], ['herb', '초식']] as const).map(([v, n]) => `<button data-act="filter" data-v="${v}" class="${v === f ? 'on' : ''}">${n}</button>`).join('')}${dex ? `<button class="mall" data-act="mergeAll" ${M.mergeables(save).length ? '' : 'disabled'}>✨ 모두 머지</button>` : ''}</div>${dex ? `<div class="buywild"><span>🃏 만능 카드 ${save.wild}장 · 상점에서 살 수 있어요</span><button class="btn small" data-act="shop">🛒 상점</button></div>` : ''}<div class="cards">${list().map(card).join('')}</div></div></div>`, {
+  const d = mount('select', `${head(title())}<div class="sbody"><aside class="detail">${dinoDetail(speciesById(id), dex)}</aside><div class="pane"><div class="tabs">${([['all', '모두'], ['carn', '육식'], ['herb', '초식']] as const).map(([v, n]) => `<button data-act="filter" data-v="${v}" class="${v === f ? 'on' : ''}">${n}</button>`).join('')}${dex ? `<button class="mall" data-act="mergeAll" ${M.mergeables(save).length ? '' : 'disabled'}>✨ 모두 머지</button>` : ''}</div>${dex ? `<div class="buywild">${drawBar()}</div>` : ''}<div class="cards">${list().map(card).join('')}</div></div></div>`, {
     back: () => app.go('menu'), demo: () => app.demo(), ok: () => { save.dino = id; persist(); app.play(M.nextPlan(save)); }, shop: () => app.go('shop'),
+    draw: v => { const g = M.drawCards(save, +v === 11 ? 11 : 1); if (g) { persist(); sfx('rare'); pop(`<b>카드 ${g.cards}장!</b><br>${giftHtml({ list: g.list, wild: g.wild })}`); } redraw(true); },
     gear: () => bagScreen(app, speciesById(save.dino).diet, 'helmet', () => app.go('select')),
     filter: (v, e) => { f = v as Diet | 'all'; d.querySelectorAll('.tabs button[data-act=filter]').forEach(x => x.classList.toggle('on', x === e)); redraw(false); },
     pick: v => { id = v; if (!dex && save.owned[v]) { save.dino = v; persist(); } redraw(false); app.preview(v); },
@@ -104,7 +111,7 @@ export function dinoScreen(app: AppApi, dex: boolean) {
   const msg = (t: string) => { const e = d.querySelector('[data-k=msg]'); if (e) e.textContent = t; };
   const redraw = (all: boolean) => {
     d.querySelector('.detail')!.innerHTML = dinoDetail(speciesById(id), dex); d.querySelector('.cards')!.innerHTML = list().map(card).join('');
-    if (all) { d.querySelector('.top h2')!.innerHTML = title(); d.querySelector('.wal')!.innerHTML = wallet(); const b = d.querySelector('.buywild span'); if (b) b.textContent = `🃏 만능 카드 ${save.wild}장 · 상점에서 살 수 있어요`; const ma = d.querySelector<HTMLButtonElement>('.mall'); if (ma) ma.disabled = !M.mergeables(save).length; }
+    if (all) { d.querySelector('.top h2')!.innerHTML = title(); d.querySelector('.wal')!.innerHTML = wallet(); const b = d.querySelector('.buywild'); if (b) b.innerHTML = drawBar(); const ma = d.querySelector<HTMLButtonElement>('.mall'); if (ma) ma.disabled = !M.mergeables(save).length; }
   };
   app.preview(id);
 }
@@ -113,15 +120,15 @@ export function dinoScreen(app: AppApi, dex: boolean) {
 export function mapScreen(app: AppApi) {
   let r = Math.min(save.region, M.topRegion(save));
   const draw = () => {
-    const top = M.topRegion(save), ct = M.curTheme(save), br = M.bossReady(save) && r === top, R = REGIONS[r];
+    const top = M.topRegion(save), ct = M.curTheme(save), br = M.bossReady(save) && r === top, R = REGIONS[r], cp = combatPower();
     const cards = THEMES.map((t, i) => {
       const open = M.themeOpen(save, r, i), now = r === top && i === ct && !M.bossReady(save) && !M.allClear(save), done = open && !now, lv0 = r * PER_REGION + i * PER_THEME;
       const st = !open ? '🔒 잠겨 있어요' : now ? `도전 중 ${save.map.lv - lv0}/${PER_THEME}` : '✔ 완료 · 연습';
-      return `<button class="tcard${now ? ' now' : ''}${done ? ' done' : ''}" data-act="play" data-v="${i}" ${open ? '' : 'disabled'} style="--c:${t.color}"><span class="pic"><img src="${dinoThumb(t.boss)}" alt=""></span><b>${themeName(r, i)}</b><small>${st}</small><small>Lv.${lv0 + 1}~${lv0 + PER_THEME}</small></button>`;
+      return `<button class="tcard${now ? ' now' : ''}${done ? ' done' : ''}" data-act="play" data-v="${i}" ${open ? '' : 'disabled'} style="--c:${t.color}"><span class="pic"><img src="${dinoThumb(t.boss)}" alt=""></span><b>${themeName(r, i)}</b><small>${st}</small><small>Lv.${lv0 + 1}~${lv0 + PER_THEME}</small>${open ? `<small class="pw ${powerTag(cp, recCP({ lv: lv0 + PER_THEME, region: r, theme: i }))}">권장 ⚔️${num(recCP({ lv: lv0 + PER_THEME, region: r, theme: i }))}</small>` : ''}${i === PET_THEME && r === 0 ? '<small class="petnote">🐾 펫이 열려요</small>' : ''}</button>`;
     }).join('');
     const rb = REGION_BOSS[r], beat = save.map.boss > r;
-    const boss = `<button class="tcard boss${br ? ' now' : ''}" data-act="play" data-v="-1" ${br ? '' : 'disabled'}><span class="pic">${beat || br ? `<img src="${dinoThumb(rb.boss)}" alt="">` : '<i>?</i>'}</span><b>${beat ? rb.name : '???'}</b><small>${beat ? '✔ 물리쳤어요' : br ? '보스가 나타났어요!' : `테마 10개를 모두 끝내면 나와요`}</small></button>`;
-    d.querySelector('.rinfo')!.innerHTML = `<b style="color:${R.color}">${R.name}</b> <span>${R.desc} · 코인 ×${R.coin}</span><span class="mlv">맵 레벨 ${save.map.lv}</span>`;
+    const boss = `<button class="tcard boss${br ? ' now' : ''}" data-act="play" data-v="-1" ${br ? '' : 'disabled'}><span class="pic">${beat || br ? `<img src="${dinoThumb(rb.boss)}" alt="">` : '<i>?</i>'}</span><b>${beat ? rb.name : '???'}</b>${br ? `<small class="pw ${powerTag(cp, recCP(M.planFor(save, r, -1)))}">권장 ⚔️${num(recCP(M.planFor(save, r, -1)))}</small>` : ''}<small>${beat ? '✔ 물리쳤어요' : br ? '보스가 나타났어요!' : `테마 10개를 모두 끝내면 나와요`}</small></button>`;
+    d.querySelector('.rinfo')!.innerHTML = `<b style="color:${R.color}">${R.name}</b> <span>${R.desc} · 코인 ×${R.coin}</span><span class="mlv">맵 레벨 ${save.map.lv} · 내 전투력 ⚔️${num(cp)}</span>`;
     d.querySelector('.tgrid')!.innerHTML = cards + boss;
     d.querySelector('.rtabs')!.innerHTML = REGIONS.map((q, i) => `<button data-act="region" data-v="${i}" class="${i === r ? 'on' : ''}" ${i <= top ? '' : 'disabled'} style="--c:${q.color}">${i <= top ? q.name : '🔒'}</button>`).join('');
   };
@@ -181,9 +188,9 @@ export function missionScreen(app: AppApi) {
   const draw = () => {
     const row = (k: 'daily' | 'weekly', m: import('../save/SaveManager').Mission) => `<div class="mis${m.got ? ' got' : ''}"><span>${M.missionText(m)}</span><i><b style="width:${m.n / m.goal * 100}%"></b></i><em>${m.n}/${m.goal}</em><button class="btn small" data-act="claim" data-v="${k}:${m.id}" ${M.ready(m) ? '' : 'disabled'}>${m.got ? '받음' : '받기'}</button></div>`;
     const all = save.daily.list.every(m => m.n >= m.goal);
-    d.querySelector('.mbody')!.innerHTML = `<h3>오늘의 미션 <small>하나에 🥚카드 ${M.META.daily.cards}장 + 💰${M.META.daily.coins}</small></h3>${save.daily.list.map(m => row('daily', m)).join('')}
-      <div class="mis all"><span>오늘 미션 모두 끝내기 → 🃏 만능 카드 ${M.META.daily.allWild}장</span><button class="btn small" data-act="all" ${all && !save.daily.all ? '' : 'disabled'}>${save.daily.all ? '받음' : '받기'}</button></div>
-      <h3>이번 주 미션 <small>하나에 🥚${M.META.weekly.cards} + 🃏${M.META.weekly.wild} + 💰${M.META.weekly.coins}</small></h3>${save.weekly.list.map(m => row('weekly', m)).join('')}`;
+    d.querySelector('.mbody')!.innerHTML = `<h3>오늘의 미션 <small>하나에 💎${M.META.daily.gems} + 💰${M.META.daily.coins}</small></h3>${save.daily.list.map(m => row('daily', m)).join('')}
+      <div class="mis all"><span>오늘 미션 모두 끝내기 → 💎 ${M.META.daily.allGems}</span><button class="btn small" data-act="all" ${all && !save.daily.all ? '' : 'disabled'}>${save.daily.all ? '받음' : '받기'}</button></div>
+      <h3>이번 주 미션 <small>하나에 💎${M.META.weekly.gems} + 💰${M.META.weekly.coins}</small></h3>${save.weekly.list.map(m => row('weekly', m)).join('')}`;
     d.querySelector('.wal')!.innerHTML = wallet();
   };
   const d = mount('missions', `${head('미션')}<div class="panel mbody"></div>`, {
@@ -193,11 +200,11 @@ export function missionScreen(app: AppApi) {
   });
   M.refresh(save); persist(); draw();
 }
-const giftName = (g: M.Gift) => g.cards ? `🥚 카드 ${g.cards}장` : g.wild ? `🃏 만능 ${g.wild}장` : `💰 ${g.coins}`;
+const giftName = (g: M.Gift) => g.gems ? `💎 ${g.gems}` : g.wild ? `🃏 만능 ${g.wild}장` : `💰 ${g.coins}`;
 export function attendScreen(app: AppApi) {
   const draw = () => {
     const can = M.canAttend(save), at = save.attend.count % 7;
-    d.querySelector('.abody')!.innerHTML = `<p>매일 한 번! 7일마다 처음부터 다시 받아요. 3일 연속부터 카드 +1 (최대 +${M.META.streak.max})</p><div class="days">${M.META.attend.map((g, i) => `<div class="day${i < at || (!can && i === at - 1) ? ' got' : ''}${can && i === at ? ' today' : ''}"><b>${i + 1}일</b><span>${giftName(g)}</span></div>`).join('')}</div>
+    d.querySelector('.abody')!.innerHTML = `<p>매일 한 번! 7일마다 처음부터 다시 받아요. 3일 연속부터 💎+${M.META.streak.gems} (최대 +${M.META.streak.max * M.META.streak.gems})</p><div class="days">${M.META.attend.map((g, i) => `<div class="day${i < at || (!can && i === at - 1) ? ' got' : ''}${can && i === at ? ' today' : ''}"><b>${i + 1}일</b><span>${giftName(g)}</span></div>`).join('')}</div>
       <p>지금까지 ${save.attend.count}일 출석 · 연속 ${save.attend.streak}일</p><button class="btn big" data-act="go" ${can ? '' : 'disabled'}>${can ? '출석하기' : '내일 또 만나요!'}</button>`;
     d.querySelector('.wal')!.innerHTML = wallet();
   };
@@ -209,15 +216,46 @@ export function attendScreen(app: AppApi) {
 export function shopScreen(app: AppApi) {
   const draw = () => {
     const s = M.META.shop, wl = M.shopLeft(save), sl = M.scaleLeft(save);
-    d.querySelector('.sbox')!.innerHTML = `<div class="item"><span class="big">🃏</span><div><b>만능 카드</b><small>원하는 공룡의 공룡 알 카드 1장으로 바꿔 써요 · 오늘 ${wl}/${s.perDay}번 남음</small></div><button class="btn small" data-act="wild" ${wl > 0 && save.coins >= s.coins ? '' : 'disabled'}>💰 ${s.coins}</button></div>
-      <div class="item"><span class="big">💠</span><div><b>공룡 비늘 ${s.scale.n}개</b><small>무기·장비 강화와 황금 장비 재료 · 오늘 ${sl}/${s.scale.perDay}번 남음</small></div><button class="btn small" data-act="scale" ${sl > 0 && save.coins >= s.scale.coins ? '' : 'disabled'}>💰 ${s.scale.coins}</button></div>
-      <div class="item"><span class="big">📈</span><div><b>능력치 포인트</b><small>${M.upCap(save) ? `지금 지역에서 ${save.buys}/${M.upCap(save)}개 샀어요` : `${REGIONS[1].name}부터 살 수 있어요`}</small></div><button class="btn small" data-act="up" ${M.canBuyUp(save) ? '' : 'disabled'}>💰 ${M.upCost(save)}</button></div>
-      <p class="hint">💰 코인은 사냥을 하면 받아요. 높은 지역일수록 더 많이 받아요.</p>`;
+    d.querySelector('.sbox')!.innerHTML = `<div class="item"><span class="big">🥚</span><div><b>공룡 알 카드 1장</b><small>아직 없는 공룡 카드가 잘 나와요</small></div><button class="btn small" data-act="draw" data-v="1" ${M.canDraw(save, 1) ? '' : 'disabled'}>💎 ${M.META.draw.one}</button></div>
+      <div class="item"><span class="big">🎁</span><div><b>공룡 알 카드 11장</b><small>10장 값으로 1장 더!</small></div><button class="btn small" data-act="draw" data-v="11" ${M.canDraw(save, 11) ? '' : 'disabled'}>💎 ${M.META.draw.ten}</button></div>
+      <div class="item"><span class="big">🃏</span><div><b>만능 카드</b><small>원하는 공룡의 공룡 알 카드 1장으로 바꿔 써요 · 오늘 ${wl}/${s.perDay}번 남음</small></div><button class="btn small" data-act="wild" ${wl > 0 && save.gems >= s.gems ? '' : 'disabled'}>💎 ${s.gems}</button></div>
+      <div class="item"><span class="big">💠</span><div><b>공룡 비늘 ${s.scale.n}개</b><small>무기·장비·펫 강화 재료 · 오늘 ${sl}/${s.scale.perDay}번 남음</small></div><button class="btn small" data-act="scale" ${sl > 0 && save.coins >= s.scale.coins ? '' : 'disabled'}>💰 ${s.scale.coins}</button></div>
+      <p class="hint">💎 보석은 사냥 성공·새 테마·보스·미션·출석으로 받아요. 카드는 보석으로만 뽑을 수 있어요.<br>💰 코인은 능력치·별 올리기·스킬 바꾸기에 써요.</p>`;
     d.querySelector('.wal')!.innerHTML = wallet();
   };
   const d = mount('shop', `${head('상점')}<div class="panel sbox"></div>`, {
     back: () => app.go('menu'),
-    wild: () => { if (M.buyWild(save)) { persist(); sfx('pop'); } draw(); }, scale: () => { if (M.buyScale(save)) { persist(); sfx('pop'); } draw(); }, up: () => { if (M.buyUp(save)) { persist(); sfx('up'); } draw(); },
+    draw: v => { const g = M.drawCards(save, +v === 11 ? 11 : 1); if (g) { persist(); sfx('rare'); pop(`<b>카드 ${g.cards}장!</b><br>${giftHtml({ list: g.list, wild: g.wild })}`); } draw(); },
+    wild: () => { if (M.buyWild(save)) { persist(); sfx('pop'); } draw(); }, scale: () => { if (M.buyScale(save)) { persist(); sfx('pop'); } draw(); },
+  });
+  draw();
+}
+
+// ───────────────── 펫 ─────────────────
+export function petScreen(app: AppApi) {
+  let id = save.petOn[0] ?? Object.keys(save.pets)[0] ?? PETS[0].id, msg = '';
+  const d = mount('dexw pets', `${head(`펫 <small>${Object.keys(save.pets).length}/${PETS.length}</small>`)}<div class="petslots"></div><div class="slot"><div class="wpanel"></div></div>`, { back: () => app.go('menu') });
+  const host = d.querySelector<HTMLElement>('.wpanel')!, slots = d.querySelector<HTMLElement>('.petslots')!;
+  const draw = () => {
+    const open = M.petOpen(save), n = M.petSlots(save), on = M.activePets(save);
+    slots.innerHTML = !open ? `<p class="hint">🔒 ${themeName(0, PET_THEME)} 테마가 열리면 펫을 데리고 다닐 수 있어요 (맵 Lv.${PET_THEME * PER_THEME})</p>`
+      : [0, 1, 2].map(i => i < n ? (on[i] ? `<button class="pslot on" data-act="p" data-v="${on[i]}"><img src="${dinoThumb(petById(on[i])!.look)}" alt=""><small>${petById(on[i])!.name.replace('아기 ', '')}</small></button>` : '<div class="pslot"><i>빈 칸</i></div>')
+        : `<button class="pslot lock" data-act="buy" ${M.canBuyPetSlot(save) ? '' : 'disabled'}><i>🔒</i><small>💎${num(M.META.pet.slotGems)}</small></button>`).join('') + `<p class="hint">펫은 최대 ${M.META.pet.max}마리! 2·3번째 칸은 보석으로 열어요</p>`;
+    const w = petById(id)!, o = save.pets[id], G = GRADES[o?.grade ?? 0], isOn = on.includes(id), top = host.querySelector('.wgrid')?.scrollTop ?? 0;
+    host.innerHTML = `<div class="wdetail"><div class="wd-h"><img src="${dinoThumb(w.look)}" alt=""><div><h3>${w.name}${o?.lv ? ` +${o.lv}` : ''}</h3><p><span class="tag">${w.kind === 'buff' ? '💗 버프형' : '⚔️ 공격형'}</span>${o ? `<span class="grade" style="background:${G.css}">${G.name}</span>` : ''}</p><p>${w.desc}</p></div></div>
+        <p class="petinfo">${petInfo(w, o ?? { grade: 0, lv: 0, dup: 0 })}</p>
+        <p class="hint">${w.kind === 'buff' ? '노멀·매직은 능력치 1개, 레어부터 여러 능력치를 함께 올려요' : '레어부터 기술을 쓰고, 유니크부터는 기절도 시켜요'}</p>
+        <div class="row">${o ? `<button class="btn small" data-act="on" ${open && (isOn || on.length < n) ? '' : 'disabled'}>${isOn ? '내려놓기' : '데리고 가기'}</button>${o.lv >= CFG.maxWeaponLv ? '<span>최고 강화!</span>' : `<button class="btn small" data-act="dup" ${canUpPetDup(id) ? '' : 'disabled'}>중복으로 강화 (${o.dup}/${dupCost(o.lv)})</button><button class="btn small" data-act="mat" ${canUpPetMat(id) ? '' : 'disabled'}>재료로 강화</button>`}` : ''}<button class="btn small" data-act="craft" ${canCraftPet(w) ? '' : 'disabled'}>${o ? '하나 더 만들기' : '펫 만들기'}</button></div>
+        ${o && o.lv < CFG.maxWeaponLv ? `<div class="costs">강화: ${costHtml(petMatCost(w, o.lv))}</div>` : ''}<div class="costs">만들기: ${costHtml(w.recipe)}</div><p class="msg">${msg}</p></div>
+      <div class="wgrid">${PETS.map((x, i) => { const q = save.pets[x.id]; return `<button class="wcard${x.id === id ? ' on' : ''}${q ? '' : ' no'}" data-act="w" data-v="${x.id}" style="--g:${q ? GRADES[q.grade].css : '#b9a98a'}"><i class="no">${i + 1}</i><img src="${dinoThumb(x.look)}" alt=""><b>${x.name.replace('아기 ', '')}</b><small>${q ? `${GRADES[q.grade].name}${q.lv ? ` +${q.lv}` : ''}${on.includes(x.id) ? ' · 함께' : ''}` : canCraftPet(x) ? '만들 수 있어요!' : x.kind === 'buff' ? '버프형' : '공격형'}</small></button>`; }).join('')}</div>`;
+    host.querySelector('.wgrid')!.scrollTop = top; d.querySelector('.wal')!.innerHTML = wallet(); msg = '';
+  };
+  bind(d, {
+    w: v => { id = v; draw(); }, p: v => { id = v; draw(); },
+    on: () => { if (M.togglePet(save, id)) { persist(); sfx('pop'); app.bagChanged(); } draw(); },
+    buy: () => { if (M.buyPetSlot(save)) { persist(); sfx('level'); msg = '펫 칸이 하나 늘었어요!'; } draw(); },
+    dup: () => { if (upgradePet(id, 'dup')) { sfx('up'); msg = '강화 성공!'; app.bagChanged(); } draw(); }, mat: () => { if (upgradePet(id, 'mat')) { sfx('up'); msg = '강화 성공!'; app.bagChanged(); } draw(); },
+    craft: () => { const g = rollGrade(0.5), r = craftPet(id, g); if (r) { sfx('rare'); msg = `[${GRADES[g].name}] ${petById(id)!.name}를 만들었어요!${r === 'dup' ? ' 강화 재료로 모았어요.' : ''}`; if (r === 'new' && M.petOpen(save) && save.petOn.length < M.petSlots(save)) { M.togglePet(save, id); persist(); msg += ' 바로 데리고 가요!'; } app.bagChanged(); } draw(); },
   });
   draw();
 }
@@ -248,12 +286,14 @@ export function pauseScreen(app: AppApi) {
 }
 const STATS: [StatId, string, string, string][] = [['hp', '❤️', '최대 체력', '+22'], ['atk', '⚔️', '공격력', '+7%'], ['def', '🛡️', '방어력', '+2'], ['spd', '👟', '이동 속도', '+3%'], ['crit', '🎯', '크리티컬', '+2.5%']];
 function statsHtml() {
-  return `<p>헌터 레벨 <b>${save.level}</b> · 다음 레벨까지 경험치 ${xpNeed(save.level) - save.xp}</p><p class="pts">남은 포인트 <b>${save.points}</b> <small>레벨이 오르면 1개씩 받아요</small></p>${STATS.map(([s, ic, n, v]) => `<div class="stat"><span>${ic} ${n}</span><em>${save.stats[s]}단계</em><button class="btn small" data-act="stat" data-v="${s}" ${save.points > 0 && !(s === 'spd' && save.stats.spd >= 12) ? '' : 'disabled'}>${v}</button></div>`).join('')}
-    <div class="stat buy"><span>💰 코인으로 포인트 사기<br><small>${M.upCap(save) ? `${save.buys}/${M.upCap(save)}개 (지역이 열리면 한도가 늘어요)` : `${REGIONS[1].name}부터 살 수 있어요`}</small></span><em></em><button class="btn small" data-act="buy" ${M.canBuyUp(save) ? '' : 'disabled'}>💰${M.upCost(save)}</button></div>`;
+  const cap = M.statCap(save), full = save.buys >= cap, c = M.statCost(save);
+  return `<p>헌터 레벨 <b>${save.level}</b> ${save.level >= save.map.lv + LV_OVER ? `<small>(맵 레벨 +${LV_OVER}까지만 올라요. 맵을 더 올려요!)</small>` : `· 다음 레벨까지 경험치 ${xpNeed(save.level) - save.xp}`}</p>
+    <p class="pts">💰 코인으로 능력치를 올려요 <small>${save.buys}/${cap}단계 · ${full ? '지역 보스를 물리치면 한도가 늘어요' : `1단계 💰${num(c)}`}</small></p>
+    <p class="power">내 전투력 ${powerHtml(M.nextPlan(save))}</p>
+    ${STATS.map(([s, ic, n, v]) => `<div class="stat"><span>${ic} ${n} <small>${v}</small></span><em>${save.stats[s]}단계${M.statFull(save, s) ? ' (최고)' : ''}</em><button class="btn small" data-act="stat" data-v="${s}" ${M.canBuyStat(save, s) ? '' : 'disabled'}>💰${num(c)}</button></div>`).join('')}`;
 }
 const statActs = (again: () => void, changed: () => void): Acts => ({
-  stat: v => { if (save.points <= 0) return; const s = v as StatId; if (s === 'spd' && save.stats.spd >= 12) return; save.points--; save.stats[s]++; persist(); sfx('up'); changed(); again(); },
-  buy: () => { if (M.buyUp(save)) { persist(); sfx('up'); again(); } },
+  stat: v => { if (M.buyStat(save, v as StatId)) { persist(); sfx('up'); changed(); again(); } },
 });
 /** 능력치 찍기 (로비의 능력치 아이콘) */
 export function statScreen(app: AppApi) {
@@ -280,7 +320,7 @@ export function bagScreen(app: AppApi, _diet: Diet, startTab: 'weapon' | 'helmet
 export function resultScreen(app: AppApi, r: HuntResult, rw: M.HuntReward | null, coop = false) {
   const rare = r.weapons.some(w => w.grade >= 2), mats = MAT_IDS.filter(k => r.mats[k]);
   const mm = `${Math.floor(r.time / 60)}분 ${Math.floor(r.time % 60)}초`;
-  const extra = !rw ? '' : `<div class="rwd"><p><b>사냥 보상</b> ${giftHtml(rw.gift)}${rw.event ? ' <span class="ev">주말 카드 +1</span>' : ''}</p>
+  const extra = !rw ? '' : `<div class="rwd"><p><b>사냥 보상</b> ${giftHtml(rw.gift)}${rw.event ? ` <span class="ev">주말 💎+${rw.event}</span>` : ''}</p>
     ${rw.mapUp ? `<p class="up">맵 레벨 ${save.map.lv}!${rw.themeGift ? ` 새 테마가 열렸어요 → ${giftHtml(rw.themeGift)}` : ''}${M.bossReady(save) ? ' <b>??? 보스가 나타났어요!</b>' : ''}</p>` : ''}
     ${rw.bossGift ? `<p class="up"><b>지역 보스를 물리쳤어요!</b> ${giftHtml(rw.bossGift)} · 금화 +${rw.gold}${M.allClear(save) ? ' · 모든 지역 정복!' : ` · <b>${REGIONS[rw.region].name}</b>이 열렸어요!`}</p>` : ''}</div>`;
   const d = mount('result', `<div class="panel"><h1>사냥 성공!</h1><p class="who">${r.plan.bossName}${rare ? ' · 희귀 무기 획득!' : ''}</p>

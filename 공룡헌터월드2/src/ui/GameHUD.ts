@@ -63,7 +63,7 @@ export class GameHUD {
     const { def, own } = equipped(this.g.player.sp.diet), G = GRADES[own.grade], q = this.q;
     q.lv.textContent = `Lv.${save.level}`; q.xp.style.width = save.xp / xpNeed(save.level) * 100 + '%';
     (q.wimg as HTMLImageElement).src = weaponThumb(def.id); q.wname.textContent = def.name + (own.lv ? ` +${own.lv}` : ''); q.wname.style.color = G.css; q.wpow.textContent = `${G.name} · 공격력 ${ownPower(def)}`;
-    q.pt.hidden = !save.points; q.pt.textContent = String(save.points);
+    q.pt.hidden = true;
     if (q.unread) { const n = this.g.net?.c.unread ?? 0; q.unread.hidden = !n; q.unread.textContent = String(n); }
     q.goal.innerHTML = this.g.boss ? '보스를 사냥하세요!' : `${this.g.mapId === 'city' ? '적 물리치기' : '공룡 사냥'} <b>${Math.min(this.g.kills, CFG.huntGoal)}</b> / ${CFG.huntGoal}`; q.boss.hidden = !this.g.boss;
   }

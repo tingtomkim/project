@@ -17,3 +17,8 @@ export const ATTACKS: Record<AtkKind, { name: string; dur: number; hits: number[
   spin: { name: '회전 공격', dur: 0.75, hits: [0.22, 0.48, 0.74], mul: 0.75, kb: 8, arc: 7, reach: 1.15, cd: 3.2 },
 };
 export const xpNeed = (lv: number) => 40 + 30 * lv;
+/** 사냥 경험치: 헌터 레벨이 맵 레벨을 조금 뒤따라가도록 (tests/meta.ts) */
+export const xpKill = (lv: number) => 6 + Math.round(lv * 1.5);
+export const xpBoss = (lv: number) => 40 + lv * 8;
+/** 헌터 레벨은 (지금까지 오른 맵 레벨 + 5)까지만: 레벨 노가다 대신 공룡·무기·장비·펫을 키우게 한다 */
+export const LV_OVER = 5;

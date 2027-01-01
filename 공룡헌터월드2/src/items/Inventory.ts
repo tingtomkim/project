@@ -2,7 +2,9 @@ import { CFG } from '../config/gameConfig';
 import { persist, save } from '../save/SaveManager';
 import { weaponById, weaponPower, type WeaponDef } from '../weapons/WeaponData';
 import { speciesById } from '../characters/DinosaurData';
-import { starMul } from '../meta/Meta';
+import { activePets, starMul } from '../meta/Meta';
+import { cpOf, heroStats } from '../meta/Power';
+import { PET_HIT, petBuff, petById, type PetDef, type PetStat } from '../pets/PetData';
 import { MATS, type MatId } from './Item';
 import { gearById, gearStat, type GearDef, type Slot } from '../gear/GearData';
 
@@ -72,8 +74,34 @@ export function upgradeGear(id: string, how: 'dup' | 'mat') {
 /** 입은 장비의 방어력·체력 합 */
 export function gearBonus() { let def = 0, hp = 0; for (const s of ['helmet', 'armor'] as const) { const w = worn(s); if (w) { const v = gearStat(w.def, w.own); def += v.def; hp += v.hp; } } return { def, hp }; }
 
-/** 저장된 성장치를 반영한 플레이어 능력치 */
-export function playerStats(dinoId: string) {
-  const s = speciesById(dinoId), L = save.level - 1, st = save.stats, gb = gearBonus(), k = starMul(save, dinoId);
-  return { hp: Math.round((s.hp + L * 8 + st.hp * 22 + gb.hp) * k), atk: s.atk * (1 + L * 0.04 + st.atk * 0.07) * k, def: s.def + L * 0.4 + st.def * 2 + gb.def, spd: s.spd * (1 + Math.min(st.spd, 12) * 0.03), crit: Math.min(0.6, s.crit + st.crit * 0.025) };
+// ── 펫 ──
+export function addPet(id: string, grade: number): 'new' | 'grade' | 'dup' {
+  const o = save.pets[id]; let r: 'new' | 'grade' | 'dup';
+  if (!o) { save.pets[id] = { grade, lv: 0, dup: 0 }; r = 'new'; }
+  else if (grade > o.grade) { o.grade = grade; o.dup++; r = 'grade'; }
+  else { o.dup += 1 + grade; r = 'dup'; }
+  persist(); return r;
 }
+export const canCraftPet = (d: PetDef) => afford(d.recipe);
+export function craftPet(id: string, grade: number) { const d = petById(id); if (!d || !canCraftPet(d)) return null; pay(d.recipe); return addPet(id, grade); }
+export const petMatCost = (d: PetDef, lv: number): Cost => { const r: Cost = {}; for (const [m, n] of entries(d.recipe)) r[m] = Math.ceil(n * (0.5 + lv * 0.3)); r.scale = (r.scale ?? 0) + 2 + lv; return r; };
+export const canUpPetDup = (id: string) => { const o = save.pets[id]; return !!o && o.lv < CFG.maxWeaponLv && o.dup >= dupCost(o.lv); };
+export const canUpPetMat = (id: string) => { const o = save.pets[id], d = petById(id); return !!o && !!d && o.lv < CFG.maxWeaponLv && afford(petMatCost(d, o.lv)); };
+export function upgradePet(id: string, how: 'dup' | 'mat') {
+  if (how === 'dup' ? !canUpPetDup(id) : !canUpPetMat(id)) return false;
+  const o = save.pets[id]; if (how === 'dup') o.dup -= dupCost(o.lv); else pay(petMatCost(petById(id)!, o.lv));
+  o.lv++; persist(); return true;
+}
+/** 데리고 간 버프형 펫들의 보너스 합 (%) */
+export function petBonus() {
+  const r: Record<PetStat, number> = { hp: 0, atk: 0, def: 0, crit: 0, spd: 0 };
+  for (const id of activePets(save)) { const d = petById(id); if (d) for (const [k, v] of Object.entries(petBuff(d, save.pets[id]))) r[k as PetStat] += v as number; }
+  return r;
+}
+/** 공격형 펫들의 공격 기여 (전투력 계산용, 1.2초에 한 번 무는 것을 주인 공격의 절반 정도로 본다) */
+export const petAtkShare = () => activePets(save).reduce((t, id) => { const d = petById(id), o = save.pets[id]; return t + (d?.kind === 'atk' ? PET_HIT[o.grade] * (1 + o.lv * 0.1) * 0.5 : 0); }, 0);
+
+/** 저장된 성장치를 반영한 플레이어 능력치 */
+export const playerStats = (dinoId: string) => heroStats(speciesById(dinoId), save.level, save.stats, gearBonus(), starMul(save, dinoId), petBonus());
+/** 지금 공룡·무기·장비·펫으로 계산한 전투력 */
+export function combatPower(dinoId = save.dino) { const e = equipped(); return cpOf(playerStats(dinoId), weaponPower(e.def, e.own ?? { grade: 0, lv: 0 }), petAtkShare()); }

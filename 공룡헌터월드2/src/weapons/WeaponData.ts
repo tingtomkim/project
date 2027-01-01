@@ -2,11 +2,11 @@ import type { Diet } from '../characters/DinosaurData';
 import type { MatId } from '../items/Item';
 
 export const GRADES = [
-  { name: '일반', color: 0xffffff, css: '#fffdf2', mul: 1, size: 1 },
-  { name: '고급', color: 0x5fd35a, css: '#6fdc63', mul: 1.25, size: 1.06 },
-  { name: '희귀', color: 0x4aa3ff, css: '#6cb9ff', mul: 1.55, size: 1.12 },
-  { name: '영웅', color: 0xb76bff, css: '#cf9cff', mul: 1.95, size: 1.2 },
-  { name: '전설', color: 0xffc42e, css: '#ffc42e', mul: 2.5, size: 1.3 },
+  { name: '노멀', color: 0xffffff, css: '#fffdf2', mul: 1, size: 1 },
+  { name: '매직', color: 0x5fd35a, css: '#6fdc63', mul: 1.25, size: 1.06 },
+  { name: '레어', color: 0x4aa3ff, css: '#6cb9ff', mul: 1.55, size: 1.12 },
+  { name: '유니크', color: 0xb76bff, css: '#cf9cff', mul: 1.95, size: 1.2 },
+  { name: '레전드', color: 0xffc42e, css: '#ffc42e', mul: 2.5, size: 1.3 },
 ];
 export type PropKind = 'rock' | 'tree' | 'fruitTree' | 'grass' | 'flower' | 'pumpkin' | 'carrot' | 'mushroom' | 'cactus' | 'fossil' | 'corn' | 'burntTree' | 'fishPool' | 'bench' | 'hydrant' | 'vending' | 'car' | 'lamp' | 'crate' | 'trash';
 export type CritterKind = 'goat' | 'cow' | 'rabbit' | 'boar' | 'camel' | 'bird' | 'person' | 'dog' | 'cat' | 'chick';

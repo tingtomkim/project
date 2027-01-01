@@ -15,6 +15,7 @@ export const MAPS: MapInfo[] = [
   { id: 'grass', name: '바람 초원', desc: '꽃과 나무가 가득한 평화로운 들판. 처음이라면 여기부터!', stars: 1, lv: 1, species: ['trike', 'brachio', 'para', 'igua', 'veloci'], boss: 'trike', bossName: '거대 트리케라톱스', css: '#5aa845' },
   { id: 'desert', name: '모래 사막', desc: '모래바람이 부는 뜨거운 땅. 오아시스에서 쉬어 가요.', stars: 2, lv: 3, species: ['spino', 'giga', 'dilo', 'utah', 'pachy'], boss: 'spino', bossName: '거대 스피노사우루스', css: '#d99a3d' },
   { id: 'volcano', name: '불꽃 화산', desc: '용암이 흐르는 위험한 곳. 떨어지는 불돌을 조심해요!', stars: 3, lv: 6, species: ['trex', 'carno', 'allo', 'anky', 'stego'], boss: 'trex', bossName: '거대 티라노사우루스', css: '#d9482b' },
+  { id: 'ice', name: '얼음 빙하', desc: '눈보라가 몰아치는 하얀 얼음 땅. 얼음 호수에 빠지면 느려져요!', stars: 4, lv: 7, species: ['cryolo', 'yutyr', 'pachyrhino', 'edmonto', 'troodon'], boss: 'yutyr', bossName: '거대 유티라누스', css: '#7fc8ee' },
   { id: 'city', name: '도시 공원', desc: '63빌딩과 자유의 여신상이 보이는 도시! 군인·장갑차·탱크·헬기를 물리쳐요. 트램펄린, 달리는 자동차, 낙하산 보급 상자가 있어요!', stars: 4, lv: 7, species: ['soldier', 'soldier', 'soldier', 'apc', 'tank', 'heli', 'heli'], boss: 'megatank', bossName: '강철 대왕 전차', css: '#3f8ae0' },
 ];
 export const mapInfo = (id: MapId) => MAPS.find(m => m.id === id)!;
@@ -108,7 +109,7 @@ export abstract class GameMap {
   slowAt(p: THREE.Vector3) { for (const z of this.zones) if (z.type === 'water' && Math.hypot(p.x - z.x, p.z - z.z) < z.r) return 0.6; return 1; }
   /** 하늘에서 떨어지는 불돌 등: 예고 원 → 낙하 → 폭발 */
   meteor(x: number, z: number, r: number, delay: number, dmg: number) {
-    const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8), new THREE.MeshBasicMaterial({ color: this.info.id === 'volcano' ? 0xff6a1f : this.info.id === 'city' ? 0x3a3f45 : 0xd9b070 })); m.visible = false; this.g.scene.add(m);
+    const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8), new THREE.MeshBasicMaterial({ color: this.info.id === 'volcano' ? 0xff6a1f : this.info.id === 'city' ? 0x3a3f45 : this.info.id === 'ice' ? 0xbfe8ff : 0xd9b070 })); m.visible = false; this.g.scene.add(m);
     this.meteors.push({ m, x, z, r, t: delay, dmg, warned: false }); this.g.fx.warnCircle(x, z, r, delay);
   }
   private updateMeteors(dt: number) {

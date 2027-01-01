@@ -1,24 +1,28 @@
 import { SPECIES, speciesById } from '../characters/DinosaurData';
 import type { Mission, SaveData } from '../save/SaveManager';
-import { PER_REGION, PER_THEME, REGIONS, REGION_BOSS, THEMES, themeName } from './Themes';
+import { PER_REGION, PER_THEME, PET_THEME, REGIONS, REGION_BOSS, THEMES, themeName } from './Themes';
+import type { StatId } from '../save/SaveManager';
 
 type Rnd = () => number;
 /** 수집·보상 밸런스. tests/meta.ts 의 시뮬레이션으로 "하루 5판이면 약 6주(한두 달)에 50종"이 되도록 맞춘 값 */
 export const META = {
   merges: 4,                                   // 공룡 알 → 아기 → 유치원 → 성체 → 공룡 획득: 2장씩 4번 = 공룡 알 카드 16장
-  draw: { locked: 0.9 },                       // 아직 없는 공룡 카드가 나올 확률. 나머지는 가진 공룡의 별 재료
-  win: { cards: 1, coins: 40 }, play: { coins: 20, perKill: 2 }, weekend: 1,
-  theme: 2, boss: { cards: 6, wild: 4, coins: 500, gold: 12 } /* 금화는 GameScene 이 보스 승리 때 넣는다 */,
-  daily: { count: 5, cards: 1, coins: 30, allWild: 2 }, weekly: { cards: 3, wild: 1, coins: 150 },
-  attend: [{ cards: 2 }, { coins: 100 }, { wild: 1 }, { cards: 2 }, { coins: 150 }, { wild: 2 }, { cards: 4 }] as Gift[],
-  streak: { from: 3, max: 2 },
-  shop: { coins: 100, perDay: 2, scale: { coins: 120, perDay: 2, n: 10 } },
+  draw: { locked: 0.9, one: 10, ten: 100, tenN: 11 }, // 카드는 💎보석으로만 뽑는다: 1장 10개, 11장 100개
+  win: { gems: 10, coins: 40 }, play: { coins: 20, perKill: 2 }, weekend: 10,
+  theme: 20, boss: { gems: 100, coins: 500, gold: 12 } /* 금화는 GameScene 이 보스 승리 때 넣는다 */,
+  daily: { count: 5, gems: 10, coins: 30, allGems: 20 }, weekly: { gems: 40, coins: 150 },
+  attend: [{ gems: 20 }, { coins: 100 }, { gems: 15 }, { gems: 20 }, { coins: 150 }, { gems: 30 }, { gems: 40 }] as Gift[],
+  streak: { from: 3, max: 2, gems: 10 },
+  shop: { gems: 25, perDay: 2, scale: { coins: 120, perDay: 2, n: 10 } },
   recycle: 2,
-  up: [60, 90, 150, 240],                      // 코인 능력치 포인트 1개 값: 25개마다 비싸진다
+  // 능력치는 💰코인으로 산다: 1단계 값 = base + step × 지금까지 산 수. 지역마다 살 수 있는 한도가 늘어난다
+  stat: { base: 30, step: 3, cap: [30, 60, 90, 125, 160], max: { spd: 12, crit: 20 } as Partial<Record<StatId, number>> },
   reroll: 300, skillRegion: 1,
   star: [0, 0, 150, 300, 600, 1200], starMax: 5,
+  // 펫: 도시가 열리면 1칸, 2·3번째 칸은 보석으로 (하루 5판 기준 약 20일치 보석. tests/meta.ts 로 계산)
+  pet: { max: 3, slotGems: 3600 },
 };
-export interface Gift { cards?: number; wild?: number; coins?: number; list?: string[] }
+export interface Gift { cards?: number; wild?: number; coins?: number; gems?: number; list?: string[] }
 
 // ───────── 카드 머지 ─────────
 export const NEED = 2 ** META.merges; // 16
@@ -80,7 +84,13 @@ export const nextPlan = (p: SaveData) => planFor(p, topRegion(p), bossReady(p) ?
 export function give(p: SaveData, g: Gift, rnd: Rnd = Math.random): Gift {
   const list: string[] = []; let wild = g.wild ?? 0;
   for (let i = 0; i < (g.cards ?? 0); i++) { const id = draw(p, rnd); if (id) { addCard(p, id); list.push(id); } else wild++; }
-  p.wild += wild; p.coins += g.coins ?? 0; return { cards: list.length, wild, coins: g.coins ?? 0, list };
+  p.wild += wild; p.coins += g.coins ?? 0; p.gems += g.gems ?? 0; return { cards: list.length, wild, coins: g.coins ?? 0, gems: g.gems ?? 0, list };
+}
+/** 💎 보석으로 카드 뽑기: 1장 또는 11장 */
+export const drawCost = (n: number) => n >= META.draw.tenN ? META.draw.ten : META.draw.one * n;
+export const canDraw = (p: SaveData, n: number) => p.gems >= drawCost(n);
+export function drawCards(p: SaveData, n: 1 | 11, rnd: Rnd = Math.random): Gift | null {
+  if (!canDraw(p, n)) return null; p.gems -= drawCost(n); return give(p, { cards: n }, rnd);
 }
 export interface HuntSum { dino: string; kills: number; combo: number; specials: number; time: number; mats: number; drops: number; plan: HuntPlan }
 export interface HuntReward { gift: Gift; event: number; mapUp: boolean; themeGift: Gift | null; bossGift: Gift | null; region: number; gold: number }
@@ -88,17 +98,18 @@ export function finishHunt(p: SaveData, m: HuntSum, now = new Date(), rnd: Rnd =
   const day = now.getDay(), weekend = day === 0 || day === 6 ? META.weekend : 0, pl = m.plan;
   p.games++; const o = p.owned[m.dino]; if (o) o.hunts++;
   const out: HuntReward = { gift: {}, event: weekend, mapUp: false, themeGift: null, bossGift: null, region: 0, gold: 0 };
-  if (pl.regionBoss) { if (bossReady(p) && pl.region === topRegion(p)) { p.map.boss++; out.bossGift = give(p, META.boss, rnd); out.gold = META.boss.gold; out.region = Math.min(p.map.boss, REGIONS.length - 1); if (p.map.boss < REGIONS.length) p.region = p.map.boss; } }
-  else if (pl.climb && !bossReady(p)) { p.map.lv++; out.mapUp = true; if (p.map.lv % PER_THEME === 0) out.themeGift = give(p, { cards: META.theme }, rnd); }
-  out.gift = give(p, { cards: META.win.cards + weekend, coins: Math.round((META.play.coins + m.kills * META.play.perKill + META.win.coins) * REGIONS[pl.region].coin) }, rnd);
+  if (pl.regionBoss) { if (bossReady(p) && pl.region === topRegion(p)) { p.map.boss++; out.bossGift = give(p, { gems: META.boss.gems, coins: META.boss.coins }, rnd); out.gold = META.boss.gold; out.region = Math.min(p.map.boss, REGIONS.length - 1); if (p.map.boss < REGIONS.length) p.region = p.map.boss; } }
+  else if (pl.climb && !bossReady(p)) { p.map.lv++; out.mapUp = true; if (p.map.lv % PER_THEME === 0) out.themeGift = give(p, { gems: META.theme }, rnd); }
+  out.gift = give(p, { gems: META.win.gems + weekend, coins: Math.round((META.play.coins + m.kills * META.play.perKill + META.win.coins) * REGIONS[pl.region].coin) }, rnd);
   track(p, m); return out;
 }
 
-// ───────── 성장: 코인 능력치 포인트 · 스킬 바꾸기 ─────────
-export const upCap = (p: SaveData) => REGIONS[topRegion(p)].cap;
-export const upCost = (p: SaveData) => META.up[Math.min(META.up.length - 1, Math.floor(p.buys / 25))];
-export const canBuyUp = (p: SaveData) => p.buys < upCap(p) && p.coins >= upCost(p);
-export function buyUp(p: SaveData) { if (!canBuyUp(p)) return false; p.coins -= upCost(p); p.buys++; p.points++; return true; }
+// ───────── 성장: 코인 능력치 · 스킬 바꾸기 ─────────
+export const statCap = (p: SaveData) => META.stat.cap[Math.min(META.stat.cap.length - 1, p.map.boss)];
+export const statCost = (p: SaveData) => META.stat.base + META.stat.step * p.buys;
+export const statFull = (p: SaveData, s: StatId) => p.stats[s] >= (META.stat.max[s] ?? Infinity);
+export const canBuyStat = (p: SaveData, s: StatId) => p.buys < statCap(p) && !statFull(p, s) && p.coins >= statCost(p);
+export function buyStat(p: SaveData, s: StatId) { if (!canBuyStat(p, s)) return false; p.coins -= statCost(p); p.buys++; p.stats[s]++; return true; }
 export const canReroll = (p: SaveData) => topRegion(p) >= META.skillRegion;
 /** 이 공룡이 지금 쓰는 특수 능력의 주인 (바꾸지 않았으면 자기 자신) */
 export const skillOf = (p: SaveData, id: string) => { const k = p.owned[id]?.skill; return k && SPECIES.some(s => s.id === k) ? k : id; };
@@ -131,7 +142,7 @@ const seeded = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.ch
 const mk = (T: Record<string, Kind>, id: string, goal = T[id].goal): Mission => ({ id, goal, n: 0, got: false });
 /** 날짜가 바뀌면 미션을 새로 만든다. 못 받은 보상은 자동으로 넣어 준다 */
 export function refresh(p: SaveData, now = new Date()): Gift {
-  const day = dayKey(now), week = weekKey(now), g: Gift = { cards: 0, wild: 0, coins: 0 }, sum = (x: Gift | null) => { if (x) { g.cards! += x.cards ?? 0; g.wild! += x.wild ?? 0; g.coins! += x.coins ?? 0; } };
+  const day = dayKey(now), week = weekKey(now), g: Gift = { cards: 0, wild: 0, coins: 0, gems: 0 }, sum = (x: Gift | null) => { if (x) { g.cards! += x.cards ?? 0; g.wild! += x.wild ?? 0; g.coins! += x.coins ?? 0; g.gems! += x.gems ?? 0; } };
   if (day > p.daily.day) {
     for (const m of p.daily.list) sum(claimOf(p, 'daily', m)); sum(claimAll(p));
     const rnd = seeded(day), has = new Set(Object.keys(p.owned).map(i => speciesById(i).diet)), pool = Object.keys(D).filter(i => i !== 'win' && i !== 'play' && (i !== 'herb' && i !== 'carn' || has.has(i))).sort(), ids = ['win', 'play'];
@@ -151,23 +162,38 @@ export function track(p: SaveData, m: HuntSum) {
   for (const q of p.weekly.list) q.n = Math.min(q.goal, q.id === 'dinos' ? p.weekly.dinos.length : q.n + (W[q.id]?.add(m) ?? 0));
 }
 export const ready = (m: Mission) => !m.got && m.n >= m.goal;
-function claimOf(p: SaveData, kind: 'daily' | 'weekly', m: Mission): Gift | null { if (!ready(m)) return null; m.got = true; const c = META[kind]; return give(p, { cards: c.cards, coins: c.coins, wild: kind === 'weekly' ? META.weekly.wild : 0 }); }
+function claimOf(p: SaveData, kind: 'daily' | 'weekly', m: Mission): Gift | null { if (!ready(m)) return null; m.got = true; const c = META[kind]; return give(p, { gems: c.gems, coins: c.coins }); }
 export function claim(p: SaveData, kind: 'daily' | 'weekly', id: string) { const m = p[kind].list.find(q => q.id === id); return m ? claimOf(p, kind, m) : null; }
-export function claimAll(p: SaveData): Gift | null { if (p.daily.all || !p.daily.list.length || p.daily.list.some(m => m.n < m.goal)) return null; p.daily.all = true; return give(p, { wild: META.daily.allWild }); }
+export function claimAll(p: SaveData): Gift | null { if (p.daily.all || !p.daily.list.length || p.daily.list.some(m => m.n < m.goal)) return null; p.daily.all = true; return give(p, { gems: META.daily.allGems }); }
 export const missionBadge = (p: SaveData) => p.daily.list.filter(ready).length + p.weekly.list.filter(ready).length + (!p.daily.all && p.daily.list.length > 0 && p.daily.list.every(m => m.n >= m.goal) ? 1 : 0);
 export const canAttend = (p: SaveData, now = new Date()) => dayKey(now) > p.attend.day;
 export const streakBonus = (n: number) => Math.max(0, Math.min(META.streak.max, n - META.streak.from + 1));
 export function attend(p: SaveData, now = new Date()): Gift | null {
   if (!canAttend(p, now)) return null; const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1); p.attend.streak = p.attend.day === dayKey(y) ? p.attend.streak + 1 : 1;
-  const g = { ...META.attend[p.attend.count % 7] }; p.attend.count++; p.attend.day = dayKey(now); g.cards = (g.cards ?? 0) + streakBonus(p.attend.streak); return give(p, g);
+  const g = { ...META.attend[p.attend.count % 7] }; p.attend.count++; p.attend.day = dayKey(now); g.gems = (g.gems ?? 0) + streakBonus(p.attend.streak) * META.streak.gems; return give(p, g);
 }
 const shopDay = (p: SaveData, now: Date) => { const d = dayKey(now); if (p.shop.day !== d) p.shop = { day: d, n: 0, scale: 0 }; };
 export const shopLeft = (p: SaveData, now = new Date()) => META.shop.perDay - (p.shop.day === dayKey(now) ? p.shop.n : 0);
 export const scaleLeft = (p: SaveData, now = new Date()) => META.shop.scale.perDay - (p.shop.day === dayKey(now) ? p.shop.scale : 0);
-export function buyWild(p: SaveData, now = new Date()) { if (dayKey(now) < p.shop.day || shopLeft(p, now) <= 0 || p.coins < META.shop.coins) return false; shopDay(p, now); p.shop.n++; p.coins -= META.shop.coins; p.wild++; return true; }
+export function buyWild(p: SaveData, now = new Date()) { if (dayKey(now) < p.shop.day || shopLeft(p, now) <= 0 || p.gems < META.shop.gems) return false; shopDay(p, now); p.shop.n++; p.gems -= META.shop.gems; p.wild++; return true; }
 export function buyScale(p: SaveData, now = new Date()) { const c = META.shop.scale; if (dayKey(now) < p.shop.day || scaleLeft(p, now) <= 0 || p.coins < c.coins) return false; shopDay(p, now); p.shop.scale++; p.coins -= c.coins; p.mats.scale = (p.mats.scale ?? 0) + c.n; return true; }
 /** 친구와 함께하기: 고른 지형의 첫 테마를 지금 맵 레벨로 (맵 레벨은 오르지 않는다) */
 export function mapPlan(p: SaveData, map: import('../save/SaveManager').MapId): HuntPlan {
   const r = topRegion(p), t = Math.max(0, THEMES.findIndex(x => x.map === map)), pl = planFor(p, r, t);
   return { ...pl, climb: false, lv: Math.max(1, Math.min(p.map.lv + 1, (r + 1) * PER_REGION)) };
 }
+
+// ───────── 펫 칸 ─────────
+/** 도시 테마가 열리면 펫을 쓸 수 있다 */
+export const petOpen = (p: SaveData) => p.map.boss > 0 || p.map.lv >= PET_THEME * PER_THEME;
+export const petSlots = (p: SaveData) => petOpen(p) ? Math.min(META.pet.max, 1 + p.petBuy) : 0;
+export const canBuyPetSlot = (p: SaveData) => petOpen(p) && petSlots(p) < META.pet.max && p.gems >= META.pet.slotGems;
+export function buyPetSlot(p: SaveData) { if (!canBuyPetSlot(p)) return false; p.gems -= META.pet.slotGems; p.petBuy++; return true; }
+/** 펫 데리고 가기/내려놓기. 칸이 모자라면 false */
+export function togglePet(p: SaveData, id: string) {
+  if (!p.pets[id]) return false; const i = p.petOn.indexOf(id);
+  if (i >= 0) { p.petOn.splice(i, 1); return true; }
+  if (p.petOn.length >= petSlots(p)) return false; p.petOn.push(id); return true;
+}
+/** 데리고 갈 수 있는 펫만 (칸이 줄었으면 뒤에서부터 뺀다) */
+export const activePets = (p: SaveData) => p.petOn.filter(id => p.pets[id]).slice(0, petSlots(p));

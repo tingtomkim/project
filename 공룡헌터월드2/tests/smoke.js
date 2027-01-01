@@ -7,7 +7,8 @@ import * as Inv from '/src/items/Inventory.ts';
 import { resetSave } from '/src/save/SaveManager.ts';
 import { GEAR, gearById } from '/src/gear/GearData.ts';
 import { rollGear } from '/src/items/DropSystem.ts';
-import { mapPlan } from '/src/meta/Meta.ts';
+import { mapPlan, petSlots, buyPetSlot, togglePet, drawCards, buyStat } from '/src/meta/Meta.ts';
+import { PETS } from '/src/pets/PetData.ts';
 
 export function run() {
   const D = window.__dh, res = [], ok = (n, c, info = '') => res.push(`${c ? 'PASS' : 'FAIL'} ${n} ${info}`);
@@ -58,7 +59,7 @@ export function run() {
     for (const w of WEAPONS) Inv.addWeapon(w.id, 4); start('trex'); for (const w of WEAPONS.filter(w => w.diet === 'carn' && !w.gold)) { Inv.equip(w.id); g.player.refreshWeapon(); D.step(2); } start('trike'); for (const w of WEAPONS.filter(w => w.diet === 'herb' && !w.gold)) { Inv.equip(w.id); g.player.refreshWeapon(); D.step(2); } ok('무기 25종 장착 (어느 공룡이나)', g.player.model.weapon && D.save.weapon === WEAPONS.filter(w => w.diet === 'herb' && !w.gold).pop().id);
     const p0 = Inv.ownPower(WEAPONS[0]); Inv.addWeapon('meat', 0); ok('중복 무기로 강화', Inv.upgrade('meat', 'dup') && Inv.ownPower(WEAPONS[0]) > p0); Object.assign(D.save.mats, { meat: 99, scale: 99 }); ok('재료 강화', Inv.upgrade('meat', 'mat')); ok('제작', Inv.craft('meat', 0) === 'dup' && D.save.mats.meat < 99); D.save.mats.meat = 0; ok('재료 부족 시 제작 불가', Inv.craft('meat', 0) === null);
   });
-  guard('화면', () => { for (const k of ['menu', 'select', 'maps', 'dexDino', 'dexWeapon', 'dexGear', 'missions', 'attend', 'shop', 'stats', 'settings']) { D.app.go(k); } D.app.go('maps'); ok('지도: 테마 10 + ??? 보스', document.querySelectorAll('.tcard').length === 11); D.app.go('menu'); });
+  guard('화면', () => { for (const k of ['menu', 'select', 'maps', 'dexDino', 'dexWeapon', 'dexGear', 'missions', 'attend', 'shop', 'stats', 'pets', 'settings']) { D.app.go(k); } D.app.go('maps'); ok('지도: 테마 10 + ??? 보스', document.querySelectorAll('.tcard').length === 11); D.app.go('menu'); });
   guard('투구·갑옷', () => {
     resetSave(); const n = { helmet: GEAR.filter(x => x.slot === 'helmet').length, armor: GEAR.filter(x => x.slot === 'armor').length };
     ok('장비 25종 (투구 12 · 갑옷 12 · 황금 갑옷)', n.helmet === 12 && n.armor === 13 && GEAR.length === 25 && WEAPONS.length === 25, JSON.stringify(n));
@@ -70,7 +71,25 @@ export function run() {
     ok('금화 없으면 황금 갑옷 못 만듦', !Inv.craftGear('aGold', 4)); Object.assign(D.save.mats, { gold: 999, scale: 999, bone: 99, hide: 99, branch: 99 });
     ok('황금 갑옷·무기 제작', Inv.craftGear('aGold', 4) && Inv.craft('gold', 4));
   });
-  const maps = [['grass', 'trike'], ['desert', 'spino'], ['volcano', 'trex'], ['city', 'megatank']];
+  guard('펫 · 보석 · 코인 능력치', () => {
+    resetSave(); ok('펫 10종 (버프형 5 · 공격형 5)', PETS.length === 10 && PETS.filter(p => p.kind === 'buff').length === 5);
+    ok('도시 전에는 펫 칸 0', petSlots(D.save) === 0); D.save.map.lv = 25; ok('도시가 열리면 1칸', petSlots(D.save) === 1);
+    D.save.gems = 99999; ok('보석으로 2칸 더', buyPetSlot(D.save) && buyPetSlot(D.save) && petSlots(D.save) === 3);
+    const g0 = D.save.gems, r = drawCards(D.save, 11); ok('보석 100개로 카드 11장', r && r.cards + r.wild === 11 && D.save.gems === g0 - 100);
+    D.save.coins = 0; ok('코인 없으면 능력치 못 삼', !buyStat(D.save, 'atk')); D.save.coins = 5000; const a0 = Inv.playerStats('trex').atk; ok('코인으로 공격력', buyStat(D.save, 'atk') && Inv.playerStats('trex').atk > a0);
+    Object.assign(D.save.mats, { meat: 99, bone: 99, scale: 99, leaf: 99, hide: 99, metal: 99 });
+    ok('펫 제작', Inv.craftPet('pTrex', 2) === 'new' && Inv.craftPet('pGiga', 3) === 'new' && Inv.craftPet('pTrike', 4) === 'new');
+    const c0 = Inv.combatPower(); togglePet(D.save, 'pTrex'); togglePet(D.save, 'pGiga'); togglePet(D.save, 'pTrike');
+    ok('펫 3마리 데리고 가기 · 전투력 상승', D.save.petOn.length === 3 && Inv.combatPower() > c0, c0 + '->' + Inv.combatPower());
+    ok('레어 버프 펫은 여러 능력치', Inv.petBonus().atk > 0 && Inv.petBonus().crit > 0);
+    start('trex', 'grass'); ok('사냥터에 펫 3마리', g.pets.length === 3);
+    const h = g.pets[0].model.height ?? 1, ph = g.player.model.height ?? 2; ok('펫은 아주 작은 아기 모양', h < ph * 0.5, h.toFixed(2) + '/' + ph.toFixed(2));
+    let hp0 = 0; for (const m of g.monsters) hp0 += m.hp; g.player.hp = g.player.maxHp = 1e6;
+    const m0 = g.monsters[0]; if (m0) { g.player.pos.set(m0.pos.x + 2, 0, m0.pos.z); } step(8);
+    let hp1 = 0; for (const m of g.monsters) hp1 += m.hp; ok('공격형 펫이 적을 공격', hp1 < hp0 || g.kills > 0, hp0 + '->' + hp1);
+    const far = g.pets[0]; g.player.pos.set(20, 0, 20); step(4); ok('펫이 주인을 따라옴', Math.hypot(far.pos.x - 20, far.pos.z - 20) < 6);
+  });
+  const maps = [['grass', 'trike'], ['desert', 'spino'], ['volcano', 'trex'], ['city', 'megatank'], ['ice', 'yutyr']];
   for (const [map, boss] of maps) guard(`맵 ${map}`, () => {
     resetSave(); start('allo', map); const sp = new Set(g.monsters.map(m => m.sp.id)); ok(`${map} 전용 공룡`, [...sp].every(x => g.plan.species.includes(x)), [...sp].join()); step(40); ok(`${map} 40초 생존 진행`, g.state === 'play');
     g.player.hp = g.player.maxHp = 1e5; for (let i = 0; i < 400 && !g.boss; i++) { const m = g.monsters.find(x => x.hp > 0); if (m) { m.hurt(1e5, g.player.pos, 5, 0); } step(0.5); } ok(`${map} 8마리 사냥 후 보스`, g.boss && g.boss.sp.id === boss, `처치 ${g.kills}`);
@@ -80,7 +99,7 @@ export function run() {
     if (map === 'city') { const p = g.map.pads[0]; g.player.pos.set(p.x, 0, p.z); let my = 0; for (let i = 0; i < 90; i++) { D.step(1); my = Math.max(my, g.player.pos.y); } ok('트램펄린 점프', my > 3, my.toFixed(1)); g.map.nextCrate = 0; D.step(2); const n = g.map.props.length; step(6); ok('낙하산 보급 상자', g.map.props.length > n && g.map.props.at(-1).kind === 'crate'); }
     if (map === 'desert') { const c = g.map.props.find(p => p.kind === 'cactus' && p.alive); g.player.hp = 150; g.player.pos.set(c.x + 0.5, 0, c.z); step(0.2); ok('선인장 피해', g.player.hp < 150); }
     const b = g.boss; b.hurt(1e7, g.player.pos, 5, 0); ok(`${map} 보스 기절`, g.state === 'won' && b.state === 'down'); for (let i = 0; i < 600 && D.game; i++) D.step(1); ok(`${map} 결과 화면`, !D.game && !!document.querySelector('.result') && D.save.clears[map] === 1 && D.save.level >= lv0);
-    const s = JSON.parse(localStorage.getItem('dino-hunter-world2-v1')); ok(`${map} 저장`, s.clears[map] === 1 && s.bosses[boss] === 1 && Object.keys(s.weapons).length >= 2);
+    const s = JSON.parse(localStorage.getItem('dino-hunter-world2-v1')); ok(`${map} 저장`, s.clears[map] === 1 && s.bosses[boss] === 1 && Object.keys(s.weapons).length >= 2, JSON.stringify({ c: s.clears[map], b: s.bosses[boss], w: Object.keys(s.weapons).length }));
   });
   D.app.go('menu');
   return res.filter(x => x.startsWith('FAIL')).join('\n') + `\n통과 ${res.filter(x => x.startsWith('PASS')).length} / ${res.length}\n` + res.filter(x => x.startsWith('PASS') && !x.includes('특수')).slice(-30).join('\n');

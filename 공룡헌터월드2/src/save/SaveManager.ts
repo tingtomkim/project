@@ -2,9 +2,10 @@ import { SPECIES } from '../characters/DinosaurData';
 import type { MatId } from '../items/Item';
 import { GRADES, START_WEAPON, WEAPONS, type OwnedWeapon } from '../weapons/WeaponData';
 import { GEAR, type OwnedGear, type Slot } from '../gear/GearData';
+import { PETS, type OwnedPet } from '../pets/PetData';
 
 export type StatId = 'hp' | 'atk' | 'def' | 'spd' | 'crit';
-export type MapId = 'grass' | 'desert' | 'volcano' | 'city';
+export type MapId = 'grass' | 'desert' | 'volcano' | 'city' | 'ice';
 export interface Owned { star: number; skill?: string; hunts: number }
 export interface Mission { id: string; goal: number; n: number; got: boolean }
 export interface SaveData {
@@ -18,6 +19,8 @@ export interface SaveData {
   map: { lv: number; boss: number }; region: number; games: number; buys: number;
   daily: { day: string; list: Mission[]; all: boolean }; weekly: { week: string; list: Mission[]; dinos: string[] };
   attend: { day: string; count: number; streak: number }; shop: { day: string; n: number; scale: number };
+  // ── 보석(카드 뽑기) · 펫 ──
+  gems: number; pets: Record<string, OwnedPet>; petOn: string[]; petBuy: number;
 }
 const KEY = 'dino-hunter-world2-v1';
 export const START_DINO = 'trex';
@@ -25,10 +28,11 @@ const coarse = matchMedia('(pointer:coarse)').matches;
 const fresh = (): SaveData => ({
   level: 1, xp: 0, points: 0, stats: { hp: 0, atk: 0, def: 0, spd: 0, crit: 0 },
   weapons: { [START_WEAPON]: { grade: 0, lv: 0, dup: 0 } }, weapon: START_WEAPON, mats: {}, gear: {}, wear: { helmet: '', armor: '' }, name: '',
-  hunted: {}, bosses: {}, clears: { grass: 0, desert: 0, volcano: 0, city: 0 }, best: 0, dino: START_DINO,
+  hunted: {}, bosses: {}, clears: { grass: 0, desert: 0, volcano: 0, city: 0, ice: 0 }, best: 0, dino: START_DINO,
   set: { bgm: 0.5, sfx: 0.8, shake: true, quality: coarse ? 'low' : 'high' },
   coins: 0, wild: 0, cards: {}, owned: { [START_DINO]: { star: 0, hunts: 0 } }, map: { lv: 0, boss: 0 }, region: 0, games: 0, buys: 0,
   daily: { day: '', list: [], all: false }, weekly: { week: '', list: [], dinos: [] }, attend: { day: '', count: 0, streak: 0 }, shop: { day: '', n: 0, scale: 0 },
+  gems: 0, pets: {}, petOn: [], petBuy: 0,
 });
 function load(): SaveData {
   const f = fresh();
@@ -42,10 +46,12 @@ function load(): SaveData {
     if (!s.weapons[s.weapon]) { s.weapon = START_WEAPON; s.weapons[START_WEAPON] ??= { grade: 0, lv: 0, dup: 0 }; }
     for (const k of Object.keys(s.owned)) if (!SPECIES.some(x => x.id === k)) delete s.owned[k];
     for (const k of Object.keys(s.cards)) { const c = s.cards[k]; if (!SPECIES.some(x => x.id === k) || !Array.isArray(c)) delete s.cards[k]; else s.cards[k] = [0, 1, 2, 3, 4, 5].map(i => Math.max(0, Math.floor(+c[i] || 0))); }
-    for (const n of ['coins', 'wild', 'games', 'buys'] as const) s[n] = Math.max(0, Math.floor(+s[n] || 0));
+    for (const n of ['coins', 'wild', 'games', 'buys', 'gems', 'petBuy'] as const) s[n] = Math.max(0, Math.floor(+s[n] || 0));
     if (!s.owned[s.dino]) s.dino = Object.keys(s.owned)[0] ?? f.dino;
     for (const k of Object.keys(s.gear)) if (!GEAR.some(g => g.id === k) || !GRADES[s.gear[k]?.grade]) delete s.gear[k];
     for (const k of ['helmet', 'armor'] as const) if (s.wear[k] && !s.gear[s.wear[k]]) s.wear[k] = '';
+    s.pets = { ...r.pets }; for (const k of Object.keys(s.pets)) if (!PETS.some(x => x.id === k) || !GRADES[s.pets[k]?.grade]) delete s.pets[k];
+    s.petOn = Array.isArray(r.petOn) ? [...new Set(r.petOn as string[])].filter(k => s.pets[k]).slice(0, 3) : []; s.petBuy = Math.min(2, s.petBuy);
     s.name = String(s.name ?? '').slice(0, 10);
     return s;
   } catch { return f; }
