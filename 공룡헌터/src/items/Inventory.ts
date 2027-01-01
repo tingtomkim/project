@@ -1,3 +1,4 @@
+import { WORLD1 } from '../config/edition';
 import { CFG } from '../config/gameConfig';
 import { persist, save } from '../save/SaveManager';
 import { weaponById, weaponPower, type WeaponDef } from '../weapons/WeaponData';
@@ -124,7 +125,10 @@ export function equipBonus() {
 export const activeSets = () => setBonus(save.weapon, worn('helmet')?.def.id ?? '', worn('armor')?.def.id ?? '');
 export function playerStats(dinoId: string) {
   const a = petBonus(), b = equipBonus();
-  return heroStats(speciesById(dinoId), save.level, save.stats, gearBonus(), starMul(save, dinoId), { hp: a.hp + b.hp, atk: a.atk + b.atk, def: a.def + b.def, crit: a.crit + b.crit, spd: a.spd + b.spd });
+  const r = heroStats(speciesById(dinoId), save.level, save.stats, gearBonus(), starMul(save, dinoId), { hp: a.hp + b.hp, atk: a.atk + b.atk, def: a.def + b.def, crit: a.crit + b.crit, spd: a.spd + b.spd });
+  /** 공룡 헌터 월드 1: 잘 안 죽도록 체력 10000 고정 */
+  if (WORLD1) r.hp = 10000;
+  return r;
 }
 /** 지금 공룡·무기·장비·펫으로 계산한 전투력 */
 export function combatPower(dinoId = save.dino) { const e = equipped(); return cpOf(playerStats(dinoId), weaponPower(e.def, e.own ?? { grade: 0, lv: 0 }), petAtkShare()); }

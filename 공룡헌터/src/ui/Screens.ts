@@ -16,7 +16,7 @@ import type { HuntResult } from '../scenes/GameScene';
 import * as M from '../meta/Meta';
 import { dinoTier, ELEMENTS, EVO, LV_MUL, LV_NOTE, MAX_SKILL_LV, RARITIES, UNLOCK, evolveCost, rarCol, skillMul, upgradeCost, type Cost, type SkillDef } from '../skills/SkillData';
 import * as SK from '../skills/SkillManager';
-import { TITLE } from '../config/edition';
+import { TITLE, WORLD1 } from '../config/edition';
 import { PER_REGION, PER_THEME, PET_THEME, REGIONS, REGION_BOSS, THEMES, themeName } from '../meta/Themes';
 
 export type Go = 'menu' | 'select' | 'maps' | 'dexDino' | 'dexWeapon' | 'dexGear' | 'settings' | 'friends' | 'missions' | 'attend' | 'shop' | 'stats' | 'pets' | 'skills';
@@ -101,7 +101,7 @@ export function dinoScreen(app: AppApi, dex: boolean) {
   const card = (s: Species) => { const o = save.owned[s.id], mg = dex && M.canMergeAny(save, s.id); return `<button class="card ${s.diet}${s.id === id ? ' on' : ''}${o ? '' : ' locked'}${mg ? ' mg' : ''}" data-act="pick" data-v="${s.id}" style="--g:${rarCol(dinoTier(s.id))}"><img src="${dinoThumb(s.id)}" alt=""><b>${s.name}</b><small>${o ? stars(o.star) || `<span class="tag ${s.diet}">${DIET_NAME[s.diet]}</span>` : `🥚 ${M.valueOf(save, s.id)}/${M.NEED}`}</small>${mg ? '<em class="mgb">머지!</em>' : ''}</button>`; };
   const title = () => dex ? `공룡 도감 <small>${Object.keys(save.owned).length}/${SPECIES.length}</small>` : '공룡 선택';
   const d = mount('select', `${head(title())}<div class="sbody"><aside class="detail">${dinoDetail(speciesById(id), dex)}</aside><div class="pane"><div class="tabs">${([['all', '모두'], ['carn', '육식'], ['herb', '초식'], ['sky', '하늘'], ['sea', '바다']] as const).map(([v, n]) => `<button data-act="filter" data-v="${v}" class="${v === f ? 'on' : ''}">${n}</button>`).join('')}${dex ? `<button class="mall" data-act="mergeAll" ${M.mergeables(save).length ? '' : 'disabled'}>✨ 모두 머지</button>` : ''}</div>${dex ? `<div class="buywild">${drawBar()}</div>` : ''}<div class="cards">${list().map(card).join('')}</div></div></div>`, {
-    back: () => app.go('menu'), demo: () => app.demo(), ok: () => { save.dino = id; persist(); app.play(M.nextPlan(save)); }, shop: () => app.go('shop'),
+    back: () => app.go('menu'), demo: () => app.demo(), ok: () => { save.dino = id; persist(); app.play(WORLD1 ? M.planFor(save, 0, 0) : M.nextPlan(save)); }, shop: () => app.go('shop'),
     draw: v => { const g = M.drawCards(save, +v === 11 ? 11 : 1); if (g) { persist(); sfx('rare'); pop(`<b>카드 ${g.cards}장!</b><br>${giftHtml({ list: g.list, wild: g.wild })}`); } redraw(true); },
     gear: () => bagScreen(app, speciesById(save.dino).diet, 'helmet', () => app.go('select')),
     filter: (v, e) => { f = v as typeof f; d.querySelectorAll('.tabs button[data-act=filter]').forEach(x => x.classList.toggle('on', x === e)); redraw(false); },
