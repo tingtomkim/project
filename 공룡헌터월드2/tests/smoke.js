@@ -37,7 +37,7 @@ export function run() {
     ok('궁극기 게이지가 참', g.player.ult > 0, g.player.ult);
     g.player.st.crit = 1; g.monsters.length = 0; const m = dummy(); g.input.press('slash'); g.input.release('slash'); step(0.5); ok('크리티컬', 1e5 - m.hp > last.slash.dmg * 1.5, 1e5 - m.hp);
     // 스킬 레벨이 오르면 더 세다
-    g.player.st.crit = 0; D.save.skills.trex_1 = { lv: 10 }; g.player.refreshSkills(); g.monsters.length = 0; const m2 = dummy(); g.input.press('slash'); g.input.release('slash'); step(0.6); ok('스킬 Lv.10 = 피해 약 2.5배', 1e5 - m2.hp > last.slash.dmg * 2, 1e5 - m2.hp);
+    g.player.st.crit = 0; D.save.skills.trex_1 = { lv: 10 }; g.player.refreshSkills(); g.monsters.length = 0; const m2 = dummy(); g.input.press('slash'); g.input.release('slash'); step(1.4); ok('스킬 Lv.10 = 피해 약 2.5배', 1e5 - m2.hp > last.slash.dmg * 2, 1e5 - m2.hp);
     delete D.save.skills.trex_1; g.player.refreshSkills();
     // 궁극기: 게이지 100% → 컷인 · 슬로 모션 · 주변 모두 타격
     g.monsters.length = 0; const around = [0, 1, 2, 3].map(i => { const q = dummy(); q.pos.set(g.player.pos.x + Math.sin(i * 1.57) * 3, 0, g.player.pos.z + Math.cos(i * 1.57) * 3); return q; });
@@ -47,7 +47,7 @@ export function run() {
     ok('HUD 스킬 버튼 4개 (공격·스플래시·특수·궁극기)', document.querySelectorAll('.h-skills .sk').length === 4 && !!document.querySelector('.sk-ult') && !!document.querySelector('.sk-spin') && document.querySelector('.sk-slash .nm').textContent === '공격');
     ok('HUD에 점수·가방·무기 표시 없음', !document.querySelector('.h-score') && !document.querySelector('[data-a=bag]') && !document.querySelector('.h-weapon'));
   });
-  guard('이동', () => { start('veloci'); clear(); g.input.keys.add('KeyD'); step(1); const walk = g.player.pos.x; g.player.pos.set(0, 0, 6); g.input.keys.add('ShiftLeft'); step(1); ok('이동/달리기', walk > 4 && g.player.pos.x > walk * 1.2, `${walk.toFixed(1)} ${g.player.pos.x.toFixed(1)}`); g.input.keys.clear(); });
+  guard('이동', () => { start('veloci'); clear(); g.input.keys.add('KeyD'); step(1); const walk = g.player.pos.x; g.player.pos.set(0, 0, 6); g.input.keys.add('ShiftLeft'); step(1); ok('이동/달리기 (처음엔 느림)', walk > 2.5 && g.player.pos.x > walk * 1.2, `${walk.toFixed(1)} ${g.player.pos.x.toFixed(1)}`); g.input.keys.clear(); });
 
   for (const s of SPECIES) guard(`특수 ${s.name}`, () => {
     start(s.id); clear(); const m = dummy(2.8); g.input.press('special'); let seen = false, maxY = 0; for (let i = 0; i < 180; i++) { D.step(1); seen ||= g.player.action === SK_OF(s.id)[1].animationType; maxY = Math.max(maxY, g.player.pos.y); }
@@ -137,9 +137,10 @@ export function run() {
     D.save.owned[dino].lv = 1; D.app.play(mapPlan(D.save, 'grass')); g = D.game; clear(); g.player.hp = g.player.maxHp = 1e5;
     g.input.press('special'); g.player.ult = 100; g.input.press('ult'); D.step(3); ok('공룡 Lv.1: 특수·궁극기 잠김', g.specials === 0, String(g.player.skill));
     ok('HUD 잠금 표시 (자물쇠 + 조건)', document.querySelectorAll('.sk.locked').length === 3 && document.querySelector('.sk-special').textContent.includes('Lv.5') && document.querySelector('.sk-spin').textContent.includes('Lv.10'));
-    const v1 = g.player.st.spd; D.save.level = 60; g.player.refreshStats(); ok('레벨이 오르면 이동·공격 속도 성장', g.player.st.spd > v1 * 1.2 && g.player.st.aspd > 0.99, v1.toFixed(2) + '->' + g.player.st.spd.toFixed(2));
+    const v1 = g.player.st.spd, a1 = g.player.st.aspd; D.save.coins = 1e6; for (let i = 0; i < 10; i++) buyStat(D.save, dino, 'spd'); for (let i = 0; i < 20; i++) buyStat(D.save, dino, 'aspd'); g.player.refreshStats();
+    ok('처음엔 느리고, 이동 10·공속 20단계면 예전 처음 속도', a1 < 0.5 && Math.abs(g.player.st.spd - v1 / 0.7) < 0.05 && Math.abs(g.player.st.aspd - 0.75) < 0.01, `${v1.toFixed(2)}->${g.player.st.spd.toFixed(2)} / ${a1.toFixed(2)}->${g.player.st.aspd.toFixed(2)}`);
     D.save.owned[dino].lv = 5; g.player.refreshSkills(); D.step(2); g.input.press('special'); D.step(3); ok('공룡 Lv.5: 특수 스킬 사용', g.specials === 1);
-    D.save.level = 1; D.save.points = 0; D.save.xp = 0; D.save.map.lv = 50; g.addXp(500); ok('레벨이 오를 때마다 능력치 포인트 1개', D.save.level > 1 && D.save.points === D.save.level - 1, `Lv.${D.save.level} pt ${D.save.points}`);
+    D.save.level = 1; D.save.points = 0; g.addXp(500); ok('헌터 레벨 없음: 경험치로 레벨·포인트가 안 오름', D.save.level === 1 && D.save.points === 0 && document.querySelector('[data-k=lv]').textContent.startsWith('공룡 Lv'));
     resetSave(); Object.assign(D.save.mats, { bone: 999, stone: 999, scale: 999, gold: 99, hide: 99 }); Inv.addWeapon('bone', 0); Inv.equip('bone');
     const a0 = Inv.playerStats('trex'); let n = 0; while (Inv.itemStar('weapon', 'bone')) n++; ok('무기 별 5개 · 별마다 새 능력치', n === 5 && D.save.weapons.bone.sb.length === 5, JSON.stringify(D.save.weapons.bone.sb));
     Inv.addGear('hBone', 0); Inv.wear('helmet', 'hBone'); Inv.addGear('aBone', 0); Inv.wear('armor', 'aBone'); ok('원시 뼈 세트 3개 효과', Inv.activeSets().length === 1 && Inv.activeSets()[0].n === 3);
@@ -159,7 +160,12 @@ export function run() {
     ok('도시 전에는 펫 칸 0', petSlots(D.save) === 0); D.save.map.lv = 25; ok('도시가 열리면 1칸', petSlots(D.save) === 1);
     D.save.gems = 99999; ok('보석으로 2칸 더', buyPetSlot(D.save) && buyPetSlot(D.save) && petSlots(D.save) === 3);
     const g0 = D.save.gems, r = drawCards(D.save, 11); ok('보석 100개로 카드 11장', r && r.cards + r.wild === 11 && D.save.gems === g0 - 100);
-    D.save.coins = 0; ok('코인 없으면 능력치 못 삼', !buyStat(D.save, 'atk')); D.save.coins = 5000; const a0 = Inv.playerStats('trex').atk; ok('코인으로 공격력', buyStat(D.save, 'atk') && Inv.playerStats('trex').atk > a0);
+    D.save.owned.trex ??= { star: 0, hunts: 0 }; D.save.owned.veloci ??= { star: 0, hunts: 0 }; D.save.coins = 0; ok('골드 없으면 능력치 못 삼', !buyStat(D.save, 'trex', 'atk')); D.save.coins = 5000; const a0 = Inv.playerStats('trex').atk, v0 = Inv.playerStats('veloci').atk; ok('공룡마다 능력치: 티라노만 공격력이 오름', buyStat(D.save, 'trex', 'atk') && Inv.playerStats('trex').atk > a0 && Inv.playerStats('veloci').atk === v0);
+    D.app.go('menu'); ok('메인 화면: 능력치 버튼·헌터 레벨 없음', !document.querySelector('[data-act=stats]') && !document.body.textContent.includes('헌터 Lv'));
+    D.save.dino = 'trex'; D.app.go('select'); ok('공룡 선택: 공룡 레벨 · 능력치 버튼', !!document.querySelector('.tag.dlv') && !!document.querySelector('[data-act=stats]') && !document.querySelector('[data-act=demo]'));
+    document.querySelector('[data-act=stats]').click(); ok('공룡 능력치 화면: 6종(공격 속도 포함) · 보석 초기화', document.querySelectorAll('.stat').length === 6 && !!document.querySelector('[data-act=reset]'));
+    D.app.go('dexDino'); ok('도감: 기술 보기 없음', !document.querySelector('[data-act=demo]'));
+    D.app.go('maps'); ok('지도: 테마 일러스트 10장', document.querySelectorAll('.tcard .pic.art img').length === 10);
     Object.assign(D.save.mats, { meat: 99, bone: 99, scale: 99, leaf: 99, hide: 99, metal: 99 });
     ok('펫 제작', Inv.craftPet('pTrex', 2) === 'new' && Inv.craftPet('pGiga', 3) === 'new' && Inv.craftPet('pTrike', 4) === 'new');
     const c0 = Inv.combatPower(); togglePet(D.save, 'pTrex'); togglePet(D.save, 'pGiga'); togglePet(D.save, 'pTrike');

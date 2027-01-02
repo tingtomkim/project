@@ -2,6 +2,7 @@ import { SPECIES, speciesById } from '../characters/DinosaurData';
 import type { Mission, SaveData } from '../save/SaveManager';
 import { PER_REGION, PER_THEME, PET_THEME, REGIONS, REGION_BOSS, THEMES, themeName } from './Themes';
 import type { StatId } from '../save/SaveManager';
+import { LV_OVER } from '../config/gameConfig';
 
 type Rnd = () => number;
 /** 수집·보상 밸런스. tests/meta.ts 의 시뮬레이션으로 "하루 5판이면 약 6주(한두 달)에 50종"이 되도록 맞춘 값 */
@@ -16,7 +17,8 @@ export const META = {
   shop: { gems: 25, perDay: 2, scale: { coins: 120, perDay: 2, n: 10 } },
   recycle: 2,
   // 능력치는 💰코인으로 산다: 1단계 값 = base + step × 지금까지 산 수. 지역마다 살 수 있는 한도가 늘어난다
-  stat: { base: 30, step: 3, cap: [30, 60, 90, 125, 160], max: { spd: 12, crit: 20 } as Partial<Record<StatId, number>> },
+  /** 공룡마다 골드로 능력치를 산다. 한도는 지역을 정복할수록 늘고, 💎보석으로 초기화하면 쓴 골드를 모두 돌려받는다 */
+  stat: { base: 30, step: 3, cap: [60, 100, 140, 180, 220], max: { spd: 30, crit: 20, aspd: 40 } as Partial<Record<StatId, number>>, resetGems: 30 },
   reroll: 300, skillRegion: 1,
   star: [0, 0, 150, 300, 600, 1200], starMax: 5,
   // 펫: 도시가 열리면 1칸, 2·3번째 칸은 보석으로 (하루 5판 기준 약 20일치 보석. tests/meta.ts 로 계산)
@@ -105,11 +107,25 @@ export function finishHunt(p: SaveData, m: HuntSum, now = new Date(), rnd: Rnd =
 }
 
 // ───────── 성장: 코인 능력치 · 스킬 바꾸기 ─────────
+/** 헌터 레벨 대신: 맵을 올리면 공룡들이 함께 자란다 (예전 헌터 레벨 한도 = 맵 레벨 + 5) */
+export const heroLv = (p: SaveData) => Math.max(1, p.map.lv + LV_OVER);
+export const STAT_IDS: StatId[] = ['hp', 'atk', 'def', 'spd', 'aspd', 'crit'];
+/** 이 공룡의 능력치 단계 (없으면 0) */
+export const dinoStats = (p: SaveData, id: string): Record<StatId, number> => { const st = p.owned[id]?.st ?? {}; return Object.fromEntries(STAT_IDS.map(k => [k, Math.max(0, Math.floor(st[k] ?? 0))])) as Record<StatId, number>; };
+export const statBuys = (p: SaveData, id: string) => p.owned[id]?.buys ?? 0;
 export const statCap = (p: SaveData) => META.stat.cap[Math.min(META.stat.cap.length - 1, p.map.boss)];
-export const statCost = (p: SaveData) => META.stat.base + META.stat.step * p.buys;
-export const statFull = (p: SaveData, s: StatId) => p.stats[s] >= (META.stat.max[s] ?? Infinity);
-export const canBuyStat = (p: SaveData, s: StatId) => p.buys < statCap(p) && !statFull(p, s) && p.coins >= statCost(p);
-export function buyStat(p: SaveData, s: StatId) { if (!canBuyStat(p, s)) return false; p.coins -= statCost(p); p.buys++; p.stats[s]++; return true; }
+export const statCost = (p: SaveData, id: string) => META.stat.base + META.stat.step * statBuys(p, id);
+/** 지금까지 이 공룡 능력치에 쓴 골드 */
+export const statSpent = (p: SaveData, id: string) => { const b = statBuys(p, id); return META.stat.base * b + META.stat.step * b * (b - 1) / 2; };
+export const statFull = (p: SaveData, id: string, s: StatId) => dinoStats(p, id)[s] >= (META.stat.max[s] ?? Infinity);
+export const canBuyStat = (p: SaveData, id: string, s: StatId) => !!p.owned[id] && statBuys(p, id) < statCap(p) && !statFull(p, id, s) && p.coins >= statCost(p, id);
+export function buyStat(p: SaveData, id: string, s: StatId) {
+  if (!canBuyStat(p, id, s)) return false; const o = p.owned[id]; p.coins -= statCost(p, id);
+  o.buys = statBuys(p, id) + 1; o.st = { ...o.st, [s]: (o.st?.[s] ?? 0) + 1 }; return true;
+}
+/** 💎보석을 쓰면 이 공룡 능력치를 모두 0으로 되돌리고 쓴 골드를 돌려받는다 */
+export const canResetStats = (p: SaveData, id: string) => statBuys(p, id) > 0 && p.gems >= META.stat.resetGems;
+export function resetStats(p: SaveData, id: string) { if (!canResetStats(p, id)) return 0; const back = statSpent(p, id), o = p.owned[id]; p.gems -= META.stat.resetGems; p.coins += back; o.st = {}; o.buys = 0; return back; }
 export const canReroll = (p: SaveData) => topRegion(p) >= META.skillRegion;
 /** 이 공룡이 지금 쓰는 특수 능력의 주인 (바꾸지 않았으면 자기 자신) */
 export const skillOf = (p: SaveData, id: string) => { const k = p.owned[id]?.skill; return k && SPECIES.some(s => s.id === k) ? k : id; };

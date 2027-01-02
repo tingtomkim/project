@@ -1,1 +1,5 @@
 node_modules
+art/*.png
+art/*.jpg
+art/*.jpeg
+art/*.webp

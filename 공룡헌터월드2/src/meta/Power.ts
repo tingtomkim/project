@@ -6,16 +6,20 @@ export const cpOf = (s: Fighter, wPow: number, petAtk = 0) =>
   Math.round(2 * Math.sqrt((s.atk + wPow) * (1 + s.crit) * (1 + petAtk) * s.hp * (1 + s.def / 25)));
 export interface Base { hp: number; atk: number; def: number; spd: number; crit: number }
 export type Pct = { hp: number; atk: number; def: number; crit: number; spd: number };
-/** 이동·공격 속도 성장: Lv.1 은 75%, Lv.60 에 100% */
+/** 이동·공격 속도 성장: Lv.1 은 75%, Lv.60 에 100% (지금은 공룡 능력치로만 빨라진다 · 옛 기준값) */
 export const growth = (level: number) => 0.75 + 0.25 * Math.min(1, (level - 1) / 59);
+/** 처음 속도는 답답하게: 이동 속도 10단계 · 공격 속도 20단계를 올리면 예전 처음 속도 (growth(1) = 75%) */
+export const moveK = (pts: number) => growth(1) * (0.7 + 0.03 * pts);
+export const atkSpdK = (pts: number) => growth(1) * (0.6 + 0.02 * pts);
 /** 공룡 기본치 + 헌터 레벨 + 코인 능력치 + 장비 + 별(k) + 버프형 펫(%) → 실제 능력치 */
-export function heroStats(s: Base, level: number, st: Pct, gear: { def: number; hp: number }, k: number, pb: Pct) {
-  const L = level - 1, pc = (n: number) => 1 + n / 100, grow = growth(level);
+/** level: 맵 진행에 따른 성장 (헌터 레벨 대신 · 예전 레벨업 포인트만큼 함께 큰다). st: 그 공룡의 능력치 단계 */
+export function heroStats(s: Base, level: number, st: Pct & { aspd?: number }, gear: { def: number; hp: number }, k: number, pb: Pct) {
+  const L = level - 1, pc = (n: number) => 1 + n / 100;
   return {
     /** 공격 속도 배율: 처음엔 느리고 레벨이 오를수록 빨라진다 */
-    aspd: grow * pc(pb.spd * 0.5),
-    hp: Math.round((s.hp + L * 8 + st.hp * 22 + gear.hp) * k * pc(pb.hp)), atk: s.atk * (1 + L * 0.04 + st.atk * 0.07) * k * pc(pb.atk),
-    def: (s.def + L * 0.4 + st.def * 2 + gear.def) * pc(pb.def), spd: s.spd * grow * (1 + Math.min(st.spd, 12) * 0.03) * pc(pb.spd * 0.5), crit: Math.min(0.6, (s.crit + st.crit * 0.025) * pc(pb.crit * 2)),
+    aspd: atkSpdK(st.aspd ?? 0) * pc(pb.spd * 0.5),
+    hp: Math.round((s.hp + L * 15 + st.hp * 22 + gear.hp) * k * pc(pb.hp)), atk: s.atk * (1 + L * 0.063 + st.atk * 0.07) * k * pc(pb.atk),
+    def: (s.def + L * 1.05 + st.def * 2 + gear.def) * pc(pb.def), spd: s.spd * moveK(st.spd) * pc(pb.spd * 0.5), crit: Math.min(0.6, (s.crit + st.crit * 0.025) * pc(pb.crit * 2)),
   };
 }
 /** 적의 세기: Monster 의 레벨 성장(체력 +16%/Lv, 공격 +10%/Lv) × 지역·테마 배율 */

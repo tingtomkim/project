@@ -33,7 +33,7 @@ function gearUp(d: number, goldDay: number, armorDay: number) {
   const h = gearStat(pick(helm), { grade: g, lv }), a = armorDay && d >= armorDay ? gearStat(goldA, { grade: 4, lv: Math.min(10, Math.floor((d - armorDay) / 2)) }) : gearStat(pick(arm), { grade: g, lv });
   return { w, gear: { def: h.def + a.def, hp: h.hp + a.hp } };
 }
-const STAT_ORDER: StatId[] = ['atk', 'hp', 'def', 'atk', 'hp', 'crit'];
+const BUY_ORDER: StatId[] = ['atk', 'hp', 'aspd', 'def', 'atk', 'spd', 'hp', 'crit', 'aspd'];
 
 interface Run { rr: number[]; all: number; goldDay: number; clear: number; lv: number; owned: number; gemsDay: number; themeDay: number[]; bossDay: number[]; ratio: number[]; slotDay: number[] }
 function run(perDay: number, opt: { upgrade: boolean; slots?: boolean; days?: number }): Run {
@@ -41,14 +41,14 @@ function run(perDay: number, opt: { upgrade: boolean; slots?: boolean; days?: nu
   let all = 0, gold = 0, goldDay = 0, armorDay = 0, clear = 0, petDay = 0, gemsIn = 0, gemsDays = 0;
   const rr: number[] = [], themeDay: number[] = [], bossDay: number[] = [], ratio: number[] = [], slotDay: number[] = [];
   const cpNow = (d: number) => {
-    if (!opt.upgrade) return cpOf(heroStats(speciesById(main), p.level, p.stats, { def: 0, hp: 0 }, 1, NO), weaponPower(byPow[0], { grade: 0, lv: 0 }));
+    if (!opt.upgrade) return cpOf(heroStats(speciesById(main), M.heroLv(p), M.dinoStats(p, main), { def: 0, hp: 0 }, 1, NO), weaponPower(byPow[0], { grade: 0, lv: 0 }));
     const e = gearUp(d, goldDay, armorDay), pb = { ...NO }; let pa = 0;
     if (petDay) { // 도시가 열린 날부터 펫: 1칸은 버프형(아기 티라노), 2칸째 공격형, 3칸째 버프형(트리케)
       const o = { grade: Math.min(4, Math.floor((d - petDay) / 6)), lv: Math.min(10, Math.floor((d - petDay) / 3)), dup: 0 };
       const on = ['pTrex', 'pGiga', 'pTrike'].map(id => PETS.find(x => x.id === id)!).slice(0, M.petSlots(p));
       for (const pd of on) { if (pd.kind === 'atk') pa += PET_HIT[o.grade] * (1 + o.lv * 0.1) * 0.5; else for (const [k, v] of Object.entries(petBuff(pd, o))) pb[k as StatId] += v as number; }
     }
-    return cpOf(heroStats(speciesById(main), p.level, p.stats, e.gear, M.starMul(p, main), pb), e.w, pa);
+    return cpOf(heroStats(speciesById(main), M.heroLv(p), M.dinoStats(p, main), e.gear, M.starMul(p, main), pb), e.w, pa);
   };
   for (let d = 0; d < days; d++) {
     const now = new Date(2027, 0, 1 + d, 12), g0 = p.gems;
@@ -59,9 +59,7 @@ function run(perDay: number, opt: { upgrade: boolean; slots?: boolean; days?: nu
       let plan = M.nextPlan(p); p.dino = opt.upgrade ? main : dinos[h % dinos.length];
       const rec = recCP(plan), cp = cpNow(d), win = cp >= rec * GATE;
       if (!win) plan = { ...plan, climb: false, regionBoss: false, theme: Math.max(0, M.curTheme(p)) };
-      // 경험치: 맵 레벨 + 5 까지만 오른다
-      if (p.level < p.map.lv + LV_OVER) { p.xp += KILLS * xpKill(plan.lv) + xpBoss(plan.lv); while (p.xp >= xpNeed(p.level) && p.level < p.map.lv + LV_OVER) { p.xp -= xpNeed(p.level); p.level++; p.points++; }
-      while (p.points > 0) { p.points--; p.stats[STAT_ORDER[(p.level + p.points) % STAT_ORDER.length]]++; } /* 레벨업 포인트 */ if (p.level >= p.map.lv + LV_OVER) p.xp = 0; }
+      // 헌터 레벨은 없다: 맵을 올리면 공룡이 함께 자란다 (M.heroLv)
       const before = p.map.lv, boss = p.map.boss;
       M.finishHunt(p, { dino: p.dino, kills: KILLS, combo: 20, specials: 4, time: 200, mats: 14, drops: 1, plan }, now, rnd);
       gold += plan.regionBoss ? 12 : plan.map === 'city' ? 3 : 2;
@@ -80,7 +78,8 @@ function run(perDay: number, opt: { upgrade: boolean; slots?: boolean; days?: nu
     if (!saving) { while (M.drawCards(p, 11, rnd)) { /* 11장 묶음으로 */ } while (M.drawCards(p, 1, rnd)) { /* 남은 보석 */ } }
     spent += gb - p.gems; void spent;
     // 코인: 능력치 먼저, 남으면 키우는 공룡 별
-    if (opt.upgrade) for (let i = 0; i < 400; i++) { const s = STAT_ORDER[(p.buys + i) % STAT_ORDER.length]; if (!M.buyStat(p, s) && !M.buyStat(p, 'hp')) break; }
+    // 골드: 키우는 공룡 능력치 먼저 (속도도 섞어서 산다), 남으면 별
+    if (opt.upgrade) for (let i = 0; i < 400; i++) { const s = BUY_ORDER[(M.statBuys(p, main) + i) % BUY_ORDER.length]; if (!M.buyStat(p, main, s) && !M.buyStat(p, main, 'hp')) break; }
     if (opt.upgrade) while (M.starUp(p, main)) { /* */ }
     const locked = SPECIES.filter(s => !p.owned[s.id]).sort((a, b) => M.needOf(p, a.id) - M.needOf(p, b.id));
     for (const s of locked) if (p.wild) M.useWild(p, s.id, p.wild);
@@ -122,6 +121,6 @@ ok('맨몸으로는 40일이 지나도 화산(테마 7)을 못 넘는다', nk.lv
 { const p = fresh(); ok('처음엔 공룡 1마리', Object.keys(p.owned).length === 1); p.map.lv = 50; ok('테마 10개를 끝내면 ??? 보스', M.bossReady(p) && M.nextPlan(p).regionBoss); M.finishHunt(p, { dino: 'trex', kills: 0, combo: 0, specials: 0, time: 1, mats: 0, drops: 0, plan: M.nextPlan(p) }, new Date(2027, 0, 4), rnd); ok('보스를 이기면 다음 지역', M.topRegion(p) === 1 && !M.bossReady(p) && M.curTheme(p) === 0); }
 // 보석 · 코인 · 펫 칸
 { const p = fresh(); ok('카드는 보석으로만: 보석 0개면 못 뽑는다', !M.drawCards(p, 1)); p.gems = 100; const g = M.drawCards(p, 11, rnd); ok('보석 100개 → 카드 11장', !!g && g.cards === 11 && p.gems === 0); }
-{ const p = fresh(); ok('능력치는 코인으로: 코인 0이면 못 산다', !M.buyStat(p, 'atk')); p.coins = 1000; ok('코인으로 공격력 +1', M.buyStat(p, 'atk') && p.stats.atk === 1 && p.coins === 1000 - M.META.stat.base); }
+{ const p = fresh(); ok('능력치는 공룡마다 골드로: 골드 0이면 못 산다', !M.buyStat(p, 'trex', 'atk')); p.coins = 1000; ok('골드로 그 공룡 공격력 +1', M.buyStat(p, 'trex', 'atk') && M.dinoStats(p, 'trex').atk === 1 && p.coins === 1000 - M.META.stat.base); M.buyStat(p, 'trex', 'aspd'); p.gems = 0; ok('보석 없으면 초기화 못 함', !M.resetStats(p, 'trex')); p.gems = M.META.stat.resetGems; const back = M.resetStats(p, 'trex'); ok('보석으로 초기화하면 쓴 골드를 모두 돌려받음', back === 2 * M.META.stat.base + M.META.stat.step && p.coins === 1000 && M.dinoStats(p, 'trex').atk === 0 && p.gems === 0, String(back)); }
 { const p = fresh(); ok('도시 전에는 펫 칸 0', M.petSlots(p) === 0); p.map.lv = 25; ok('도시가 열리면 펫 칸 1', M.petSlots(p) === 1); p.gems = M.META.pet.slotGems * 2; ok('보석으로 2칸 더 → 최대 3', M.buyPetSlot(p) && M.buyPetSlot(p) && !M.buyPetSlot(p) && M.petSlots(p) === 3); }
 if (fails) { console.log(`${fails}개 실패`); process.exit(1); } else console.log('모두 통과');

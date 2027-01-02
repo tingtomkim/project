@@ -1,3 +1,4 @@
+import { dinoLv } from '../skills/SkillManager';
 import { SPECIES, speciesById } from '../characters/DinosaurData';
 import { MAPS, mapInfo } from '../maps/GameMap';
 import { persist, save, type MapId } from '../save/SaveManager';
@@ -22,7 +23,7 @@ export function friendsScreen(app: AppApi) {
   leaveCoop();
   let map: MapId = 'grass', rooms: LobbyRoom[] | null = null, err = '', busy = false;
   const sp = speciesById(save.dino);
-  const d = mount('friends', `<header class="top"><button class="btn small" data-act="back">← 뒤로</button><h2>친구와 함께하기</h2><span class="lv">헌터 Lv.${save.level}</span></header>
+  const d = mount('friends', `<header class="top"><button class="btn small" data-act="back">← 뒤로</button><h2>친구와 함께하기</h2><span class="lv">공룡 Lv.${dinoLv(save, save.dino)}</span></header>
     <div class="fbody"><section class="fme panel">
       <label class="fname">내 이름 <input data-k="name" maxlength="10" placeholder="이름을 써 주세요" value="${esc(save.name)}"></label>
       <div class="fdino"><img src="${dinoThumb(sp.id)}" alt=""><div><b>${sp.name}</b><small>대기실에서 공룡을 바꿀 수 있어요</small></div></div>

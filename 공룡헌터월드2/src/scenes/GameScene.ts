@@ -112,14 +112,8 @@ export class GameScene {
   /** 방장을 이어받음: 이제 내가 적을 만든다 */
   netPromoted() { this.spawnT = 3; (this.map as { hostNow?(): void }).hostNow?.(); }
   gain(m: MatId) { this.mats[m] = (this.mats[m] ?? 0) + 1; }
-  private addXp(n: number) {
-    const cap = save.map.lv + LV_OVER; if (save.level >= cap) { save.xp = 0; return; }
-    save.xp += n; this.xpGot += n; let up = false;
-    while (save.xp >= xpNeed(save.level) && save.level < cap) { save.xp -= xpNeed(save.level); save.level++; save.points++; this.levels++; up = true; }
-    if (save.level >= cap) save.xp = 0;
-    if (up) { const p = this.player; p.refreshStats(); if (p.hp > 0) p.hp = p.maxHp; sfx('level'); this.fx.ring(p.pos.x, p.pos.z, 5, 0xffc42e, 0.8); this.fx.burst(p.pos.x, 1.5, p.pos.z, [0xffc42e, 0xffffff], 26, 'star', 8, 0.22); this.hud.banner(`헌터 레벨 ${save.level}!`, '능력치 포인트 +1! 사냥이 끝나면 찍어요', 'gold'); }
-    persist(); this.hud.refresh();
-  }
+  /** 헌터 레벨은 없다: 사냥 점수용으로만 센다 (공룡 경험치는 dinoGain) */
+  private addXp(n: number) { this.xpGot += n; }
   /** 공룡 사냥 성공 */
   onHunt(m: Monster) {
     if (this.state !== 'play') return;
@@ -144,7 +138,7 @@ export class GameScene {
     if (g >= 4 && Math.random() < 0.25) this.drops.mat('evo', x, z);
     for (let i = g; i > 0; i--) this.drops.mat('scale', x, z);
     if (g >= 3 && Math.random() < 0.3) this.drops.mat('gold', x, z);
-    this.hud.toast(`<b>${g ? `<span style="color:${G.css}">[${G.name}]</span> ` : ''}${m.sp.name} ${m.sp.unit ? '물리치기' : '사냥'} 성공!</b><br>경험치 +${xp}`, '', id); this.hud.refresh();
+    this.hud.toast(`<b>${g ? `<span style="color:${G.css}">[${G.name}]</span> ` : ''}${m.sp.name} ${m.sp.unit ? '물리치기' : '사냥'} 성공!</b>`, '', id); this.hud.refresh();
     if (this.kills >= this.bossKills && !this.boss && !this.guest) this.spawnBoss();
   }
   private win(b: Monster) {

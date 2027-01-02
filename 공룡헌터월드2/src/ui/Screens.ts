@@ -13,6 +13,7 @@ import { GRADES, WEAPONS, weaponById } from '../weapons/WeaponData';
 import { rollGrade } from '../items/DropSystem';
 import { applyVolume, sfx } from '../audio/AudioManager';
 import { dinoThumb, gearThumb, weaponThumb } from './Thumbs';
+import { themeArt } from './Art';
 import type { HuntResult } from '../scenes/GameScene';
 import * as M from '../meta/Meta';
 import { dinoTier, ELEMENTS, EVO, LV_MUL, LV_NOTE, MAX_SKILL_LV, RARITIES, SPLASH_LV, UNLOCK, evolveCost, rarCol, skillMul, upgradeCost, type Cost, type SkillDef } from '../skills/SkillData';
@@ -53,9 +54,9 @@ export function menuScreen(app: AppApi) {
   const daily = M.refresh(save); persist();
   const pl = M.nextPlan(save), mg = M.mergeables(save).length, att = M.canAttend(save), mb = M.missionBadge(save);
   const ib = (act: string, icon: string, name: string, b = '') => `<button class="ib" data-act="${act}"><span class="ic">${icon}</span><span class="nm">${name}</span>${b}</button>`;
-  mount('menu', `<header class="lb-top"><span class="lv">헌터 Lv.${save.level}</span><span class="wal">${wallet()}</span><button class="ib sm" data-act="settings" aria-label="설정"><span class="ic">⚙️</span></button></header>
+  mount('menu', `<header class="lb-top"><span class="lv">공룡 Lv.${SK.dinoLv(save, save.dino)}</span><span class="wal">${wallet()}</span><button class="ib sm" data-act="settings" aria-label="설정"><span class="ic">⚙️</span></button></header>
     <div class="title"><h1><span>DINO</span><span>${TITLE.en}</span></h1><p>${TITLE.ko}</p></div>
-    <nav class="colL">${ib('maps', '🗺️', '지도')}${ib('stats', '📈', '능력치', badge(save.points))}${ib('select', `<img src="${dinoThumb(save.dino)}" alt="">`, '공룡 선택')}</nav>
+    <nav class="colL">${ib('maps', '🗺️', '지도')}${ib('select', `<img src="${dinoThumb(save.dino)}" alt="">`, '공룡 선택')}</nav>
     <nav class="colR">${ib('missions', '📋', '미션', badge(mb))}${ib('attend', '📅', '출석', att ? badge(1) : '')}${ib('shop', '🛒', '상점')}</nav>
     <div class="playbox"><p class="where"><b>${pl.name}</b> · ${pl.regionBoss ? '??? 보스전' : `맵 Lv.${pl.climb ? pl.lv : save.map.lv}`}</p><p class="power">${powerHtml(pl)}</p>
       <button class="btn big" data-act="start">사냥 시작</button><button class="btn friends" data-act="friends">👫 친구와 함께하기</button></div>
@@ -77,11 +78,13 @@ function stageRow(id: string) {
 function dinoDetail(s: Species, dex: boolean) {
   const own = save.owned[s.id], b = playerStats(s.id), need = M.needOf(save, s.id), sc = M.starCost(save, s.id);
   const prog = own ? '' : `<div class="prog"><i><b style="width:${Math.min(100, M.valueOf(save, s.id) / M.NEED * 100)}%"></b></i><span>공룡 알 카드로 ${M.valueOf(save, s.id)} / ${M.NEED}</span></div>`;
-  return `<div class="dd-h"><h3>${s.name}</h3><span class="tag ${s.diet}">${DIET_NAME[s.diet]}</span>${own ? stars(own.star) : '<span class="tag lock">🔒 아직 없어요</span>'}</div>
-    ${meter('체력', s.hp, 240, own ? b.hp : s.hp)}${meter('공격력', s.atk, 19, Math.round(own ? b.atk : s.atk))}${meter('방어력', s.def, 19, Math.round(own ? b.def : s.def))}${meter('이동 속도', s.spd, 7.8, s.spd.toFixed(1))}
+  const dl = SK.dinoLv(save, s.id), dxp = dl >= SK.DINO_MAX ? 100 : (own?.xp ?? 0) / SK.dinoNeed(dl) * 100;
+  return `<div class="dd-h"><h3>${s.name}</h3>${own ? `<span class="tag dlv">공룡 Lv.${dl}</span>` : ''}<span class="tag ${s.diet}">${DIET_NAME[s.diet]}</span>${own ? stars(own.star) : '<span class="tag lock">🔒 아직 없어요</span>'}</div>
+    ${own ? `<div class="prog dlvbar"><i><b style="width:${dxp}%"></b></i><span>${dl >= SK.DINO_MAX ? '공룡 레벨 MAX' : `공룡 경험치 ${own.xp ?? 0} / ${SK.dinoNeed(dl)} · Lv.5 스킬 · Lv.10 스플래시·궁극기`}</span></div>` : ''}
+    ${meter('체력', s.hp, 240, own ? b.hp : s.hp)}${meter('공격력', s.atk, 19, Math.round(own ? b.atk : s.atk))}${meter('방어력', s.def, 19, Math.round(own ? b.def : s.def))}${meter('이동 속도', own ? b.spd : s.spd, 7.8, (own ? b.spd : s.spd).toFixed(1))}
     ${own ? `<p class="power">${powerHtml(M.nextPlan(save), s.id)}</p>` : ''}
-    ${dex ? `${prog}${stageRow(s.id)}<div class="row"><button class="btn small" data-act="skills">⚡ 스킬</button><button class="btn small" data-act="merge" ${M.canMergeAny(save, s.id) ? '' : 'disabled'}>✨ 머지하기</button><button class="btn small" data-act="wild" ${save.wild > 0 && need > 0 ? '' : 'disabled'}>🃏 만능 카드 쓰기 (${Math.min(save.wild, need)})</button>${own && sc ? `<button class="btn small" data-act="star" ${M.canStar(save, s.id) ? '' : 'disabled'}>★ 별 올리기 (${M.STAGE_ICON[sc.stage]}1 + 💰${sc.coins})</button>` : ''}${M.surplus(save, s.id) ? `<button class="btn small" data-act="recycle">남는 카드 → 🃏${M.surplus(save, s.id)}</button>` : ''}<button class="btn small" data-act="demo">기술 보기</button></div>`
-      : `<div class="row"><button class="btn small" data-act="gear">🛡️ 장비</button><button class="btn small" data-act="skills">⚡ 스킬</button>${sc ? `<button class="btn small" data-act="star" ${M.canStar(save, s.id) ? '' : 'disabled'}>★ 별 올리기</button>` : ''}</div><button class="btn big" data-act="ok">이 공룡으로 사냥!</button>`}
+    ${dex ? `${prog}${stageRow(s.id)}<div class="row"><button class="btn small" data-act="skills">⚡ 스킬</button><button class="btn small" data-act="merge" ${M.canMergeAny(save, s.id) ? '' : 'disabled'}>✨ 머지하기</button><button class="btn small" data-act="wild" ${save.wild > 0 && need > 0 ? '' : 'disabled'}>🃏 만능 카드 쓰기 (${Math.min(save.wild, need)})</button>${own && sc ? `<button class="btn small" data-act="star" ${M.canStar(save, s.id) ? '' : 'disabled'}>★ 별 올리기 (${M.STAGE_ICON[sc.stage]}1 + 💰${sc.coins})</button>` : ''}${M.surplus(save, s.id) ? `<button class="btn small" data-act="recycle">남는 카드 → 🃏${M.surplus(save, s.id)}</button>` : ''}</div>`
+      : `<div class="row"><button class="btn small" data-act="stats">📈 능력치</button><button class="btn small" data-act="gear">🛡️ 장비</button><button class="btn small" data-act="skills">⚡ 스킬</button>${sc ? `<button class="btn small" data-act="star" ${M.canStar(save, s.id) ? '' : 'disabled'}>★ 별 올리기</button>` : ''}</div><button class="btn big" data-act="ok">이 공룡으로 사냥!</button>`}
     <p class="msg" data-k="msg"></p>`;
 }
 /** 머지 연출: 카드 두 장이 부딪쳐 다음 단계가 튀어나온다 */
@@ -112,6 +115,7 @@ export function dinoScreen(app: AppApi, dex: boolean) {
     wild: () => { const k = M.useWild(save, id, save.wild); if (k) { persist(); sfx('pop'); } redraw(true); msg(`만능 카드 ${k}장을 ${speciesById(id).name} 공룡 알 카드로 바꿨어요`); },
     star: () => { if (M.starUp(save, id)) { persist(); sfx('level'); app.preview(id); redraw(true); msg('별이 올랐어요! 체력·공격력 +6%'); } },
     recycle: () => { const n = M.recycle(save, id); if (n) { persist(); redraw(true); msg(`만능 카드 ${n}장을 받았어요`); } },
+    stats: () => { if (!save.owned[id]) return; statView = { id, back: 'select' }; save.dino = id; persist(); app.go('stats'); },
     skills: () => { skView = { id, back: dex ? 'dexDino' : 'select' }; if (!dex && save.owned[id]) { save.dino = id; persist(); } app.go('skills'); },
   });
   const msg = (t: string) => { const e = d.querySelector('[data-k=msg]'); if (e) e.textContent = t; };
@@ -195,7 +199,7 @@ export function mapScreen(app: AppApi) {
     const cards = THEMES.map((t, i) => {
       const open = M.themeOpen(save, r, i), now = r === top && i === ct && !M.bossReady(save) && !M.allClear(save), done = open && !now, lv0 = r * PER_REGION + i * PER_THEME;
       const st = !open ? '🔒 잠겨 있어요' : now ? `도전 중 ${save.map.lv - lv0}/${PER_THEME}` : '✔ 완료 · 연습';
-      return `<button class="tcard${now ? ' now' : ''}${done ? ' done' : ''}" data-act="play" data-v="${i}" ${open ? '' : 'disabled'} style="--c:${t.color}"><span class="pic"><img src="${dinoThumb(t.boss)}" alt=""></span><b>${themeName(r, i)}</b><small>${st}</small><small>Lv.${lv0 + 1}~${lv0 + PER_THEME}</small>${open ? `<small class="pw ${powerTag(cp, recCP({ lv: lv0 + PER_THEME, region: r, theme: i }))}">권장 ⚔️${num(recCP({ lv: lv0 + PER_THEME, region: r, theme: i }))}</small>` : ''}${i === PET_THEME && r === 0 ? '<small class="petnote">🐾 펫이 열려요</small>' : ''}</button>`;
+      return `<button class="tcard${now ? ' now' : ''}${done ? ' done' : ''}" data-act="play" data-v="${i}" ${open ? '' : 'disabled'} style="--c:${t.color}">${themeArt(i) ? `<span class="pic art"><img src="${themeArt(i)}" alt=""></span>` : `<span class="pic"><img src="${dinoThumb(t.boss)}" alt=""></span>`}<b>${themeName(r, i)}</b><small>${st}</small><small>Lv.${lv0 + 1}~${lv0 + PER_THEME}</small>${open ? `<small class="pw ${powerTag(cp, recCP({ lv: lv0 + PER_THEME, region: r, theme: i }))}">권장 ⚔️${num(recCP({ lv: lv0 + PER_THEME, region: r, theme: i }))}</small>` : ''}${i === PET_THEME && r === 0 ? '<small class="petnote">🐾 펫이 열려요</small>' : ''}</button>`;
     }).join('');
     const rb = REGION_BOSS[r], beat = save.map.boss > r;
     const boss = `<button class="tcard boss${br ? ' now' : ''}" data-act="play" data-v="-1" ${br ? '' : 'disabled'}><span class="pic">${beat || br ? `<img src="${dinoThumb(rb.boss)}" alt="">` : '<i>?</i>'}</span><b>${beat ? rb.name : '???'}</b>${br ? `<small class="pw ${powerTag(cp, recCP(M.planFor(save, r, -1)))}">권장 ⚔️${num(recCP(M.planFor(save, r, -1)))}</small>` : ''}<small>${beat ? '✔ 물리쳤어요' : br ? '보스가 나타났어요!' : `테마 10개를 모두 끝내면 나와요`}</small></button>`;
@@ -374,28 +378,35 @@ export function pauseScreen(app: AppApi) {
   const d = mount('overlay', `<div class="panel"><h2>잠깐 쉬어요</h2><button class="btn big" data-act="resume">계속하기</button>${settingsBody()}${KEYS}<button class="btn small" data-act="quit">메뉴로 나가기</button></div>`, { ...setActs(app), resume: () => app.resume(), quit: () => app.quit() });
   bindSettings(d);
 }
-const STATS: [StatId, string, string, string][] = [['hp', '❤️', '최대 체력', '+22'], ['atk', '⚔️', '공격력', '+7%'], ['def', '🛡️', '방어력', '+2'], ['spd', '👟', '이동 속도', '+3%'], ['crit', '🎯', '크리티컬', '+2.5%']];
-function statsHtml() {
-  const cap = M.statCap(save), full = save.buys >= cap, c = M.statCost(save);
-  return `<p>헌터 레벨 <b>${save.level}</b> ${save.level >= save.map.lv + LV_OVER ? `<small>(맵 레벨 +${LV_OVER}까지만 올라요. 맵을 더 올려요!)</small>` : `· 다음 레벨까지 경험치 ${xpNeed(save.level) - save.xp}`}</p>
-    <p class="pts">남은 포인트 <b>${save.points}</b> <small>레벨이 오를 때마다 1개</small></p>
-    <p class="pts">💰 코인으로 더 올리기 <small>${save.buys}/${cap}단계 · ${full ? '지역 보스를 물리치면 한도가 늘어요' : `1단계 💰${num(c)}`}</small></p>
-    <p class="power">내 전투력 ${powerHtml(M.nextPlan(save))}</p>
-    ${STATS.map(([s, ic, n, v]) => `<div class="stat"><span>${ic} ${n} <small>${v}</small></span><em>${save.stats[s]}단계${M.statFull(save, s) ? ' (최고)' : ''}</em><button class="btn small pt" data-act="pt" data-v="${s}" ${save.points > 0 && !M.statFull(save, s) ? '' : 'disabled'}>+1</button><button class="btn small" data-act="stat" data-v="${s}" ${M.canBuyStat(save, s) ? '' : 'disabled'}>💰${num(c)}</button></div>`).join('')}`;
+const STATS: [StatId, string, string, string][] = [['hp', '❤️', '최대 체력', '+22'], ['atk', '⚔️', '공격력', '+7%'], ['def', '🛡️', '방어력', '+2'], ['spd', '👟', '이동 속도', '+3%'], ['aspd', '⚡', '공격 속도', '+2%'], ['crit', '🎯', '크리티컬', '+2.5%']];
+/** 공룡마다 능력치: 골드로 올리고, 💎보석을 쓰면 초기화하면서 쓴 골드를 모두 돌려받는다 */
+function statsHtml(id: string) {
+  const own = !!save.owned[id], sp = speciesById(id), cap = M.statCap(save), b = M.statBuys(save, id), full = b >= cap, c = M.statCost(save, id), st = M.dinoStats(save, id), P = playerStats(id);
+  if (!own) return `<p class="lockinfo">🔒 아직 없는 공룡이에요</p>`;
+  const now: Record<StatId, string> = { hp: String(P.hp), atk: P.atk.toFixed(1), def: P.def.toFixed(1), spd: P.spd.toFixed(1), aspd: `${Math.round(P.aspd * sp.aspd * 100)}%`, crit: `${Math.round(P.crit * 100)}%` };
+  const spent = M.statSpent(save, id);
+  return `<div class="skdino"><img src="${dinoThumb(id)}" alt=""><div><b>${sp.name} <em>공룡 Lv.${SK.dinoLv(save, id)}</em></b><small>이 공룡만의 능력치예요</small></div></div>
+    <p class="pts">💰 골드로 올리기 <small>${b}/${cap}단계 · ${full ? '지역 보스를 물리치면 한도가 늘어요' : `다음 1단계 💰${num(c)}`}</small></p>
+    <p class="power">전투력 ${powerHtml(M.nextPlan(save), id)}</p>
+    ${STATS.map(([s, ic, n, v]) => `<div class="stat"><span>${ic} ${n} <small>${v}</small></span><em>${st[s]}단계 · ${now[s]}${M.statFull(save, id, s) ? ' (최고)' : ''}</em><button class="btn small" data-act="stat" data-v="${s}" ${M.canBuyStat(save, id, s) ? '' : 'disabled'}>💰${num(c)}</button></div>`).join('')}
+    <p class="hint">처음엔 느려요! 👟이동 속도 10단계 · ⚡공격 속도 20단계를 올리면 시원하게 빨라져요</p>
+    <div class="row"><button class="btn small" data-act="reset" ${M.canResetStats(save, id) ? '' : 'disabled'}>💎 보석 사용하기 (💎${M.META.stat.resetGems})</button><small>능력치를 모두 초기화하고 쓴 골드 💰${num(spent)}를 돌려받아요</small></div>`;
 }
-const statActs = (again: () => void, changed: () => void): Acts => ({
-  stat: v => { if (M.buyStat(save, v as StatId)) { persist(); sfx('up'); changed(); again(); } },
-  pt: v => { const s = v as StatId; if (save.points <= 0 || M.statFull(save, s)) return; save.points--; save.stats[s]++; persist(); sfx('up'); changed(); again(); },
+const statActs = (id: () => string, again: () => void, changed: () => void): Acts => ({
+  stat: v => { if (M.buyStat(save, id(), v as StatId)) { persist(); sfx('up'); changed(); again(); } },
+  reset: () => { const back = M.resetStats(save, id()); if (back) { persist(); sfx('pop'); changed(); again(); pop(`능력치를 초기화했어요<br>💰${num(back)} 골드를 돌려받았어요`); } },
 });
-/** 능력치 찍기 (로비의 능력치 아이콘) */
+/** 능력치를 볼 공룡과 돌아갈 화면 (공룡 선택의 📈 능력치 버튼) */
+let statView: { id: string; back: Go } | null = null;
 export function statScreen(app: AppApi) {
-  const draw = () => { d.querySelector('.stats')!.innerHTML = statsHtml(); d.querySelector('.wal')!.innerHTML = wallet(); };
-  const d = mount('statscr', `${head('능력치')}<div class="panel"><div class="stats"></div></div>`, { back: () => app.go('menu'), ...statActs(() => draw(), () => app.bagChanged()) });
-  draw();
+  const id = statView?.id ?? save.dino, back: Go = statView?.back ?? 'select';
+  const draw = () => { d.querySelector('.stats')!.innerHTML = statsHtml(id); d.querySelector('.wal')!.innerHTML = wallet(); };
+  const d = mount('statscr', `${head(`능력치 <small>${speciesById(id).name}</small>`)}<div class="panel"><div class="stats"></div></div>`, { back: () => app.go(back), ...statActs(() => id, () => draw(), () => app.bagChanged()) });
+  draw(); app.preview(id);
 }
 export function bagScreen(app: AppApi, _diet: Diet, startTab: 'weapon' | 'helmet' | 'armor' | 'mats' | 'stats', close?: () => void) {
   const d = mount('overlay bag', `<div class="panel wide"><header class="top"><button class="btn small" data-act="resume">${close ? '← 돌아가기' : '← 사냥터로'}</button><h2>가방</h2><span></span></header><div class="tabs"><button data-act="tab" data-v="weapon">무기</button><button data-act="tab" data-v="helmet">장비</button><button data-act="tab" data-v="stats">능력치</button><button data-act="tab" data-v="mats">재료</button></div><div class="slot"></div></div>`, {
-    resume: () => close ? close() : app.resume(), tab: v => tab(v), ...statActs(() => tab('stats'), () => app.bagChanged()),
+    resume: () => close ? close() : app.resume(), tab: v => tab(v), ...statActs(() => save.dino, () => tab('stats'), () => app.bagChanged()),
   });
   const tab = (t: string) => {
     if (t === 'armor') t = 'helmet';
@@ -403,7 +414,7 @@ export function bagScreen(app: AppApi, _diet: Diet, startTab: 'weapon' | 'helmet
     if (t === 'weapon') { h.className = 'wpanel'; weaponPanel(h, () => app.bagChanged()); }
     else if (t === 'helmet') { h.className = 'wpanel'; gearPanel(h, () => app.bagChanged()); }
     else if (t === 'mats') { h.className = 'matgrid'; h.innerHTML = MAT_IDS.map(m => `<div class="${matCount(m) ? '' : 'no'}"><span>${MATS[m].icon}</span><b>${MATS[m].name}</b><em>${matCount(m)}</em></div>`).join(''); }
-    else { h.className = 'stats'; h.innerHTML = statsHtml(); }
+    else { h.className = 'stats'; h.innerHTML = statsHtml(save.dino); }
   };
   tab(startTab);
 }
@@ -416,8 +427,8 @@ export function resultScreen(app: AppApi, r: HuntResult, rw: M.HuntReward | null
     ${rw.mapUp ? `<p class="up">맵 레벨 ${save.map.lv}!${rw.themeGift ? ` 새 테마가 열렸어요 → ${giftHtml(rw.themeGift)}` : ''}${M.bossReady(save) ? ' <b>??? 보스가 나타났어요!</b>' : ''}</p>` : ''}
     ${rw.bossGift ? `<p class="up"><b>지역 보스를 물리쳤어요!</b> ${giftHtml(rw.bossGift)} · 금화 +${rw.gold}${M.allClear(save) ? ' · 모든 지역 정복!' : ` · <b>${REGIONS[rw.region].name}</b>이 열렸어요!`}</p>` : ''}</div>`;
   const d = mount('result', `<div class="panel"><h1>사냥 성공!</h1><p class="who">${r.plan.bossName}${rare ? ' · 희귀 무기 획득!' : ''}</p>
-    <div class="nums"><div><b data-n="${r.xp}">0</b>경험치</div><div><b data-n="${r.dinoXp}">0</b>공룡 경험치 <small>Lv.${r.dinoLv}</small></div><div><b data-n="${r.combo}">0</b>최대 콤보</div></div>${extra}
-    <p class="small">${mm} 동안 ${r.kills + 1}마리 사냥${r.levels ? ` · 레벨 ${r.levels} 상승` : ''}</p>
+    <div class="nums"><div><b data-n="${r.dinoXp}">0</b>공룡 경험치 <small>Lv.${r.dinoLv}</small></div><div><b data-n="${r.combo}">0</b>최대 콤보</div></div>${extra}
+    <p class="small">${mm} 동안 ${r.kills + 1}마리 사냥</p>
     ${r.weapons.length || r.gear.length ? `<h3>얻은 무기·장비</h3><div class="rw">${r.weapons.map(w => `<div style="--g:${GRADES[w.grade].css}"><img src="${weaponThumb(w.id)}" alt=""><b>${weaponById(w.id).name}</b><em>${GRADES[w.grade].name}</em></div>`).join('')}${r.gear.map(w => `<div style="--g:${GRADES[w.grade].css}"><img src="${gearThumb(w.id)}" alt=""><b>${gearById(w.id)!.name}</b><em>${GRADES[w.grade].name}</em></div>`).join('')}</div>` : ''}
     ${mats.length ? `<h3>모은 재료</h3><p class="rm">${mats.map(k => `${MATS[k].icon}${r.mats[k]}`).join(' ')}</p>` : ''}
     <div class="row">${coop ? '<button class="btn big" data-act="lobby">대기실로</button><button class="btn" data-act="menu">방 나가기</button>' : `<button class="btn big" data-act="again">${M.bossReady(save) ? '??? 보스에게!' : '다음 사냥!'}</button><button class="btn" data-act="maps">지도</button><button class="btn" data-act="menu">로비</button>`}</div></div>${Array.from({ length: 30 }, (_, i) => `<i class="conf" style="left:${i * 3.3}%;--d:${(i * 0.37) % 2.4}s;--c:${['#ffc42e', '#f0562b', '#6cc04a', '#5fb2ff', '#ff8fc0'][i % 5]}"></i>`).join('')}`,
