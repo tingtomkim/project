@@ -3,6 +3,7 @@ import { WORLD1 } from '../config/edition';
 import { SPECIES } from '../characters/DinosaurData';
 import type { MatId } from '../items/Item';
 import { GRADES, START_WEAPON, WEAPONS, type OwnedWeapon } from '../weapons/WeaponData';
+import { AFFIX, rollAffix } from '../items/Affix';
 import { GEAR, type OwnedGear, type Slot } from '../gear/GearData';
 import { PETS, type OwnedPet } from '../pets/PetData';
 
@@ -70,6 +71,8 @@ function load(): SaveData {
     for (const n of ['coins', 'wild', 'games', 'buys', 'gems', 'petBuy'] as const) s[n] = Math.max(0, Math.floor(+s[n] || 0));
     if (!s.owned[s.dino]) s.dino = Object.keys(s.owned)[0] ?? f.dino;
     for (const k of Object.keys(s.gear)) if (!GEAR.some(g => g.id === k) || !GRADES[s.gear[k]?.grade]) delete s.gear[k];
+    // 속성 옵션이 생기기 전의 무기·방어구: 한 번만 굴려 준다 (null = 안 붙음)
+    for (const o of [...Object.values(s.weapons), ...Object.values(s.gear)]) if (o.fx === undefined) o.fx = rollAffix(o.grade); else if (o.fx && !AFFIX[o.fx.k]) o.fx = null;
     for (const k of ['helmet', 'armor'] as const) if (s.wear[k] && !s.gear[s.wear[k]]) s.wear[k] = '';
     s.pets = { ...r.pets }; for (const k of Object.keys(s.pets)) if (!PETS.some(x => x.id === k) || !GRADES[s.pets[k]?.grade]) delete s.pets[k];
     s.petOn = Array.isArray(r.petOn) ? [...new Set(r.petOn as string[])].filter(k => s.pets[k]).slice(0, 3) : []; s.petBuy = Math.min(2, s.petBuy);

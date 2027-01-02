@@ -56,5 +56,5 @@ WEAPONS.push({ ...w('gold', '황금 티라노 대검', 'carn', [38, 1.2, 1.5, 1.
 export const weaponById = (id: string) => WEAPONS.find(x => x.id === id) ?? WEAPONS[0];
 export const START_WEAPON = 'meat';
 /** sb: 별마다 받은 추가 능력치 (별 개수 = sb.length) */
-export interface OwnedWeapon { grade: number; lv: number; dup: number; sb?: [import('../items/Bonus').BStat, number][] }
+export interface OwnedWeapon { grade: number; lv: number; dup: number; sb?: [import('../items/Bonus').BStat, number][]; /** 속성 옵션 (매직부터 확률) */ fx?: import('../items/Affix').Affix | null }
 export const weaponPower = (d: WeaponDef, o: { grade: number; lv: number }) => d.power * GRADES[o.grade].mul * (1 + o.lv * 0.12);

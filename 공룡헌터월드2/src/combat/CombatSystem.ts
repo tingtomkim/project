@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { AFFIX, affixPow } from '../items/Affix';
+import { activeAffixes } from '../items/Inventory';
 import { CFG } from '../config/gameConfig';
 import { angDiff, rand } from '../core/util';
 import { sfx } from '../audio/AudioManager';
@@ -52,7 +54,16 @@ export class CombatSystem {
     g.hud.combo(this.combo, this.combo % 5 === 0);
     if (!e.ult) p.charge(e.slot === 2 ? 6 : 3);
     // 상태 이상
-    let kbk = 1;
+    let kbk = 1, extra = 0, kbAff = 0;
+    // 무기·방어구 속성 옵션: 추가 피해 · 확률 상태 이상 · 넉백 · 흡혈
+    for (const a of activeAffixes()) {
+      const A = AFFIX[a.k], P = affixPow(a.g);
+      if (a.k === 'knock') { kbAff += P.kb; continue; }
+      if (a.k === 'vamp') { p.hp = Math.min(p.maxHp, p.hp + Math.max(1, dmg * P.vamp)); continue; }
+      const add = Math.max(1, Math.round(dmg * P.dmg)); extra += add;
+      g.fx.text(m.pos.x + 0.6, m.gy + m.model.height + 0.1, m.pos.z, `${A.icon}${add}`, A.css, 18);
+      if (A.status && Math.random() < P.chance) m.addStatus(A.status, dmg, 1, 2.5);
+    }
     if (E && e.spow) {
       const st = E.status, pow = e.spow;
       if (st === 'knock') kbk = 1 + pow; else if (st === 'haste') p.hasteT = 3 * pow; else if (st === 'cleanse') p.lightHeal(0.012 * pow);
@@ -60,7 +71,9 @@ export class CombatSystem {
     }
     // 타격감: 넉백 · 반짝임 · 별 · 흔들림 · 이펙트 · 소리 · 피해 숫자
     const big = e.ult || (kind === 'special' && mul > 1.4), tier = e.tier ?? 0;
-    m.hurt(dmg, p.pos, kb * kbk * p.kbPower * (crit ? 1.4 : 1), stun);
+    // 기본 공격(일반·스플래시)의 넉백은 💨넉백 옵션이 있어야 생긴다
+    const kbBase = kind === 'slash' ? kbAff : 1 + kbAff * 0.5;
+    m.hurt(dmg + extra, p.pos, kb * kbk * kbBase * p.kbPower * (crit ? 1.4 : 1), stun);
     const y = Math.min(m.model.height * 0.6, 2.2) + m.gy;
     this.impact(m.pos.x, y, m.pos.z, crit, big, E ? E.color : undefined);
     g.fx.burst(m.pos.x, y, m.pos.z, E ? [E.color, E.color2, ...p.weaponFx.slice(0, 1)] : p.weaponFx, (big ? 10 : 6) + tier * 2, 'chip', big ? 7 : 5, 0.18);

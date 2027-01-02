@@ -439,3 +439,7 @@ h1,h2,h3,p,ul{margin:0;padding:0;font-weight:400}
 .dexw .wgrid{flex:none;overflow:visible;min-height:auto}
 .dexw .wdetail{max-height:none;overflow:visible}
 .ptabs{display:flex;gap:6px;justify-content:center;margin:2px 0}
+
+/* 무기·방어구 속성 옵션 · 공룡 특기 */
+.affline{margin:4px 0}.affix{display:inline-block;padding:2px 10px;border-radius:12px;border:2px solid var(--ac);background:color-mix(in srgb,var(--ac) 22%,#fff8e6);font-size:14px}.affix small{font-size:12px;opacity:.85}
+.trait{margin:4px 0;font-size:14px}.trait b{font-weight:400;background:#2b1d14;color:#ffd23a;border-radius:10px;padding:1px 8px}.trait small{font-size:12px;opacity:.75}

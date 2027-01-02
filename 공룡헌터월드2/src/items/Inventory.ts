@@ -6,6 +6,7 @@ import { activePets, dinoStats, heroLv, starMul } from '../meta/Meta';
 import { cpOf, heroStats } from '../meta/Power';
 import { PET_HIT, petBuff, petById, type PetDef, type PetStat } from '../pets/PetData';
 import { MATS, type MatId } from './Item';
+import { rollAffix, upAffix, type Affix } from './Affix';
 import { STAR_MAX, rollStar, setBonus, starMatCost, type BStat, type Bonus } from './Bonus';
 import { gearById, gearStat, type GearDef, type Slot } from '../gear/GearData';
 
@@ -17,8 +18,8 @@ export function addMat(m: MatId, n = 1) { save.mats[m] = matCount(m) + n; persis
 /** 무기 획득. 중복이면 등급 상승 또는 강화 재료(dup)가 된다 */
 export function addWeapon(id: string, grade: number): 'new' | 'grade' | 'dup' {
   const o = save.weapons[id]; let r: 'new' | 'grade' | 'dup';
-  if (!o) { save.weapons[id] = { grade, lv: 0, dup: 0 }; r = 'new'; }
-  else if (grade > o.grade) { o.grade = grade; o.dup++; r = 'grade'; }
+  if (!o) { save.weapons[id] = { grade, lv: 0, dup: 0, fx: rollAffix(grade) }; r = 'new'; }
+  else if (grade > o.grade) { o.grade = grade; o.dup++; o.fx = upAffix(o.fx, grade); r = 'grade'; }
   else { o.dup += 1 + grade; r = 'dup'; }
   persist(); return r;
 }
@@ -53,8 +54,8 @@ export const costHtml = (c: Cost) => entries(c).map(([m, n]) => `<span class="co
 /** 장비 획득. 중복이면 등급 상승 또는 강화 재료(dup) */
 export function addGear(id: string, grade: number): 'new' | 'grade' | 'dup' {
   const o = save.gear[id]; let r: 'new' | 'grade' | 'dup';
-  if (!o) { save.gear[id] = { grade, lv: 0, dup: 0 }; r = 'new'; }
-  else if (grade > o.grade) { o.grade = grade; o.dup++; r = 'grade'; }
+  if (!o) { save.gear[id] = { grade, lv: 0, dup: 0, fx: rollAffix(grade) }; r = 'new'; }
+  else if (grade > o.grade) { o.grade = grade; o.dup++; o.fx = upAffix(o.fx, grade); r = 'grade'; }
   else { o.dup += 1 + grade; r = 'dup'; }
   persist(); return r;
 }
@@ -121,6 +122,8 @@ export function equipBonus() {
   for (const x of activeSets()) add(x.bonus);
   return r;
 }
+/** 지금 낀 무기·투구·갑옷의 속성 옵션들 */
+export const activeAffixes = (): Affix[] => [save.weapons[save.weapon]?.fx, worn('helmet')?.own.fx, worn('armor')?.own.fx].filter((a): a is Affix => !!a);
 export const activeSets = () => setBonus(save.weapon, worn('helmet')?.def.id ?? '', worn('armor')?.def.id ?? '');
 export function playerStats(dinoId: string) {
   const a = petBonus(), b = equipBonus();
