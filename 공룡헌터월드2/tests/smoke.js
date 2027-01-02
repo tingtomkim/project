@@ -88,7 +88,7 @@ export function run() {
     ok('진화 (Lv.10 + 공룡 Lv.20 + 진화석)', SK.evolveSkill(D.save, k) && SK.skillEvo(D.save, k));
     const other = SPECIES.find(s => s.id !== id).id; D.save.owned[other] = { star: 0, hunts: 0, lv: 10 };
     ok('특수 스킬 바꾸기 (같은 종류만)', SK.equipSkill(D.save, id, 2, `${other}_2`) && SK.equippedSkills(D.save, id)[1].skillId === `${other}_2` && !SK.equipSkill(D.save, id, 2, `${other}_3`));
-    D.save.dino = id; D.app.go('skills'); ok('스킬 관리 화면: 칸 3개 · 강화 정보', document.querySelectorAll('.sks').length === 3 && !!document.querySelector('.skd'));
+    D.save.dino = id; D.app.go('skills'); ok('스킬 관리 화면: 칸 4개(공격·스킬·스킬·궁극기) · 사용 레벨 · 버튼 배치', document.querySelectorAll('.sks').length === 4 && !!document.querySelector('.skd') && !!document.querySelector('.skwhen') && document.querySelectorAll('.mbox .mb').length === 4);
     D.app.go('dexDino'); ok('도감에 하늘·바다 탭', document.querySelectorAll('.tabs button[data-act=filter]').length === 5);
   });
   guard('적: 적극적 · 등급 · 상태 이상', () => {

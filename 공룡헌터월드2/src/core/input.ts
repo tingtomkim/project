@@ -4,13 +4,15 @@ export class Input {
   keys = new Set<string>(); mx = 0; my = 0; touch = matchMedia('(pointer:coarse)').matches; joy = { x: 0, y: 0 };
   private buf = new Map<Btn, number>(); private down = new Set<Btn>(); private off: (() => void)[] = [];
   onKey: (code: string) => void = () => { };
+  /** 스킬 버튼 자리 바꾸기: 아래 칸(Q/K)과 위 칸(R/U)에 어떤 스킬이 들어가는지 */
+  swap = false;
   constructor(canvas: HTMLElement) {
     const on = <K extends keyof WindowEventMap>(t: EventTarget, k: K, f: (e: WindowEventMap[K]) => void) => { t.addEventListener(k, f as EventListener); this.off.push(() => t.removeEventListener(k, f as EventListener)); };
     on(window, 'keydown', e => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return; // 채팅 입력 중
       if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return; }
       this.keys.add(e.code); if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
-      if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'KeyL') this.press('ult'); else if (e.code === 'KeyQ' || e.code === 'KeyK') this.press('special'); else if (e.code === 'KeyJ') this.press('slash'); else if (e.code === 'KeyR' || e.code === 'KeyU') this.press('spin');
+      if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'KeyL') this.press('ult'); else if (e.code === 'KeyQ' || e.code === 'KeyK') this.press(this.swap ? 'spin' : 'special'); else if (e.code === 'KeyJ') this.press('slash'); else if (e.code === 'KeyR' || e.code === 'KeyU') this.press(this.swap ? 'special' : 'spin');
       this.onKey(e.code);
     });
     on(window, 'keyup', e => { this.keys.delete(e.code); if (e.code === 'KeyJ') this.release('slash'); });

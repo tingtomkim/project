@@ -3,6 +3,7 @@ import { CFG, MOB_GRADES, bossKillsFor, bossTime, mobCount, rollMobGrade, LV_OVE
 import { speciesById } from '../characters/DinosaurData';
 import { Player, type SkillSlot } from '../characters/Player';
 import { addDinoXp, dinoLv, huntDinoXp } from '../skills/SkillManager';
+import { SPLASH_LV, UNLOCK } from '../skills/SkillData';
 import { CombatSystem } from '../combat/CombatSystem';
 import { EffectSystem } from '../combat/EffectSystem';
 import { Input } from '../core/input';
@@ -41,6 +42,8 @@ export class GameScene {
   input: Input; fx!: EffectSystem; hud!: GameHUD; map!: GameMap; drops!: DropSystem; combat!: CombatSystem; player!: Player;
   monsters: Monster[] = []; critters: Critter[] = []; boss: BossMonster | null = null;
   pets: Pet[] = []; cutT = 0; state: 'play' | 'won' | 'done' = 'play'; paused = false; specials = 0; chests = 0; mapId: MapId; foe = { hp: 1, atk: 1 }; hitStop = 0; lastHurt = 0; score = 0; kills = 0; time = 0; mlv!: number;
+  /** 사냥 중에 이미 준 공룡 경험치 · 새로 열린 스킬 칸 (공룡 Lv.5 특수 · Lv.10 스플래시·궁극기) */
+  private dinoGiven = 0; private opened: number[] = [];
   weaponsGot: { id: string; grade: number }[] = []; gearGot: { id: string; grade: number }[] = []; private mats: Partial<Record<MatId, number>> = {}; private hunted: Record<string, number> = {}; private xpGot = 0; private levels = 0;
   private spawnT = 0; spawned = 0; total = mobCount(); bossKills = 0; bossAt = bossTime(); introT = 0; private wonT = 0; private zoom = 1.14; private focus = new THREE.Vector3(); private fy = 0; private ray = new THREE.Raycaster(); private w = 1; private h = 1;
 
@@ -48,7 +51,7 @@ export class GameScene {
   /** 같이하기에서 내가 방장이 아닌 친구인가 (적은 방장 화면이 움직인다) */
   get guest() { return !!this.net && !this.net.host; }
   constructor(dinoId: string, public plan: HuntPlan, canvas: HTMLElement, private onEnd: (r: HuntResult) => void, onMenu: (what: 'pause' | 'bag' | 'chat') => void, coop?: { c: Coop; seed: number }) {
-    this.mapId = plan.map; this.input = new Input(canvas);
+    this.mapId = plan.map; this.input = new Input(canvas); this.input.swap = !!save.set.skSwap;
     layoutSeed(coop?.seed ?? 0); try { this.init(dinoId, onMenu, coop?.c); } finally { layoutSeed(0); }
   }
   private init(dinoId: string, onMenu: (what: 'pause' | 'bag' | 'chat') => void, coop?: Coop) {
@@ -114,7 +117,7 @@ export class GameScene {
     save.xp += n; this.xpGot += n; let up = false;
     while (save.xp >= xpNeed(save.level) && save.level < cap) { save.xp -= xpNeed(save.level); save.level++; save.points++; this.levels++; up = true; }
     if (save.level >= cap) save.xp = 0;
-    if (up) { const p = this.player; p.refreshStats(); if (p.hp > 0) p.hp = p.maxHp; sfx('level'); this.fx.ring(p.pos.x, p.pos.z, 5, 0xffc42e, 0.8); this.fx.burst(p.pos.x, 1.5, p.pos.z, [0xffc42e, 0xffffff], 26, 'star', 8, 0.22); this.hud.banner(`레벨 ${save.level}!`, '능력치 포인트 +1! 사냥이 끝나면 찍어요', 'gold'); }
+    if (up) { const p = this.player; p.refreshStats(); if (p.hp > 0) p.hp = p.maxHp; sfx('level'); this.fx.ring(p.pos.x, p.pos.z, 5, 0xffc42e, 0.8); this.fx.burst(p.pos.x, 1.5, p.pos.z, [0xffc42e, 0xffffff], 26, 'star', 8, 0.22); this.hud.banner(`헌터 레벨 ${save.level}!`, '능력치 포인트 +1! 사냥이 끝나면 찍어요', 'gold'); }
     persist(); this.hud.refresh();
   }
   /** 공룡 사냥 성공 */
@@ -129,7 +132,7 @@ export class GameScene {
     if (Math.random() < 0.35) this.drops.heart(x, z);
     this.net?.killed(m);
     if (m.boss) { this.win(m); return; }
-    this.kills++;
+    this.kills++; this.dinoGain();
     // 완성된 무기·장비는 떨어지지 않는다: 재료를 모아 직접 만든다
     if (Math.random() < 0.3) this.drops.mat('scale', x, z);
     // 스킬 강화석: 일반 몹은 가끔, 등급 몹은 더 좋은 돌을 확실히
@@ -157,11 +160,25 @@ export class GameScene {
     sfx('win'); this.fx.shake(0.8); this.hitStop = 0.25; this.hud.banner('사냥 성공!', `${this.plan.bossName}를 이겼어요!`, 'gold');
     for (const m of this.monsters) if (m !== b && m.hp > 0) { m.hp = 0; m.state = 'down'; m.anim.down = 0.01; m.action = null; }
   }
+  /** 공룡 경험치를 잡을 때마다 바로 준다: 공룡 레벨이 오르면 그 자리에서 스킬이 열린다 */
+  private dinoGain() {
+    const want = Math.round(this.kills * 0.8), n = want - this.dinoGiven; if (n <= 0) return; this.dinoGiven = want;
+    const id = this.player.sp.id, lv0 = dinoLv(save, id), op = addDinoXp(save, id, n), lv = dinoLv(save, id); this.opened.push(...op);
+    if (lv > lv0) {
+      const p = this.player, names: string[] = [];
+      for (const s of op) names.push(p.slots[s - 1].d.skillName);
+      if (lv0 < SPLASH_LV && lv >= SPLASH_LV) names.unshift(p.slots[0].d.skillName);
+      p.refreshSkills(); this.hud.rebuildSkills(); sfx('level'); this.fx.ring(p.pos.x, p.pos.z, 4, 0x6cc04a, 0.7);
+      const next = [UNLOCK[1], SPLASH_LV].find(l => l > lv);
+      this.hud.banner(`공룡 Lv.${lv}!`, names.length ? `🔓 ${names.join(' · ')} 해금! 바로 쓸 수 있어요` : next ? `공룡 Lv.${next}에 새 스킬이 열려요` : '더 강해졌어요', 'gold');
+    }
+    this.hud.refresh();
+  }
   private finish() {
     if (this.state === 'done') return; this.state = 'done';
     const best = this.score > save.best; if (best) save.best = this.score;
     // 공룡 경험치: 그 공룡의 스킬이 열린다 (Lv.5 특수 · Lv.10 궁극기)
-    const id = this.player.sp.id, dinoXp = huntDinoXp(this.kills, true), opened = addDinoXp(save, id, dinoXp);
+    const id = this.player.sp.id, dinoXp = huntDinoXp(this.kills, true), opened = [...this.opened, ...addDinoXp(save, id, Math.max(0, dinoXp - this.dinoGiven))];
     this.player.refreshWeapon(); persist(true);
     this.onEnd({ plan: this.plan, kills: this.kills, specials: this.specials, map: this.mapId, boss: this.plan.boss, xp: this.xpGot, score: this.score, best, combo: this.combat.maxCombo, time: this.time, mats: this.mats, weapons: this.weaponsGot, gear: this.gearGot, hunted: this.hunted, levels: this.levels, downs: this.player.downs, dinoXp, dinoLv: dinoLv(save, id), opened });
   }

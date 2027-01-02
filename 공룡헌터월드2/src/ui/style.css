@@ -167,7 +167,9 @@ h1,h2,h3,p,ul{margin:0;padding:0;font-weight:400}
 .sk u{position:absolute;inset:0;background:conic-gradient(rgba(43,29,20,.75) calc(var(--c,0)*360deg),transparent 0)}
 .sk.on{background:var(--gold);transform:scale(.9)}
 .sk-slash{width:108px;height:108px;right:0;bottom:0}.sk-slash .ic{font-size:40px}
-.sk-special{right:118px;bottom:0;background:#ffe9b0}.sk-spin{right:124px;bottom:100px;width:76px;height:76px;background:#d8f5ea}.sk-spin .nm{font-size:11px}.sk-ult{right:22px;bottom:118px;background:#fff3c4;border:5px solid var(--el)}
+.sk-special{background:#ffe9b0}.sk-spin{background:#d8f5ea}
+/* 스킬 두 칸: A(공격 왼쪽 아래) · B(그 위, 조금 작게) — 스킬 관리에서 자리를 바꿀 수 있다 */
+.sk.pa{right:118px;bottom:0}.sk.pb{right:124px;bottom:100px;width:76px;height:76px}.sk.pb .nm{font-size:11px}.sk-ult{right:22px;bottom:118px;background:#fff3c4;border:5px solid var(--el)}
 .sk .lv{position:absolute;top:6px;right:50%;transform:translateX(50%);font-style:normal;font-size:11px;color:var(--el);text-shadow:0 1px 0 var(--ink),0 0 2px var(--ink)}
 .sk .t{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:24px;color:#fff;text-shadow:0 2px 0 var(--ink);pointer-events:none}
 .sk-ult .t{font-size:16px;top:auto;bottom:8px;inset:auto 0 6px 0}
@@ -404,7 +406,14 @@ h1,h2,h3,p,ul{margin:0;padding:0;font-weight:400}
 .skills{max-width:720px;margin:0 auto;overflow:auto;max-height:calc(100% - 70px)}
 .skdino{display:flex;gap:10px;align-items:center}.skdino img{width:64px;height:64px}.skdino>div{flex:1}.skdino em{font-style:normal;color:#b06a00;font-size:14px}
 .skills .mats{display:flex;gap:12px;flex-wrap:wrap;font-size:16px}
-.skslots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.skslots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
+.skwhen{text-align:center;font-size:15px;padding:6px 8px;margin:6px 0;background:rgba(43,29,20,.08);border-radius:12px}.skwhen.ok{background:rgba(108,192,74,.2)}.skwhen small{font-size:12px;opacity:.75}
+/* 버튼 배치 미리보기: 전투 화면 오른쪽 아래와 같은 모양 */
+.sklay{margin-top:12px;text-align:center}.sklay h3{text-align:left}
+.mbox{position:relative;width:250px;height:190px;margin:6px auto;border-radius:16px;background:rgba(43,29,20,.08)}
+.mb{position:absolute;display:grid;place-content:center;justify-items:center;border-radius:50%;border:3px solid var(--ink);background:var(--bone);width:72px;height:72px;font-size:10px;line-height:1.1;text-align:center}
+.mb i{font-style:normal;font-size:22px}.mb b{font-weight:400;max-width:66px}.mb kbd{font:inherit;font-size:10px;background:var(--ink);color:var(--gold);border-radius:5px;padding:0 4px}
+.mb.atk{right:8px;bottom:8px;width:92px;height:92px;background:#fff}.mb.pa{right:108px;bottom:8px;background:#ffe9b0;outline:3px dashed #e0a030;outline-offset:2px}.mb.pb{right:112px;bottom:96px;width:64px;height:64px;background:#d8f5ea;outline:3px dashed #3aa88a;outline-offset:2px}.mb.ult{right:24px;bottom:108px;background:#fff3c4}.mb.lock{filter:grayscale(1);opacity:.55}
 .sks{display:grid;justify-items:center;gap:2px;padding:10px 4px;border-radius:18px;border:4px solid var(--rc);background:#fff8e6;font:inherit;color:var(--ink);cursor:pointer;box-shadow:0 0 12px color-mix(in srgb,var(--rc) 55%,transparent)}
 .sks i{font-style:normal;font-size:30px}.sks b{font-weight:400;font-size:14px;text-align:center;line-height:1.1}.sks em{font-style:normal;font-size:12px;color:var(--el)}.sks small{font-size:11px;opacity:.7}
 .sks.on{transform:translateY(-3px);background:#ffe9a0;outline:3px solid var(--ink)}.sks.lock{filter:grayscale(1);opacity:.65}

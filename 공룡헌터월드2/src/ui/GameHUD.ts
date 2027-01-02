@@ -3,6 +3,7 @@ import { CFG, MOB_GRADES, xpNeed } from '../config/gameConfig';
 import { ELEMENTS, rarCol, SPLASH_LV, UNLOCK, type Element } from '../skills/SkillData';
 import type { Species } from '../characters/DinosaurData';
 import { save } from '../save/SaveManager';
+import { DINO_MAX, dinoLv, dinoNeed } from '../skills/SkillManager';
 import { dinoThumb, gearThumb, weaponThumb } from './Thumbs';
 import type { SkillSlot } from '../characters/Player';
 import type { GameScene } from '../scenes/GameScene';
@@ -28,7 +29,7 @@ export class GameHUD {
       <div class="h-right"><div class="h-btns">${g.net ? '<button data-a="chat" aria-label="채팅">💬<em data-k="unread" hidden></em></button>' : ''}<button data-m="map" aria-label="지도">🗺️</button><button data-a="pause" aria-label="일시정지">❚❚</button></div><canvas class="h-mini" data-k="mini" hidden></canvas></div>
       <div class="h-toasts" data-k="toasts"></div><div class="h-banner" data-k="banner"></div><div class="h-hurt" data-k="hurt"></div>
       <div class="h-joy" data-k="joy"><i data-k="knob"></i></div>
-      <div class="h-skills">${(() => { const S = P.slots[0], E = ELEMENTS[S.d.element], nm = S.evo ? S.d.evoName : S.d.skillName; return `<button class="sk sk-spin${P.spinOpen ? '' : ' locked'}" data-b="spin" style="--el:${E.css};--rc:${rarCol(S.d.rarity)}" aria-label="${nm}"><span class="ic">${P.spinOpen ? '🌪️' : '🔒'}</span><span class="nm">${P.spinOpen ? nm : `공룡 Lv.${SPLASH_LV}`}</span><kbd>R</kbd><u data-k="cd-spin"></u><i class="t" data-k="ct-spin"></i></button>`; })()}${(['slash', 'special', 'ult'] as const).map((b, i) => { const S = P.slots[i], E = ELEMENTS[S.d.element], R = rarCol(S.d.rarity), nm = i === 0 ? '공격' : S.evo ? S.d.evoName : S.d.skillName; return `<button class="sk sk-${b}${S.open ? '' : ' locked'}" data-b="${b}" style="--el:${E.css};--rc:${R}" aria-label="${nm}"><span class="ic">${S.open ? E.icon : '🔒'}</span><span class="nm">${S.open ? nm : `공룡 Lv.${UNLOCK[i]}`}</span><kbd>${['J', 'Q', 'Space'][i]}</kbd><em class="lv">${S.open ? `Lv.${S.lv}` : ''}</em><u data-k="cd-${b}"></u><i class="t" data-k="ct-${b}"></i></button>`; }).join('')}</div>
+      <div class="h-skills" data-k="skills">${this.skillsHtml()}</div>
       <div class="h-cut" data-k="cut"></div><div class="h-flash" data-k="flash"></div>`;
     document.getElementById('ui')!.append(this.el);
     this.el.querySelectorAll<HTMLElement>('[data-k]').forEach(e => { this.q[e.dataset.k!] = e; });
@@ -44,11 +45,7 @@ export class GameHUD {
       };
       chatHooks.add(hook); this.off.push(() => chatHooks.delete(hook));
     }
-    this.el.querySelectorAll<HTMLElement>('[data-b]').forEach(e => {
-      const b = e.dataset.b as Btn;
-      e.addEventListener('pointerdown', ev => { ev.preventDefault(); if (ev.pointerType !== 'mouse') g.input.touch = true; g.input.press(b); e.classList.add('on'); try { e.setPointerCapture(ev.pointerId); } catch { /* 합성 이벤트 */ } });
-      for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(t, () => { g.input.release(b); e.classList.remove('on'); });
-    });
+    this.bindSkills();
     this.joystick();
     const f = frame(); this.resize(f.w, f.h); this.refresh();
   }
@@ -60,10 +57,37 @@ export class GameHUD {
     for (const t of ['pointerup', 'pointercancel'] as const) j.addEventListener(t, e => { if (e.pointerId !== id) return; id = -1; inp.joy.x = inp.joy.y = 0; k.style.transform = ''; });
     const t = () => document.body.classList.toggle('touch', this.g.input.touch); const iv = setInterval(t, 400); t(); this.off.push(() => clearInterval(iv));
   }
+  /** 스킬 버튼 4개: 공격·궁극기는 자리 고정, 스킬 두 칸(아래 A · 위 B)은 스킬 관리에서 자리를 바꿀 수 있다 */
+  private skillsHtml() {
+    const P = this.g.player, sw = !!save.set.skSwap, btn = (b: 'slash' | 'spin' | 'special' | 'ult', S: SkillSlot, open: boolean, nm: string, icon: string, lock: number, key: string, pos = '') => {
+      const E = ELEMENTS[S.d.element];
+      return `<button class="sk sk-${b}${pos}${open ? '' : ' locked'}" data-b="${b}" style="--el:${E.css};--rc:${rarCol(S.d.rarity)}" aria-label="${nm}"><span class="ic">${open ? icon : '🔒'}</span><span class="nm">${open ? nm : `공룡 Lv.${lock}`}</span><kbd>${key}</kbd><em class="lv">${open && b !== 'spin' ? `Lv.${S.lv}` : ''}</em><u data-k="cd-${b}"></u><i class="t" data-k="ct-${b}"></i></button>`;
+    };
+    const [s1, s2, s3] = P.slots, sName = (S: SkillSlot) => S.evo ? S.d.evoName : S.d.skillName, E1 = ELEMENTS[s1.d.element];
+    return btn('slash', s1, true, '공격', E1.icon, 1, 'J')
+      + btn('spin', s1, P.spinOpen, sName(s1), '🌪️', SPLASH_LV, sw ? 'Q' : 'R', sw ? ' pa' : ' pb')
+      + btn('special', s2, s2.open, sName(s2), ELEMENTS[s2.d.element].icon, UNLOCK[1], sw ? 'R' : 'Q', sw ? ' pb' : ' pa')
+      + btn('ult', s3, s3.open, sName(s3), ELEMENTS[s3.d.element].icon, UNLOCK[2], 'Space');
+  }
+  private bindSkills() {
+    const g = this.g;
+    this.el.querySelectorAll<HTMLElement>('[data-b]').forEach(e => {
+      const b = e.dataset.b as Btn;
+      e.addEventListener('pointerdown', ev => { ev.preventDefault(); if (ev.pointerType !== 'mouse') g.input.touch = true; g.input.press(b); e.classList.add('on'); try { e.setPointerCapture(ev.pointerId); } catch { /* 합성 이벤트 */ } });
+      for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(t, () => { g.input.release(b); e.classList.remove('on'); });
+    });
+  }
+  /** 사냥 중 공룡 레벨이 올라 스킬이 열리면 버튼을 다시 그린다 */
+  rebuildSkills() {
+    const box = this.q.skills; box.innerHTML = this.skillsHtml(); this.skBtns = {};
+    box.querySelectorAll<HTMLElement>('[data-k]').forEach(e => { this.q[e.dataset.k!] = e; }); this.bindSkills();
+  }
   resize(w: number, h: number) { this.w = w; this.h = h; this.uz = Math.max(0.6, Math.min(1.5, w / 400)); this.dpr = Math.min(2, devicePixelRatio || 1); this.ov.width = w * this.dpr; this.ov.height = h * this.dpr; }
   refresh() {
     const q = this.q;
-    q.lv.textContent = `Lv.${save.level}`; q.xp.style.width = save.xp / xpNeed(save.level) * 100 + '%';
+    // 왼쪽 위: 공룡 레벨 (스킬이 열리는 기준) + 공룡 경험치 막대
+    const did = this.g.player.sp.id, dl = dinoLv(save, did), dx = dl >= DINO_MAX ? 1 : (save.owned[did]?.xp ?? 0) / dinoNeed(dl);
+    q.lv.textContent = `공룡 Lv.${dl}`; q.xp.style.width = Math.min(100, dx * 100) + '%';
     if (q.unread) { const n = this.g.net?.c.unread ?? 0; q.unread.hidden = !n; q.unread.textContent = String(n); }
     q.goal.innerHTML = this.goalText(); q.boss.hidden = !this.g.boss;
   }

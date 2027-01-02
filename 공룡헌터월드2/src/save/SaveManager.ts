@@ -17,7 +17,7 @@ export interface SaveData {
   weapons: Record<string, OwnedWeapon>; weapon: string; mats: Partial<Record<MatId, number>>;
   gear: Record<string, OwnedGear>; wear: Record<Slot, string>; name: string;
   hunted: Record<string, number>; bosses: Record<string, number>; clears: Record<MapId, number>; best: number; dino: string;
-  set: { bgm: number; sfx: number; shake: boolean; quality: Quality; ult?: boolean; vib?: boolean };
+  set: { bgm: number; sfx: number; shake: boolean; quality: Quality; ult?: boolean; vib?: boolean; /** 스킬 버튼 두 칸 자리 바꾸기 (true: 아래 칸 = 스플래시, 위 칸 = 특수) */ skSwap?: boolean };
   // ── 공룡헌터월드2: 카드 머지 · 맵 레벨 · 미션 · 출석 · 상점 ──
   coins: number; wild: number; cards: Record<string, number[]>; owned: Record<string, Owned>;
   map: { lv: number; boss: number }; region: number; games: number; buys: number;

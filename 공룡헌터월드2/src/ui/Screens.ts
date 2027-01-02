@@ -1,4 +1,4 @@
-import { CFG, LV_OVER, xpNeed } from '../config/gameConfig';
+import { ATTACKS, CFG, LV_OVER, xpNeed } from '../config/gameConfig';
 import { DIET_NAME, SPECIES, speciesById, type Diet, type Species } from '../characters/DinosaurData';
 import { canCraft, canCraftGear, canUpDup, canUpGearDup, canUpGearMat, canUpMat, costHtml, craft, craftGear, craftPet, canCraftPet, canUpPetDup, canUpPetMat, combatPower, dupCost, equip, gearMatCost, matCost, matCount, ownPower, petMatCost, playerStats, upgrade, upgradeGear, upgradePet, wear } from '../items/Inventory';
 import { POWER_TEXT, powerTag, recCP } from '../meta/Power';
@@ -79,9 +79,9 @@ function dinoDetail(s: Species, dex: boolean) {
   const prog = own ? '' : `<div class="prog"><i><b style="width:${Math.min(100, M.valueOf(save, s.id) / M.NEED * 100)}%"></b></i><span>공룡 알 카드로 ${M.valueOf(save, s.id)} / ${M.NEED}</span></div>`;
   return `<div class="dd-h"><h3>${s.name}</h3><span class="tag ${s.diet}">${DIET_NAME[s.diet]}</span>${own ? stars(own.star) : '<span class="tag lock">🔒 아직 없어요</span>'}</div>
     ${meter('체력', s.hp, 240, own ? b.hp : s.hp)}${meter('공격력', s.atk, 19, Math.round(own ? b.atk : s.atk))}${meter('방어력', s.def, 19, Math.round(own ? b.def : s.def))}${meter('이동 속도', s.spd, 7.8, s.spd.toFixed(1))}
-    ${own ? `<p class="power">${powerHtml(M.nextPlan(save), s.id)}</p>` : ''}${skillRow(s.id)}
-    ${dex ? `${prog}${stageRow(s.id)}<div class="row"><button class="btn small" data-act="merge" ${M.canMergeAny(save, s.id) ? '' : 'disabled'}>✨ 머지하기</button><button class="btn small" data-act="wild" ${save.wild > 0 && need > 0 ? '' : 'disabled'}>🃏 만능 카드 쓰기 (${Math.min(save.wild, need)})</button>${own && sc ? `<button class="btn small" data-act="star" ${M.canStar(save, s.id) ? '' : 'disabled'}>★ 별 올리기 (${M.STAGE_ICON[sc.stage]}1 + 💰${sc.coins})</button>` : ''}${M.surplus(save, s.id) ? `<button class="btn small" data-act="recycle">남는 카드 → 🃏${M.surplus(save, s.id)}</button>` : ''}<button class="btn small" data-act="demo">기술 보기</button></div>`
-      : `<div class="row"><button class="btn small" data-act="demo">기술 보기</button><button class="btn small" data-act="gear">🛡️ 장비</button><button class="btn small" data-act="skills">⚡ 스킬</button>${sc ? `<button class="btn small" data-act="star" ${M.canStar(save, s.id) ? '' : 'disabled'}>★ 별 올리기</button>` : ''}</div><button class="btn big" data-act="ok">이 공룡으로 사냥!</button>`}
+    ${own ? `<p class="power">${powerHtml(M.nextPlan(save), s.id)}</p>` : ''}
+    ${dex ? `${prog}${stageRow(s.id)}<div class="row"><button class="btn small" data-act="skills">⚡ 스킬</button><button class="btn small" data-act="merge" ${M.canMergeAny(save, s.id) ? '' : 'disabled'}>✨ 머지하기</button><button class="btn small" data-act="wild" ${save.wild > 0 && need > 0 ? '' : 'disabled'}>🃏 만능 카드 쓰기 (${Math.min(save.wild, need)})</button>${own && sc ? `<button class="btn small" data-act="star" ${M.canStar(save, s.id) ? '' : 'disabled'}>★ 별 올리기 (${M.STAGE_ICON[sc.stage]}1 + 💰${sc.coins})</button>` : ''}${M.surplus(save, s.id) ? `<button class="btn small" data-act="recycle">남는 카드 → 🃏${M.surplus(save, s.id)}</button>` : ''}<button class="btn small" data-act="demo">기술 보기</button></div>`
+      : `<div class="row"><button class="btn small" data-act="gear">🛡️ 장비</button><button class="btn small" data-act="skills">⚡ 스킬</button>${sc ? `<button class="btn small" data-act="star" ${M.canStar(save, s.id) ? '' : 'disabled'}>★ 별 올리기</button>` : ''}</div><button class="btn big" data-act="ok">이 공룡으로 사냥!</button>`}
     <p class="msg" data-k="msg"></p>`;
 }
 /** 머지 연출: 카드 두 장이 부딪쳐 다음 단계가 튀어나온다 */
@@ -102,7 +102,7 @@ export function dinoScreen(app: AppApi, dex: boolean) {
   const card = (s: Species) => { const o = save.owned[s.id], mg = dex && M.canMergeAny(save, s.id); return `<button class="card ${s.diet}${s.id === id ? ' on' : ''}${o ? '' : ' locked'}${mg ? ' mg' : ''}" data-act="pick" data-v="${s.id}" style="--g:${rarCol(dinoTier(s.id))}"><img src="${dinoThumb(s.id)}" alt=""><b>${s.name}</b><small>${o ? stars(o.star) || `<span class="tag ${s.diet}">${DIET_NAME[s.diet]}</span>` : `🥚 ${M.valueOf(save, s.id)}/${M.NEED}`}</small>${mg ? '<em class="mgb">머지!</em>' : ''}</button>`; };
   const title = () => dex ? `공룡 도감 <small>${Object.keys(save.owned).length}/${SPECIES.length}</small>` : '공룡 선택';
   const d = mount('select', `${head(title())}<div class="sbody"><aside class="detail">${dinoDetail(speciesById(id), dex)}</aside><div class="pane"><div class="tabs">${([['all', '모두'], ['carn', '육식'], ['herb', '초식'], ['sky', '하늘'], ['sea', '바다']] as const).map(([v, n]) => `<button data-act="filter" data-v="${v}" class="${v === f ? 'on' : ''}">${n}</button>`).join('')}${dex ? `<button class="mall" data-act="mergeAll" ${M.mergeables(save).length ? '' : 'disabled'}>✨ 모두 머지</button>` : ''}</div>${dex ? `<div class="buywild">${drawBar()}</div>` : ''}<div class="cards">${list().map(card).join('')}</div></div></div>`, {
-    back: () => app.go('menu'), demo: () => app.demo(), ok: () => { save.dino = id; persist(); app.play(M.nextPlan(save)); }, shop: () => app.go('shop'),
+    back: () => app.go('menu'), ok: () => { save.dino = id; persist(); app.play(M.nextPlan(save)); }, shop: () => app.go('shop'),
     draw: v => { const g = M.drawCards(save, +v === 11 ? 11 : 1); if (g) { persist(); sfx('rare'); pop(`<b>카드 ${g.cards}장!</b><br>${giftHtml({ list: g.list, wild: g.wild })}`); } redraw(true); },
     gear: () => bagScreen(app, speciesById(save.dino).diet, 'helmet', () => app.go('select')),
     filter: (v, e) => { f = v as typeof f; d.querySelectorAll('.tabs button[data-act=filter]').forEach(x => x.classList.toggle('on', x === e)); redraw(false); },
@@ -112,7 +112,7 @@ export function dinoScreen(app: AppApi, dex: boolean) {
     wild: () => { const k = M.useWild(save, id, save.wild); if (k) { persist(); sfx('pop'); } redraw(true); msg(`만능 카드 ${k}장을 ${speciesById(id).name} 공룡 알 카드로 바꿨어요`); },
     star: () => { if (M.starUp(save, id)) { persist(); sfx('level'); app.preview(id); redraw(true); msg('별이 올랐어요! 체력·공격력 +6%'); } },
     recycle: () => { const n = M.recycle(save, id); if (n) { persist(); redraw(true); msg(`만능 카드 ${n}장을 받았어요`); } },
-    skills: () => { if (!save.owned[id]) return; save.dino = id; persist(); app.go('skills'); },
+    skills: () => { skView = { id, back: dex ? 'dexDino' : 'select' }; if (!dex && save.owned[id]) { save.dino = id; persist(); } app.go('skills'); },
   });
   const msg = (t: string) => { const e = d.querySelector('[data-k=msg]'); if (e) e.textContent = t; };
   const redraw = (all: boolean) => {
@@ -124,11 +124,6 @@ export function dinoScreen(app: AppApi, dex: boolean) {
 
 // ───────────────── 스킬 관리 ─────────────────
 const TYPE_NAME = ['기본 스킬', '특수 스킬', '궁극기'];
-/** 공룡 상세의 스킬 3칸 요약 */
-function skillRow(id: string) {
-  const own = !!save.owned[id];
-  return `<div class="skrow">${SK.equippedSkills(save, id).map((d, i) => { const open = own && SK.slotOpen(save, id, i + 1); return `<span class="skc${open ? '' : ' lock'}" style="--rc:${rarCol(d.rarity)}" title="${d.description}"><i>${open ? ELEMENTS[d.element].icon : '🔒'}</i><b>${d.skillName}</b><small>${open ? `${TYPE_NAME[i]} Lv.${SK.skillLv(save, d.skillId)}` : `공룡 Lv.${UNLOCK[i]}`}</small></span>`; }).join('')}</div>`;
-}
 const SK_MATS = ['sk1', 'sk2', 'sk3', 'sk4', 'evo'] as const;
 const costLine = (c: Cost) => `<span class="cost">💰${num(c.coins)} ${SK_MATS.filter(k => c[k]).map(k => `<b class="${(save.mats[k] ?? 0) >= c[k]! ? '' : 'no'}">${MATS[k].icon}${save.mats[k] ?? 0}/${c[k]}</b>`).join(' ')}</span>`;
 const pct = (d: SkillDef, lv: number, evo: boolean) => Math.round(skillMul(d, lv, evo) * 100);
@@ -138,35 +133,54 @@ export function unlockShow(d: SkillDef, title = TYPE_NAME[d.slot - 1] + ' 해금
   e.innerHTML = `<div class="ms-in"><div class="ms-out" style="--el:${E.css}"><i>🔓</i><span class="ic">${E.icon}</span><b>${d.skillName}</b><span>${title}</span></div>${Array.from({ length: 18 }, (_, i) => `<u style="--a:${i * 20}deg;--c:${[E.css, '#ffc42e', '#fff'][i % 3]}"></u>`).join('')}</div>`;
   ui().append(e); sfx('level'); e.addEventListener('click', () => e.remove()); setTimeout(() => e.remove(), 2600);
 }
+/** 스킬 관리로 들어온 공룡과 돌아갈 화면 (도감에서는 없는 공룡도 구경만 할 수 있다) */
+let skView: { id: string; back: Go } | null = null;
+/** 스킬 관리: 전투 버튼 4개와 똑같이 공격 · 스킬(스플래시) · 스킬(특수) · 궁극기 */
 export function skillScreen(app: AppApi) {
-  const id = save.owned[save.dino] ? save.dino : Object.keys(save.owned)[0], sp = speciesById(id);
-  let slot = 0, msg = '';
-  const slotNo = () => (slot + 1) as 2 | 3;
+  const id = skView?.id ?? (save.owned[save.dino] ? save.dino : Object.keys(save.owned)[0]), back: Go = skView?.back ?? 'select', sp = speciesById(id), own = !!save.owned[id];
+  let tab = 0, msg = '';
+  const views = () => {
+    const eq = SK.equippedSkills(save, id), nm = (d: SkillDef) => SK.skillEvo(save, d.skillId) ? d.evoName : d.skillName;
+    return [
+      { t: '공격', d: eq[0], slot: 0, lock: 1, name: '공격', icon: ELEMENTS[eq[0].element].icon, key: 'J', how: '빠른 연속 공격 · 누르고 있으면 계속 때려요', demo: ['slash', 'slash', 'slash'] },
+      { t: '스킬', d: eq[0], slot: 0, lock: SPLASH_LV, name: nm(eq[0]), icon: '🌪️', key: '', how: `스플래시: 회오리처럼 빙글 돌며 주변 적을 모두 3번 공격 · 재사용 ${ATTACKS.spin.cd}초`, demo: ['spin'] },
+      { t: '스킬', d: eq[1], slot: 1, lock: UNLOCK[1], name: nm(eq[1]), icon: ELEMENTS[eq[1].element].icon, key: '', how: `${eq[1].description} · 재사용 ${eq[1].cooldown}초`, demo: [eq[1].animationType] },
+      { t: '궁극기', d: eq[2], slot: 2, lock: UNLOCK[2], name: nm(eq[2]), icon: ELEMENTS[eq[2].element].icon, key: 'Space', how: `${eq[2].description} · 게이지 100%가 되면 사용 (적을 맞힐수록 차요)`, demo: [eq[2].animationType] },
+    ];
+  };
   const draw = () => {
-    const eq = SK.equippedSkills(save, id), d = eq[slot], open = SK.slotOpen(save, id, slot + 1), lv = SK.skillLv(save, d.skillId), evo = SK.skillEvo(save, d.skillId), E = ELEMENTS[d.element], R = RARITIES[d.rarity];
-    const dl = SK.dinoLv(save, id), o = save.owned[id], xpw = dl >= SK.DINO_MAX ? 100 : (o?.xp ?? 0) / SK.dinoNeed(dl) * 100;
-    const max = lv >= MAX_SKILL_LV, c = upgradeCost(lv), cand = slot ? SK.candidates(save, slotNo()) : [];
-    const info = !open ? `<p class="lockinfo">🔒 ${sp.name}이(가) <b>공룡 Lv.${UNLOCK[slot]}</b>이 되면 열려요<br><small>이 공룡으로 사냥하면 공룡 경험치가 올라요</small></p>` : `
+    const V = views(), v = V[tab], d = v.d, dl = SK.dinoLv(save, id), o = save.owned[id], xpw = dl >= SK.DINO_MAX ? 100 : (o?.xp ?? 0) / SK.dinoNeed(dl) * 100;
+    const sw = !!save.set.skSwap, keyOf = (i: number) => i === 1 ? (sw ? 'Q' : 'R') : i === 2 ? (sw ? 'R' : 'Q') : V[i].key;
+    const open = own && dl >= v.lock, lv = SK.skillLv(save, d.skillId), evo = SK.skillEvo(save, d.skillId), E = ELEMENTS[d.element], R = RARITIES[d.rarity];
+    const max = lv >= MAX_SKILL_LV, c = upgradeCost(lv), cand = v.slot ? SK.candidates(save, (v.slot + 1) as 2 | 3) : [];
+    const when = open ? `<p class="skwhen ok">✔ 지금 쓸 수 있어요 <small>(공룡 Lv.${v.lock}부터)</small></p>` : `<p class="skwhen">🔒 <b>공룡 Lv.${v.lock}</b>이 되면 쓸 수 있어요 <small>(지금 Lv.${dl}${own ? ' · 이 공룡으로 사냥하면 공룡 경험치가 올라요' : ' · 아직 없는 공룡이에요'})</small></p>`;
+    const grow = !own ? '' : `
       <div class="skup"><div><small>현재</small><b>Lv.${lv}</b><span>피해 ${pct(d, lv, evo)}%</span></div><i>→</i><div><small>다음</small><b>${max ? 'MAX' : `Lv.${lv + 1}`}</b><span>${max ? '-' : `피해 ${pct(d, lv + 1, evo)}%`}</span></div></div>
+      ${v.slot === 0 ? '<p class="hint">공격과 스플래시 스킬은 함께 강해져요</p>' : ''}
       <p class="sknote">${max ? (evo ? '✨ 진화 완료!' : `Lv.10 달성! 진화하면 피해 ×${EVO.mul} · 범위 ×${EVO.range}`) : `다음 효과: <b>${LV_NOTE[lv]}</b> (배율 ${Math.round(LV_MUL[lv] * 100)}%)`}</p>
       ${max ? '' : `<div class="row">${costLine(c)}<button class="btn small" data-act="up" ${SK.canUpgradeSkill(save, d.skillId) ? '' : 'disabled'}>⬆ 강화 (100% 성공)</button></div>`}
-      ${max && !evo ? `<div class="row">${costLine(evolveCost())}<button class="btn small" data-act="evo" ${SK.canEvolve(save, d.skillId) ? '' : 'disabled'}>🌈 진화</button></div>${SK.dinoLv(save, d.dinosaurId) < EVO.dinoLv ? `<p class="hint">진화 조건: 공룡 Lv.${EVO.dinoLv}</p>` : ''}` : ''}`;
-    const list = slot && open ? `<h3>${TYPE_NAME[slot]} 바꾸기 <small>(같은 종류끼리 · 전투 중에는 못 바꿔요)</small></h3><div class="sklist">${cand.map(k => `<button class="skc${k.skillId === d.skillId ? ' on' : ''}" style="--rc:${rarCol(k.rarity)}" data-act="equip" data-v="${k.skillId}"><img src="${dinoThumb(k.dinosaurId)}" alt=""><i>${ELEMENTS[k.element].icon}</i><b>${k.skillName}</b><small>${speciesById(k.dinosaurId).name} · Lv.${SK.skillLv(save, k.skillId)}</small></button>`).join('')}</div>` : '';
+      ${max && !evo ? `<div class="row">${costLine(evolveCost())}<button class="btn small" data-act="evo" ${SK.canEvolve(save, d.skillId) ? '' : 'disabled'}>🌈 진화</button></div>${dl < EVO.dinoLv ? `<p class="hint">진화 조건: 공룡 Lv.${EVO.dinoLv}</p>` : ''}` : ''}`;
+    const list = own && v.slot && open ? `<h3>${v.slot === 1 ? '특수 스킬' : '궁극기'} 바꾸기 <small>(같은 종류끼리 · 전투 중에는 못 바꿔요)</small></h3><div class="sklist">${cand.map(k => `<button class="skc${k.skillId === d.skillId ? ' on' : ''}" style="--rc:${rarCol(k.rarity)}" data-act="equip" data-v="${k.skillId}"><img src="${dinoThumb(k.dinosaurId)}" alt=""><i>${ELEMENTS[k.element].icon}</i><b>${k.skillName}</b><small>${speciesById(k.dinosaurId).name} · Lv.${SK.skillLv(save, k.skillId)}</small></button>`).join('')}</div>` : '';
+    // 버튼 배치 미리보기: 공격·궁극기 고정, 스킬 두 칸은 자리 바꾸기
+    const mini = (i: number, cls: string) => { const w = V[i], op = own && dl >= w.lock; return `<span class="mb ${cls}${op ? '' : ' lock'}"><i>${op ? w.icon : '🔒'}</i><b>${i === 0 ? '공격' : w.name}</b><kbd>${keyOf(i)}</kbd></span>`; };
+    const layout = `<div class="sklay"><h3>버튼 배치 <small>공격·궁극기는 고정, 스킬 두 칸은 원하는 자리로</small></h3><div class="mbox">${mini(3, 'ult')}${mini(sw ? 2 : 1, 'pb')}${mini(sw ? 1 : 2, 'pa')}${mini(0, 'atk')}</div><button class="btn small" data-act="swap">⇄ 스킬 두 칸 자리 바꾸기</button></div>`;
     return `${head(`스킬 관리 <small>${sp.name}</small>`)}<div class="panel skills">
       <div class="skdino"><img src="${dinoThumb(id)}" alt=""><div><b>${sp.name} <em>공룡 Lv.${dl}</em></b><div class="prog"><i><b style="width:${xpw}%"></b></i><span>${dl >= SK.DINO_MAX ? 'MAX' : `${o?.xp ?? 0} / ${SK.dinoNeed(dl)}`}</span></div></div></div>
-      <p class="mats">${SK_MATS.map(k => `<span title="${MATS[k].name}">${MATS[k].icon} ${save.mats[k] ?? 0}</span>`).join('')}</p>
-      <div class="skslots">${eq.map((k, i) => { const op = SK.slotOpen(save, id, i + 1), ev = SK.skillEvo(save, k.skillId); return `<button class="sks${i === slot ? ' on' : ''}${op ? '' : ' lock'}${ev ? ' evo' : ''}" style="--rc:${rarCol(k.rarity)};--el:${ELEMENTS[k.element].css}" data-act="slot" data-v="${i}"><small>${TYPE_NAME[i]}</small><i>${op ? ELEMENTS[k.element].icon : '🔒'}</i><b>${ev ? k.evoName : k.skillName}</b><em>${op ? `Lv.${SK.skillLv(save, k.skillId)}` : `공룡 Lv.${UNLOCK[i]}`}</em></button>`; }).join('')}</div>
-      <div class="skd" style="--rc:${rarCol(d.rarity)}"><div class="dd-h"><h3>${E.icon} ${evo ? d.evoName : d.skillName}</h3><span class="tag rar" style="--rc:${rarCol(d.rarity)}">${R.name}</span><span class="tag">${E.name} · ${E.statusName}</span></div>
-        <p>${d.description}</p><p class="small">${slot === 0 ? '빠른 연속 공격' : slot === 1 ? `재사용 ${d.cooldown}초` : '게이지 100%가 되면 사용 (기본 +3 · 특수 +6 적중마다)'} · ${E.desc}</p>
-        ${info}<div class="row"><button class="btn small" data-act="demo">▶ 미리보기</button></div><p class="msg">${msg}</p></div>${list}</div>`;
+      ${own ? `<p class="mats">${SK_MATS.map(k => `<span title="${MATS[k].name}">${MATS[k].icon} ${save.mats[k] ?? 0}</span>`).join('')}</p>` : ''}
+      <div class="skslots">${V.map((w, i) => { const op = own && dl >= w.lock, ev = SK.skillEvo(save, w.d.skillId) && i > 0; return `<button class="sks${i === tab ? ' on' : ''}${op ? '' : ' lock'}${ev ? ' evo' : ''}" style="--rc:${rarCol(w.d.rarity)};--el:${ELEMENTS[w.d.element].css}" data-act="tab" data-v="${i}"><small>${w.t}</small><i>${op ? w.icon : '🔒'}</i><b>${w.name}</b><em>${op ? '✔ 사용 가능' : `공룡 Lv.${w.lock}`}</em></button>`; }).join('')}</div>
+      <div class="skd" style="--rc:${rarCol(d.rarity)}"><div class="dd-h"><h3>${v.icon} ${v.name}</h3><span class="tag rar" style="--rc:${rarCol(d.rarity)}">${R.name}</span><span class="tag">${E.name} · ${E.statusName}</span></div>
+        <p>${v.how}</p><p class="small">버튼: ${keyOf(tab)} · ${E.desc}</p>
+        ${when}${grow}<div class="row"><button class="btn small" data-act="demo">▶ 미리보기</button></div><p class="msg">${msg}</p></div>${list}${layout}</div>`;
   };
+  const cur = () => views()[tab].d;
   const acts: Acts = {
-    back: () => app.go('select'),
-    slot: v => { slot = +v; msg = ''; redraw(); },
-    up: () => { const d = SK.equippedSkills(save, id)[slot]; if (SK.upgradeSkill(save, d.skillId)) { persist(); sfx('level'); msg = `강화 성공! Lv.${SK.skillLv(save, d.skillId)}`; } redraw(); },
-    evo: () => { const d = SK.equippedSkills(save, id)[slot]; if (SK.evolveSkill(save, d.skillId)) { persist(); msg = `진화! ${d.evoName}`; unlockShow(d, '스킬 진화!'); } redraw(); },
-    equip: v => { if (slot && SK.equipSkill(save, id, slotNo(), v)) { persist(); sfx('pop'); msg = '장착했어요'; } redraw(); },
-    demo: () => { const d = SK.equippedSkills(save, id)[slot]; app.demo(slot === 0 ? ['slash', 'slash', 'slash'] : [d.animationType]); },
+    back: () => app.go(back),
+    tab: v => { tab = +v; msg = ''; redraw(); },
+    up: () => { if (!own) return; const d = cur(); if (SK.upgradeSkill(save, d.skillId)) { persist(); sfx('level'); msg = `강화 성공! Lv.${SK.skillLv(save, d.skillId)}`; } redraw(); },
+    evo: () => { if (!own) return; const d = cur(); if (SK.evolveSkill(save, d.skillId)) { persist(); msg = `진화! ${d.evoName}`; unlockShow(d, '스킬 진화!'); } redraw(); },
+    equip: v => { const sl = views()[tab].slot; if (own && sl && SK.equipSkill(save, id, (sl + 1) as 2 | 3, v)) { persist(); sfx('pop'); msg = '장착했어요'; } redraw(); },
+    swap: () => { save.set.skSwap = !save.set.skSwap; persist(); sfx('pop'); msg = '버튼 자리를 바꿨어요'; redraw(); },
+    demo: () => app.demo(views()[tab].demo),
   };
   const el = mount('skills', draw(), acts);
   const redraw = () => { el.innerHTML = draw(); };
