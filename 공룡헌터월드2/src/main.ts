@@ -8,6 +8,7 @@ import { finishHunt, mapPlan, type HuntPlan } from './meta/Meta';
 import { frame as fr } from './core/frame';
 import { bgm, suspendAudio, unlockAudio } from './audio/AudioManager';
 import { buildThumbs } from './ui/Thumbs';
+import { Post } from './core/post';
 import * as S from './ui/Screens';
 import { coopState, friendsScreen, gameChat, leaveCoop, lobbyScreen } from './ui/CoopScreens';
 
@@ -19,6 +20,8 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 // 색을 살리는 톤매핑 (밝은 하늘·용암도 하얗게 날아가지 않게)
 renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0;
 buildThumbs(renderer);
+/** 화면 후처리 (빛 번짐·색감·구석 그림자): 그래픽 '높음' 이상 */
+const post = new Post(renderer);
 
 const show = new Showcase();
 let game: GameScene | null = null, mode = 'menu';
@@ -27,7 +30,7 @@ let game: GameScene | null = null, mode = 'menu';
 function resize() {
   const { w, h } = fr(), root = document.documentElement.style;
   root.setProperty('--fw', w + 'px'); root.setProperty('--fl', Math.round((innerWidth - w) / 2) + 'px');
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, [1, 1.3, 1.7, 2][qLv()])); renderer.shadowMap.enabled = qLv() > 0; renderer.setSize(w, h);
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, [1, 1.3, 1.7, 2][qLv()])); renderer.shadowMap.enabled = qLv() > 0; renderer.setSize(w, h); post.setSize(w, h); post.setLevel(qLv());
   show.shift = mode === 'result' || mode === 'maps' ? { x: 0, y: 0 } : mode === 'menu' ? { x: 0, y: -0.04 } : { x: 0, y: 0.31 };
   show.dist = mode === 'select' ? 1.5 : 1.15;
   root.setProperty('--z', String(Math.max(0.5, Math.min(1.6, w / 400))));
@@ -88,9 +91,9 @@ document.addEventListener('visibilitychange', () => { suspendAudio(document.hidd
 document.addEventListener('gesturestart', e => e.preventDefault());
 
 let last = performance.now();
-function tick(dt: number) { if (game) { game.update(dt); if (game) renderer.render(game.scene, game.camera); } else if (mode !== 'dexWeapon' && mode !== 'settings' && mode !== 'missions' && mode !== 'attend' && mode !== 'shop' && mode !== 'stats') { show.update(dt); renderer.render(show.scene, show.camera); } }
+function tick(dt: number) { if (game) { game.update(dt); if (game) { post.light(game.scene); post.draw(game.scene, game.camera); } } else if (mode !== 'dexWeapon' && mode !== 'settings' && mode !== 'missions' && mode !== 'attend' && mode !== 'shop' && mode !== 'stats') { show.update(dt); post.light(show.scene); post.draw(show.scene, show.camera); } }
 renderer.setAnimationLoop(() => { const n = performance.now(), dt = Math.min(0.1, (n - last) / 1000); last = n; tick(dt); });
 app.go('menu');
 
 // 자동 테스트용 (#test 로 열었을 때만)
-if (location.hash === '#test') Object.assign(window, { __dh: { app, save, show, renderer, get game() { return game; }, step(n: number, dt = 1 / 60) { for (let i = 0; i < n; i++) if (game) game.update(dt); } } });
+if (location.hash === '#test') Object.assign(window, { __dh: { app, save, show, renderer, post, get game() { return game; }, step(n: number, dt = 1 / 60) { for (let i = 0; i < n; i++) if (game) game.update(dt); } } });
