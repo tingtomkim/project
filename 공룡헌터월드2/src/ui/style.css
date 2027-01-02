@@ -167,12 +167,19 @@ h1,h2,h3,p,ul{margin:0;padding:0;font-weight:400}
 .sk u{position:absolute;inset:0;background:conic-gradient(rgba(43,29,20,.75) calc(var(--c,0)*360deg),transparent 0)}
 .sk.on{background:var(--gold);transform:scale(.9)}
 .sk-slash{width:108px;height:108px;right:0;bottom:0}.sk-slash .ic{font-size:40px}
-.sk-special{right:118px;bottom:0;background:#ffe9b0}.sk-ult{right:22px;bottom:118px;background:#fff3c4}
+.sk-special{right:118px;bottom:0;background:#ffe9b0}.sk-spin{right:124px;bottom:100px;width:76px;height:76px;background:#d8f5ea}.sk-spin .nm{font-size:11px}.sk-ult{right:22px;bottom:118px;background:#fff3c4;border:5px solid var(--el)}
 .sk .lv{position:absolute;top:6px;right:50%;transform:translateX(50%);font-style:normal;font-size:11px;color:var(--el);text-shadow:0 1px 0 var(--ink),0 0 2px var(--ink)}
 .sk .t{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:24px;color:#fff;text-shadow:0 2px 0 var(--ink);pointer-events:none}
 .sk-ult .t{font-size:16px;top:auto;bottom:8px;inset:auto 0 6px 0}
 .sk.ready{box-shadow:0 0 0 3px var(--ink),0 0 18px 4px var(--el)}
-.sk-ult.full{background:radial-gradient(circle,#fff6b0,#ffc42e);box-shadow:0 0 0 3px var(--ink),0 0 24px 8px #ffd23a;animation:ultGlow .8s ease-in-out infinite alternate}
+.sk-ult.full{background:radial-gradient(circle,#fff6b0,#ffc42e);box-shadow:0 0 0 3px var(--ink),0 0 24px 8px var(--el);animation:ultFull .55s ease-in-out infinite alternate}
+/* 궁극기 충전 완료: 속성 색 테두리가 반짝반짝 + 빛이 한 바퀴 돈다 */
+.sk-ult.full::before{content:'';position:absolute;inset:-4px;border-radius:50%;background:conic-gradient(from var(--sp,0deg),transparent 0 70%,#fff 80%,transparent 90%);animation:ultSpin 1.1s linear infinite;pointer-events:none;mix-blend-mode:screen}
+.sk-ult.full::after{content:'✦';position:absolute;top:2px;right:10px;color:#fff;font-size:18px;text-shadow:0 0 6px var(--el),0 0 12px var(--el);animation:ultTwinkle .7s ease-in-out infinite alternate;pointer-events:none}
+@property --sp{syntax:'<angle>';inherits:false;initial-value:0deg}
+@keyframes ultSpin{to{--sp:360deg}}
+@keyframes ultTwinkle{from{opacity:.2;transform:scale(.6) rotate(0)}to{opacity:1;transform:scale(1.2) rotate(45deg)}}
+@keyframes ultFull{from{border-color:var(--el);box-shadow:0 0 0 3px var(--ink),0 0 16px 4px var(--el)}to{border-color:#fff;box-shadow:0 0 0 3px var(--ink),0 0 36px 14px var(--el);transform:scale(1.07)}}
 @keyframes ultGlow{to{box-shadow:0 0 0 3px var(--ink),0 0 34px 14px #fff08a;transform:scale(1.06)}}
 .h-cut{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:5;background:rgba(10,6,20,.62)}
 .h-cut.go{animation:cutBg 1.15s ease-out forwards}

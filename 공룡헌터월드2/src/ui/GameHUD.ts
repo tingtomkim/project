@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CFG, MOB_GRADES, xpNeed } from '../config/gameConfig';
-import { ELEMENTS, rarCol, UNLOCK, type Element } from '../skills/SkillData';
+import { ELEMENTS, rarCol, SPLASH_LV, UNLOCK, type Element } from '../skills/SkillData';
 import type { Species } from '../characters/DinosaurData';
 import { save } from '../save/SaveManager';
 import { dinoThumb, gearThumb, weaponThumb } from './Thumbs';
@@ -28,7 +28,7 @@ export class GameHUD {
       <div class="h-right"><div class="h-btns">${g.net ? '<button data-a="chat" aria-label="채팅">💬<em data-k="unread" hidden></em></button>' : ''}<button data-m="map" aria-label="지도">🗺️</button><button data-a="pause" aria-label="일시정지">❚❚</button></div><canvas class="h-mini" data-k="mini" hidden></canvas></div>
       <div class="h-toasts" data-k="toasts"></div><div class="h-banner" data-k="banner"></div><div class="h-hurt" data-k="hurt"></div>
       <div class="h-joy" data-k="joy"><i data-k="knob"></i></div>
-      <div class="h-skills">${(['slash', 'special', 'ult'] as const).map((b, i) => { const S = P.slots[i], E = ELEMENTS[S.d.element], R = rarCol(S.d.rarity); return `<button class="sk sk-${b}${S.open ? '' : ' locked'}" data-b="${b}" style="--el:${E.css};--rc:${R}" aria-label="${S.d.skillName}"><span class="ic">${S.open ? E.icon : '🔒'}</span><span class="nm">${S.open ? (S.evo ? S.d.evoName : S.d.skillName) : `공룡 Lv.${UNLOCK[i]}`}</span><kbd>${['J', 'Q', 'Space'][i]}</kbd><em class="lv">${S.open ? `Lv.${S.lv}` : ''}</em><u data-k="cd-${b}"></u><i class="t" data-k="ct-${b}"></i></button>`; }).join('')}</div>
+      <div class="h-skills">${(() => { const S = P.slots[0], E = ELEMENTS[S.d.element], nm = S.evo ? S.d.evoName : S.d.skillName; return `<button class="sk sk-spin${P.spinOpen ? '' : ' locked'}" data-b="spin" style="--el:${E.css};--rc:${rarCol(S.d.rarity)}" aria-label="${nm}"><span class="ic">${P.spinOpen ? '🌪️' : '🔒'}</span><span class="nm">${P.spinOpen ? nm : `공룡 Lv.${SPLASH_LV}`}</span><kbd>R</kbd><u data-k="cd-spin"></u><i class="t" data-k="ct-spin"></i></button>`; })()}${(['slash', 'special', 'ult'] as const).map((b, i) => { const S = P.slots[i], E = ELEMENTS[S.d.element], R = rarCol(S.d.rarity), nm = i === 0 ? '공격' : S.evo ? S.d.evoName : S.d.skillName; return `<button class="sk sk-${b}${S.open ? '' : ' locked'}" data-b="${b}" style="--el:${E.css};--rc:${R}" aria-label="${nm}"><span class="ic">${S.open ? E.icon : '🔒'}</span><span class="nm">${S.open ? nm : `공룡 Lv.${UNLOCK[i]}`}</span><kbd>${['J', 'Q', 'Space'][i]}</kbd><em class="lv">${S.open ? `Lv.${S.lv}` : ''}</em><u data-k="cd-${b}"></u><i class="t" data-k="ct-${b}"></i></button>`; }).join('')}</div>
       <div class="h-cut" data-k="cut"></div><div class="h-flash" data-k="flash"></div>`;
     document.getElementById('ui')!.append(this.el);
     this.el.querySelectorAll<HTMLElement>('[data-k]').forEach(e => { this.q[e.dataset.k!] = e; });
@@ -96,6 +96,7 @@ export class GameHUD {
     q.hp.style.width = p.hp / p.maxHp * 100 + '%'; q.hpl.style.width = p.dispHp / p.maxHp * 100 + '%'; q.hpt.textContent = `${Math.ceil(p.hp)} / ${p.maxHp}`; q.hp.classList.toggle('low', p.hp / p.maxHp < 0.25);
     if (g.boss) { q.bosshp.style.width = g.boss.hp / g.boss.maxHp * 100 + '%'; q.bossl.style.width = g.boss.dispHp / g.boss.maxHp * 100 + '%'; }
     // 스킬 버튼: 대기시간은 어둡게 + 남은 초, 궁극기는 게이지가 차면 금빛
+    const smx = p.maxCd('spin'), ss = p.cd.spin; q['cd-spin'].style.setProperty('--c', String(p.spinOpen && smx ? ss / smx : 0)); q['ct-spin'].textContent = p.spinOpen && ss > 0 ? ss.toFixed(ss < 1 ? 1 : 0) : ''; this.skBtn('spin').classList.toggle('ready', p.spinOpen && ss <= 0);
     const mx = p.maxCd('special'), sc = p.cd.special, ready = p.slots[1].open && sc <= 0;
     q['cd-special'].style.setProperty('--c', String(mx ? sc / mx : 0)); q['ct-special'].textContent = sc > 0 ? sc.toFixed(sc < 1 ? 1 : 0) : '';
     this.skBtn('special').classList.toggle('ready', ready);

@@ -3,8 +3,8 @@ import { Actor } from '../combat/Actor';
 import { calcDamage } from '../combat/CombatSystem';
 import { Trail } from '../combat/EffectSystem';
 import { ATTACKS, CFG } from '../config/gameConfig';
-import { ELEMENTS, EVO, fxTier, lvCd, lvHits, lvRange, skillMul, statusOn, statusPow, type SkillDef } from '../skills/SkillData';
-import { equippedSkills, skillEvo, skillLv, slotOpen } from '../skills/SkillManager';
+import { ELEMENTS, EVO, fxTier, lvCd, lvHits, lvRange, skillMul, statusOn, statusPow, SPLASH_LV, type SkillDef } from '../skills/SkillData';
+import { dinoLv, equippedSkills, skillEvo, skillLv, slotOpen } from '../skills/SkillManager';
 import type { SpecialAnim, Step } from './DinosaurData';
 import { save } from '../save/SaveManager';
 import { angDiff, rand } from '../core/util';
@@ -16,12 +16,14 @@ import { sfx } from '../audio/AudioManager';
 import type { GameScene } from '../scenes/GameScene';
 import type { Species } from './DinosaurData';
 
-export type Skill = 'slash' | 'special' | 'ult';
+export type Skill = 'slash' | 'spin' | 'special' | 'ult';
 /** 스킬 한 칸: 정의 + 레벨 + 진화 + 열림 */
 export interface SkillSlot { d: SkillDef; lv: number; evo: boolean; open: boolean; mul: number; range: number; tier: number; spow: number }
 export class Player extends Actor {
   st: ReturnType<typeof playerStats>; trail: Trail;
-  cd: Record<Skill, number> = { slash: 0, special: 0, ult: 0 };
+  cd: Record<Skill, number> = { slash: 0, spin: 0, special: 0, ult: 0 };
+  /** 스플래시 스킬: 공룡 Lv.10부터 자동으로 배운다 */
+  spinOpen = false;
   /** 궁극기 게이지 0~100: 기본·특수 적중으로 찬다 */
   ult = 0; slots!: SkillSlot[]; hasteT = 0; private healT = 0;
   skill: Skill | null = null;
@@ -40,11 +42,12 @@ export class Player extends Actor {
       const lv = skillLv(save, d.skillId), evo = skillEvo(save, d.skillId);
       return { d, lv, evo, open: slotOpen(save, id, i + 1), mul: skillMul(d, lv, evo), range: lvRange(lv) * (evo ? EVO.range : 1), tier: evo ? 5 : fxTier(lv), spow: statusOn(i + 1, lv) ? statusPow(lv, evo) : 0 };
     });
+    this.spinOpen = dinoLv(save, id) >= SPLASH_LV;
     this.trail.setColor(ELEMENTS[this.slots[0].d.element].color);
   }
   /** 스킬 k의 재사용 대기시간 (궁극기는 게이지) */
-  maxCd(k: Skill) { const s = this.slotOf(k); return k === 'slash' ? 0 : k === 'ult' ? 0 : s.d.cooldown * lvCd(s.lv); }
-  slotOf(k: Skill) { return this.slots[k === 'slash' ? 0 : k === 'special' ? 1 : 2]; }
+  maxCd(k: Skill) { const s = this.slotOf(k); return k === 'spin' ? ATTACKS.spin.cd : k === 'slash' ? 0 : k === 'ult' ? 0 : s.d.cooldown * lvCd(s.lv); }
+  slotOf(k: Skill) { return this.slots[k === 'slash' || k === 'spin' ? 0 : k === 'special' ? 1 : 2]; }
   /** 적을 맞히면 궁극기 게이지가 찬다 */
   charge(n: number) { if (this.slots[2].open) this.ult = Math.min(100, this.ult + n); }
   /** 빛 속성: 맞힐 때마다 조금 회복 (0.25초에 한 번) */
@@ -77,6 +80,9 @@ export class Player extends Actor {
   }
   private begin(k: Skill) {
     this.skill = k; this.idx = 0; this.sets.clear(); const g = this.g, S = this.slotOf(k), E = ELEMENTS[S.d.element];
+    if (k === 'spin') { // 스플래시: 기본 공격 속성으로 빙글 돌며 주변을 모두 친다
+      this.start('spin', ATTACKS.spin.dur); this.cd.spin = this.maxCd('spin'); sfx('whirl'); g.fx.ring(this.pos.x, this.pos.z, this.reach * ATTACKS.spin.reach * S.range, E.color, 0.5, 0.3); return;
+    }
     if (k !== 'slash') {
       g.specials++; this.start(S.d.animationType as SpecialAnim, S.d.dur); this.cd[k] = this.maxCd(k);
       this.leapD = Math.min(99, ...g.monsters.filter(m => m.hp > 0 && Math.abs(angDiff(this.yaw, this.yawTo(m))) < 0.7).map(m => Math.max(0, this.distTo(m) - m.radius)));
@@ -93,7 +99,7 @@ export class Player extends Actor {
   }
   update(dt: number) {
     const g = this.g, inp = g.input;
-    for (const k of ['special', 'ult'] as const) this.cd[k] = Math.max(0, this.cd[k] - dt);
+    for (const k of ['spin', 'special', 'ult'] as const) this.cd[k] = Math.max(0, this.cd[k] - dt);
     this.hasteT -= dt; this.healT -= dt;
     this.inv = Math.max(0, this.inv - dt); this.tickBlasts(dt);
     if ((this.buffAtkT -= dt) <= 0) this.buffAtk = 1; if ((this.buffDefT -= dt) <= 0) this.buffDef = 1;
@@ -108,7 +114,7 @@ export class Player extends Actor {
       const free = !this.action || (this.skill === 'slash' && this.prog > 0.78);
       if (free) {
         const [, s2, s3] = this.slots;
-        const k: Skill | null = s3.open && this.ult >= 100 && inp.take('ult') ? 'ult' : s2.open && this.cd.special <= 0 && inp.take('special') ? 'special' : inp.take('slash') || inp.held('slash') ? 'slash' : null;
+        const k: Skill | null = s3.open && this.ult >= 100 && inp.take('ult') ? 'ult' : s2.open && this.cd.special <= 0 && inp.take('special') ? 'special' : this.spinOpen && this.cd.spin <= 0 && inp.take('spin') ? 'spin' : inp.take('slash') || inp.held('slash') ? 'slash' : null;
         if (k) { this.yaw = g.aimYaw(mag > 0.2 ? Math.atan2(mv.x, mv.y) : this.yaw); this.begin(k); }
       }
       // 이동
@@ -134,11 +140,12 @@ export class Player extends Actor {
     const g = this.g; this.actT += dt; const t = this.prog;
     if (this.skill === 'special' || this.skill === 'ult') this.runSpecial(dt, t, this.slotOf(this.skill), this.skill === 'ult');
     else if (this.skill) {
-      const a = ATTACKS.slash, S = this.slots[0], E = ELEMENTS[S.d.element], hits = [...a.hits, ...(lvHits(S.lv) ? [0.8] : [])];
-      if (t < 0.5) { this.pos.x += Math.sin(this.yaw) * 3.2 * dt; this.pos.z += Math.cos(this.yaw) * 3.2 * dt; } // 한 발 내딛기
+      const spin = this.skill === 'spin', a = ATTACKS[spin ? 'spin' : 'slash'], S = this.slots[0], E = ELEMENTS[S.d.element], hits = spin ? a.hits : [...a.hits, ...(lvHits(S.lv) ? [0.8] : [])];
+      if (spin && Math.random() < 0.5) g.fx.puff(this.pos.x, 0.4, this.pos.z, E.color, 1, 0.3);
+      if (!spin && t < 0.5) { this.pos.x += Math.sin(this.yaw) * 3.2 * dt; this.pos.z += Math.cos(this.yaw) * 3.2 * dt; } // 한 발 내딛기
       while (this.idx < hits.length && t >= hits[this.idx]) {
         const extra = this.idx > 0; this.idx++; const reach = this.reach * a.reach * S.range;
-        g.combat.playerHit({ x: this.pos.x, z: this.pos.z, yaw: this.yaw, range: reach, arc: a.arc, mul: a.mul * S.mul * (extra ? 0.5 : 1), kb: a.kb, kind: 'slash', el: S.d.element, spow: S.spow, tier: S.tier, slot: 1 });
+        g.combat.playerHit({ x: this.pos.x, z: this.pos.z, yaw: this.yaw, range: reach, arc: a.arc, mul: a.mul * S.mul * (extra && !spin ? 0.5 : 1), kb: a.kb, kind: 'slash', el: S.d.element, spow: S.spow, tier: S.tier, slot: 1 });
         // 이펙트 단계: Lv.3부터 속성 파편, Lv.5부터 속성 폭발 고리
         if (S.tier >= 1) { const x = this.pos.x + Math.sin(this.yaw) * reach * 0.6, z = this.pos.z + Math.cos(this.yaw) * reach * 0.6; g.fx.burst(x, 1, z, [E.color, E.color2], 3 + S.tier * 2, 'chip', 5, 0.16); if (S.tier >= 2) g.fx.ring(x, z, 1.5 + S.tier * 0.3, E.color, 0.3, 0.8); }
       }

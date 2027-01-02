@@ -100,6 +100,8 @@ export interface SkillDef {
   pattern?: string;
 }
 export const UNLOCK = [1, 5, 10];
+/** 스플래시 스킬(기본 공격 이름의 회오리 공격)이 열리는 공룡 레벨 */
+export const SPLASH_LV = 10;
 const BASIC_CD = 0.45, SPECIAL_CD = 8;
 
 // 공룡별 이름을 정해 둔 스킬 (기획서). 나머지는 속성별 이름표에서 차례로 나눠 준다

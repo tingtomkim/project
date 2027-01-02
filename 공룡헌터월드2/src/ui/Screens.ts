@@ -15,7 +15,7 @@ import { applyVolume, sfx } from '../audio/AudioManager';
 import { dinoThumb, gearThumb, weaponThumb } from './Thumbs';
 import type { HuntResult } from '../scenes/GameScene';
 import * as M from '../meta/Meta';
-import { dinoTier, ELEMENTS, EVO, LV_MUL, LV_NOTE, MAX_SKILL_LV, RARITIES, UNLOCK, evolveCost, rarCol, skillMul, upgradeCost, type Cost, type SkillDef } from '../skills/SkillData';
+import { dinoTier, ELEMENTS, EVO, LV_MUL, LV_NOTE, MAX_SKILL_LV, RARITIES, SPLASH_LV, UNLOCK, evolveCost, rarCol, skillMul, upgradeCost, type Cost, type SkillDef } from '../skills/SkillData';
 import * as SK from '../skills/SkillManager';
 import { TITLE } from '../config/edition';
 import { PER_REGION, PER_THEME, PET_THEME, REGIONS, REGION_BOSS, THEMES, themeName } from '../meta/Themes';
@@ -409,5 +409,7 @@ export function resultScreen(app: AppApi, r: HuntResult, rw: M.HuntReward | null
     <div class="row">${coop ? '<button class="btn big" data-act="lobby">대기실로</button><button class="btn" data-act="menu">방 나가기</button>' : `<button class="btn big" data-act="again">${M.bossReady(save) ? '??? 보스에게!' : '다음 사냥!'}</button><button class="btn" data-act="maps">지도</button><button class="btn" data-act="menu">로비</button>`}</div></div>${Array.from({ length: 30 }, (_, i) => `<i class="conf" style="left:${i * 3.3}%;--d:${(i * 0.37) % 2.4}s;--c:${['#ffc42e', '#f0562b', '#6cc04a', '#5fb2ff', '#ff8fc0'][i % 5]}"></i>`).join('')}`,
     { again: () => app.play(M.nextPlan(save)), maps: () => app.go('maps'), menu: () => app.go('menu'), lobby: () => app.lobby() });
   r.opened.forEach((slot, i) => setTimeout(() => unlockShow(SK.equippedSkills(save, save.dino)[slot - 1]), 600 + i * 2700));
+  // 스플래시 스킬은 궁극기와 같은 공룡 Lv.10에 열린다 (UNLOCK[2] === SPLASH_LV)
+  if (r.opened.includes(3) && UNLOCK[2] === SPLASH_LV) setTimeout(() => unlockShow(SK.equippedSkills(save, save.dino)[0], '스플래시 스킬 해금!'), 600 + r.opened.length * 2700);
   d.querySelectorAll<HTMLElement>('[data-n]').forEach(e => { const n = +e.dataset.n!, t0 = performance.now(); const f = () => { const u = Math.min(1, (performance.now() - t0) / 900); e.textContent = Math.round(n * u).toLocaleString('ko-KR'); if (u < 1 && e.isConnected) requestAnimationFrame(f); }; f(); });
 }

@@ -44,7 +44,7 @@ export function run() {
     g.player.ult = 50; g.input.press('ult'); step(0.5); ok('게이지가 덜 차면 궁극기 못 씀', g.player.skill !== 'ult');
     g.player.ult = 100; D.save.set.ult = true; g.input.press('ult'); D.step(2); const cut = g.cutT > 0 && document.querySelector('.h-cut.go'); for (let i = 0; i < 400 && g.player.action; i++) D.step(1);
     ok('궁극기: 컷인 · 주변 모두 타격 · 게이지 0', cut && around.every(q => q.hp < 1e5) && g.player.ult < 30, around.map(q => 1e5 - q.hp).join());
-    ok('HUD 스킬 버튼 3개 (기본·특수·궁극기)', document.querySelectorAll('.h-skills .sk').length === 3 && !!document.querySelector('.sk-ult'));
+    ok('HUD 스킬 버튼 4개 (공격·스플래시·특수·궁극기)', document.querySelectorAll('.h-skills .sk').length === 4 && !!document.querySelector('.sk-ult') && !!document.querySelector('.sk-spin') && document.querySelector('.sk-slash .nm').textContent === '공격');
     ok('HUD에 점수·가방·무기 표시 없음', !document.querySelector('.h-score') && !document.querySelector('[data-a=bag]') && !document.querySelector('.h-weapon'));
   });
   guard('이동', () => { start('veloci'); clear(); g.input.keys.add('KeyD'); step(1); const walk = g.player.pos.x; g.player.pos.set(0, 0, 6); g.input.keys.add('ShiftLeft'); step(1); ok('이동/달리기', walk > 4 && g.player.pos.x > walk * 1.2, `${walk.toFixed(1)} ${g.player.pos.x.toFixed(1)}`); g.input.keys.clear(); });
@@ -136,7 +136,7 @@ export function run() {
     resetSave(); D.save.level = 1; const dino = Object.keys(D.save.owned)[0]; start(dino, 'grass', 1); clear(); g.player.hp = g.player.maxHp = 1e5;
     D.save.owned[dino].lv = 1; D.app.play(mapPlan(D.save, 'grass')); g = D.game; clear(); g.player.hp = g.player.maxHp = 1e5;
     g.input.press('special'); g.player.ult = 100; g.input.press('ult'); D.step(3); ok('공룡 Lv.1: 특수·궁극기 잠김', g.specials === 0, String(g.player.skill));
-    ok('HUD 잠금 표시 (자물쇠 + 조건)', document.querySelectorAll('.sk.locked').length === 2 && document.querySelector('.sk-special').textContent.includes('Lv.5'));
+    ok('HUD 잠금 표시 (자물쇠 + 조건)', document.querySelectorAll('.sk.locked').length === 3 && document.querySelector('.sk-special').textContent.includes('Lv.5') && document.querySelector('.sk-spin').textContent.includes('Lv.10'));
     const v1 = g.player.st.spd; D.save.level = 60; g.player.refreshStats(); ok('레벨이 오르면 이동·공격 속도 성장', g.player.st.spd > v1 * 1.2 && g.player.st.aspd > 0.99, v1.toFixed(2) + '->' + g.player.st.spd.toFixed(2));
     D.save.owned[dino].lv = 5; g.player.refreshSkills(); D.step(2); g.input.press('special'); D.step(3); ok('공룡 Lv.5: 특수 스킬 사용', g.specials === 1);
     D.save.level = 1; D.save.points = 0; D.save.xp = 0; D.save.map.lv = 50; g.addXp(500); ok('레벨이 오를 때마다 능력치 포인트 1개', D.save.level > 1 && D.save.points === D.save.level - 1, `Lv.${D.save.level} pt ${D.save.points}`);
