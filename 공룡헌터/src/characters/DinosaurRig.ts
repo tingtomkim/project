@@ -32,6 +32,14 @@ const arm = (m: number, d: number, w: number, len: number) =>
 
 /** 스피노 모양을 빌리지만 등 돛은 없는 공룡 */
 const NO_SAIL = ['baryo', 'sucho'];
+/** 상어 지느러미: 앞은 둥글게 눕고 뒤는 오목하게 파인 세모. 바닥 가운데가 원점, +z가 앞 */
+function sharkFin(g: Geo, c: number, h: number, len: number, thick: number, y: number, z: number, tilt: number) {
+  const s = new THREE.Shape(), l = len / 2, bevel = thick * 0.3;
+  s.moveTo(l, 0); s.quadraticCurveTo(l * 0.35, h * 0.8, -l * 0.95, h); s.quadraticCurveTo(-l * 0.3, h * 0.45, -l * 0.75, 0); s.closePath();
+  const e = new THREE.ExtrudeGeometry(s, { depth: thick - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 10 });
+  e.translate(0, 0, -(thick - bevel * 2) / 2).rotateY(-Math.PI / 2);
+  return g.add(e, c, 0, y, z, tilt);
+}
 /** 두 발 공룡 (육식 + 조각류) */
 function biped(s: Species): Rig {
   const [m, b, a] = s.colors, d = shade(m, -0.25), id = s.look ?? s.id;
@@ -43,6 +51,8 @@ function biped(s: Species): Rig {
   const body = new Geo().box(w, 0.9, 1.3, m, 0, 1.22, 0, -0.28).box(w * 0.82, 0.6, 1.05, b, 0, 1.05, 0.17, -0.28);
   if (['allo', 'tarbo', 'trex', 'veloci', 'igua'].includes(id)) for (let i = 0; i < 3; i++) body.box(w * 1.03, 0.34, 0.13, a, 0, 1.5 + i * 0.09, -0.38 + i * 0.34, -0.28);
   if (id === 'spino' && !NO_SAIL.includes(s.id)) for (let i = 0; i < 7; i++) { const h = [0.5, 0.85, 1.15, 1.3, 1.15, 0.85, 0.5][i]; body.box(0.12, h, 0.2, i % 2 ? a : shade(a, 0.3), 0, 1.5 + h / 2 + i * 0.04, -0.6 + i * 0.2); }
+  // 콘카베나토르: 등에 상어 지느러미 (안쪽에 밝은 무늬 한 겹)
+  if (s.id === 'concav') { sharkFin(body, d, 1.25, 1.05, 0.2, 1.52, -0.12, -0.28); sharkFin(body, a, 0.72, 0.6, 0.25, 1.56, -0.16, -0.28); }
   if (id === 'giga') for (let i = 0; i < 5; i++) body.cone(0.14, 0.38, a, 0, 1.68 + i * 0.07, -0.5 + i * 0.25, -0.3);
   if (id === 'tarbo') for (const x of [-0.26, 0.26]) for (let i = 0; i < 3; i++) body.cone(0.1, 0.3, a, x, 1.68 + i * 0.08, -0.4 + i * 0.36);
   if (id === 'carno') for (let i = 0; i < 8; i++) body.ball(0.07, 0.06, 0.07, a, (i % 2 ? 1 : -1) * w * 0.45, 1.3 + (i % 3) * 0.12, -0.5 + i * 0.13);

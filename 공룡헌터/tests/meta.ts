@@ -23,7 +23,7 @@ let fails = 0; const ok = (n: string, c: boolean, info = '') => { console.log(`$
 
 const KILLS = 65, GATE = 0.85; /* 한 판 50~100마리 중 80~100%를 잡으면 보스 */
 const byPow = WEAPONS.filter(w => !w.gold).sort((a, b) => a.power - b.power), goldW = WEAPONS.find(w => w.gold)!;
-const helm = GEAR.filter(g => g.slot === 'helmet').sort((a, b) => a.def + a.hp / 4 - b.def - b.hp / 4), arm = GEAR.filter(g => g.slot === 'armor' && !g.gold).sort((a, b) => a.def + a.hp / 4 - b.def - b.hp / 4), goldA = GEAR.find(g => g.gold)!;
+const helm = GEAR.filter(g => g.slot === 'helmet' && !g.gold).sort((a, b) => a.def + a.hp / 4 - b.def - b.hp / 4), arm = GEAR.filter(g => g.slot === 'armor' && !g.gold).sort((a, b) => a.def + a.hp / 4 - b.def - b.hp / 4), goldA = GEAR.find(g => g.slot === 'armor' && g.gold)!;
 const NO = { hp: 0, atk: 0, def: 0, crit: 0, spd: 0 };
 /** 키우는 아이: 무기·장비는 날마다 조금씩 좋은 것을 만들고, 등급·강화도 천천히 오른다 */
 function gearUp(d: number, goldDay: number, armorDay: number) {

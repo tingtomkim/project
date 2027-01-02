@@ -42,7 +42,7 @@ export const SETS: SetDef[] = [
   S('farm', '농장 세트', 'corn', 'hFlower', 'aCorn', [['hp', 10]], [['hp', 10], ['spd', 8]]),
   S('knight', '기사 세트', 'spear', 'hKnight', 'aKnight', [['atk', 8]], [['atk', 8], ['def', 10]]),
   S('viking', '바이킹 세트', 'axe', 'hViking', 'aSamurai', [['atk', 10]], [['atk', 10], ['crit', 8]]),
-  S('gold', '황금 용왕 세트', 'gold', undefined, 'aGold', [['atk', 15], ['hp', 15], ['def', 15]], []),
+  S('gold', '황금 용왕 세트', 'gold', 'hGold', 'aGold', [['atk', 15], ['hp', 15], ['def', 15]], [['crit', 10], ['spd', 10]]),
 ];
 export const setOf = (id: string) => SETS.find(s => s.weapon === id || s.helmet === id || s.armor === id);
 /** 지금 낀 무기·투구·갑옷으로 맞춘 세트 효과 */

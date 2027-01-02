@@ -98,14 +98,15 @@ export function run() {
   guard('화면', () => { for (const k of ['menu', 'select', 'maps', 'dexDino', 'dexWeapon', 'dexGear', 'missions', 'attend', 'shop', 'stats', 'pets', 'settings']) { D.app.go(k); } D.app.go('maps'); ok('지도: 테마 10 + ??? 보스', document.querySelectorAll('.tcard').length === 11); D.app.go('menu'); });
   guard('투구·갑옷', () => {
     resetSave(); const n = { helmet: GEAR.filter(x => x.slot === 'helmet').length, armor: GEAR.filter(x => x.slot === 'armor').length };
-    ok('장비 25종 (투구 12 · 갑옷 12 · 황금 갑옷)', n.helmet === 12 && n.armor === 13 && GEAR.length === 25 && WEAPONS.length === 25, JSON.stringify(n));
+    ok('장비 26종 (투구 12 · 갑옷 12 · 황금 모자 · 황금 갑옷)', n.helmet === 13 && n.armor === 13 && GEAR.length === 26 && WEAPONS.length === 25, JSON.stringify(n));
     const st0 = Inv.playerStats('trex'); Inv.addGear('hViking', 2); Inv.wear('helmet', 'hViking'); Inv.addGear('aKnight', 1); Inv.wear('armor', 'aKnight'); const st1 = Inv.playerStats('trex');
     ok('장비가 방어력·체력을 올림', st1.def > st0.def && st1.hp > st0.hp, st0.def + '->' + st1.def.toFixed(1));
     start('trex'); const heads = []; g.player.model.root.traverse(o => { if (o.isMesh) heads.push(o); }); D.step(2);
     ok('입으면 모습이 바뀜', g.player.model.gear.helmet && g.player.model.gear.armor && g.player.model.gear.helmet.parent);
     let gold = 0; for (let i = 0; i < 300; i++) if (gearById(rollGear()).gold) gold++; ok('황금 장비는 떨어지지 않음', gold === 0);
     ok('금화 없으면 황금 갑옷 못 만듦', !Inv.craftGear('aGold', 4)); Object.assign(D.save.mats, { gold: 999, scale: 999, bone: 99, hide: 99, branch: 99 });
-    ok('황금 갑옷·무기 제작', Inv.craftGear('aGold', 4) && Inv.craft('gold', 4));
+    ok('황금 갑옷·무기·모자 제작', Inv.craftGear('aGold', 4) && Inv.craft('gold', 4) && Inv.craftGear('hGold', 4));
+    Inv.equip('gold'); Inv.wear('helmet', 'hGold'); Inv.wear('armor', 'aGold'); ok('황금 용왕 세트 3개 효과', Inv.activeSets().some(x => x.set.id === 'gold' && x.n === 3));
   });
   guard('기술 잠금 · 별 · 세트 · 시작 공룡', () => {
     const starts = new Set(); for (let i = 0; i < 12; i++) { resetSave(); starts.add(Object.keys(D.save.owned)[0]); } ok('시작 공룡은 무작위 1마리', starts.size > 1 && Object.keys(D.save.owned).length === 1, [...starts].join());

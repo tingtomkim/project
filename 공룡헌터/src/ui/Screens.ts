@@ -247,7 +247,7 @@ function gearPanel(host: HTMLElement, changed: () => void) {
 }
 const ownedN = (o: Record<string, unknown>, l: { id: string }[]) => l.filter(x => o[x.id]).length;
 export function weaponDex(app: AppApi, gear: boolean) {
-  const d = mount('dexw', `${head(gear ? `장비 도감 <small>${ownedN(save.gear, GEAR)}/${GEAR.length}</small>` : `무기 도감 <small>${ownedN(save.weapons, WEAPONS)}/${WEAPONS.length}</small>`)}<p class="hint">무기·장비는 줍지 않고 재료로 만들어요. ${gear ? '황금 용왕 갑옷' : '황금 티라노 대검'}은 보스가 주는 💰금화를 모아 만들어요 (금화 ${matCount('gold')}개)</p><div class="slot"></div>`, { back: () => app.go('menu') });
+  const d = mount('dexw', `${head(gear ? `장비 도감 <small>${ownedN(save.gear, GEAR)}/${GEAR.length}</small>` : `무기 도감 <small>${ownedN(save.weapons, WEAPONS)}/${WEAPONS.length}</small>`)}<p class="hint">무기·장비는 줍지 않고 재료로 만들어요. ${gear ? '황금 모자와 황금 용왕 갑옷' : '황금 티라노 대검'}은 보스가 주는 💰금화를 모아 만들어요 (금화 ${matCount('gold')}개)</p><div class="slot"></div>`, { back: () => app.go('menu') });
   const h = document.createElement('div'); h.className = 'wpanel'; d.querySelector('.slot')!.replaceChildren(h);
   if (gear) gearPanel(h, () => app.bagChanged()); else weaponPanel(h, () => app.bagChanged());
 }
