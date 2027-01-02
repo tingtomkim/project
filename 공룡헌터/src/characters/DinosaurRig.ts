@@ -63,6 +63,8 @@ function biped(s: Species): Rig {
     }
   }
   eyes(head, hw * 0.4, hy + 0.17 * hs, hz + 0.28 * hs, 0.15 * Math.max(hs, 1));
+  // 케라토사우루스: 코 위 뿔 (눈 위 뿔은 carno 모양에서 물려받음)
+  if (s.id === 'cerato') head.ball(0.1, 0.06, 0.16, 0xf4e6c8, 0, hy + 0.15 * hs, sz + sn * 0.2).cone(0.1, 0.42, 0xf4e6c8, 0, hy + 0.34 * hs, sz + sn * 0.24, 0.25, 0, 0, 6);
   const top = hy + 0.33 * hs;
   switch (id) {
     case 'trex': for (const x of [-1, 1]) head.box(0.26, 0.1, 0.34, a, x * 0.3, top, hz + 0.25, 0, 0, x * -0.2); break;
