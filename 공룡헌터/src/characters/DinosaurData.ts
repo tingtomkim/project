@@ -178,11 +178,11 @@ SPECIES.push(
   hab(sp('diplomo', '디플로모케라스', 'carn', 'shell', 0.95, [0xd8c8a8, 0xffffff, 0x8a6a4a], [135, 13, 10, 5.0], [1.0, 1.15, 1.0, 0.14],
     { name: '클립 껍데기 휘두르기', desc: '구부러진 껍데기로 두 번 후려쳐요', cd: 6.5, dur: 0.9, anim: 'tailslam', steps: [arc(0.35, 4.5, 3, 1.5, 12), arc(0.7, 4.5, 3, 1.5, 12, 'quake')] }), 'sea'),
   // 하이브리드: 이 게임만의 연구소 공룡
-  hab(sp('mutarex', '돌연변이 렉스', 'carn', 'theropod', 1.3, [0x5a4a5a, 0xc8b8c8, 0xd94a8a], [200, 20, 10, 5.0], [0.85, 1.1, 1.6, 0.13],
+  hab(sp('mutarex', 'D-렉스', 'carn', 'theropod', 1.3, [0x5a4a5a, 0xc8b8c8, 0xd94a8a], [200, 20, 10, 5.0], [0.85, 1.1, 1.6, 0.13],
     { name: '뒤틀린 포효', desc: '여러 팔로 할퀴고 포효로 날려요', cd: 9, dur: 1.0, anim: 'roar', steps: [arc(0.25, 4, 3, 1.2, 8), arc(0.55, 6.5, ALL, 1.8, 18, 'ring', 1)] }), 'land', 'trex'),
-  hab(sp('chimrex', '키메라 렉스', 'carn', 'theropod', 1.35, [0xf0f0e8, 0xffffff, 0x8a8a8a], [210, 21, 10, 5.2], [0.85, 1.1, 1.6, 0.14],
+  hab(sp('chimrex', '인도미무스 렉스', 'carn', 'theropod', 1.35, [0xf0f0e8, 0xffffff, 0x8a8a8a], [210, 21, 10, 5.2], [0.85, 1.1, 1.6, 0.14],
     { name: '위장 기습', desc: '몸 색을 바꿔 숨었다가 덮쳐요', cd: 9, dur: 1.0, anim: 'leap', steps: [{ type: 'buff', at: 0.05, atk: 1.4, time: 5 }, dash(0.15, 0.6, 7, 0, 0, { hop: 2 }), arc(0.65, 5, ALL, 2.2, 16, 'quake', 0.8)] }), 'land', 'giga'),
-  hab(sp('chimrap', '키메라 랩터', 'carn', 'theropod', 1.0, [0x1a1a22, 0x3a3a4a, 0xffc42e], [150, 17, 6, 7.2], [1.3, 1.05, 1.0, 0.2],
+  hab(sp('chimrap', '인도랩터', 'carn', 'theropod', 1.0, [0x1a1a22, 0x3a3a4a, 0xffc42e], [150, 17, 6, 7.2], [1.3, 1.05, 1.0, 0.2],
     { name: '어둠 사냥', desc: '어둠 속에서 번개처럼 여러 번 덮쳐요', cd: 7, dur: 1.0, anim: 'flurry', steps: [dash(0.05, 0.3, 6, 1.0, 6), ...[.4, .52, .64, .76, .88].map(t => arc(t, 3.5, 2.6, 0.8, 5))] }), 'land', 'utah'),
 );
 export const HABITAT_NAME: Record<Habitat, string> = { land: '땅', sky: '하늘', sea: '바다' };

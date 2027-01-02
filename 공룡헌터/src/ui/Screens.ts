@@ -174,9 +174,9 @@ export function skillScreen(app: AppApi) {
 
 // ───────────────── 지도: 지역 5곳 × 테마 10종 + ??? 보스 ─────────────────
 export function mapScreen(app: AppApi) {
-  let r = Math.min(save.region, M.topRegion(save));
+  let r = Math.min(save.region, M.playRegion(save));
   const draw = () => {
-    const top = M.topRegion(save), ct = M.curTheme(save), br = M.bossReady(save) && r === top, R = REGIONS[r], cp = combatPower();
+    const top = M.playRegion(save), ct = M.curTheme(save), br = M.bossReady(save) && r === top, R = REGIONS[r], cp = combatPower();
     const cards = THEMES.map((t, i) => {
       const open = M.themeOpen(save, r, i), now = r === top && i === ct && !M.bossReady(save) && !M.allClear(save), done = open && !now, lv0 = r * PER_REGION + i * PER_THEME;
       const st = !open ? '🔒 잠겨 있어요' : now ? `도전 중 ${save.map.lv - lv0}/${PER_THEME}` : '✔ 완료 · 연습';
@@ -189,7 +189,7 @@ export function mapScreen(app: AppApi) {
     d.querySelector('.rtabs')!.innerHTML = REGIONS.map((q, i) => `<button data-act="region" data-v="${i}" class="${i === r ? 'on' : ''}" ${i <= top ? '' : 'disabled'} style="--c:${q.color}">${i <= top ? q.name : '🔒'}</button>`).join('');
   };
   const d = mount('maps', `${head('지도')}<p class="rinfo"></p><div class="tgrid"></div><nav class="rtabs"></nav>`, {
-    back: () => app.go('menu'), region: v => { r = +v; save.region = r; persist(); draw(); },
+    back: () => app.go('menu'), region: v => { r = Math.min(+v, M.playRegion(save)); save.region = r; persist(); draw(); },
     play: v => app.play(M.planFor(save, r, +v)),
   });
   draw(); d.querySelector('.tcard.now')?.scrollIntoView({ block: 'nearest' });

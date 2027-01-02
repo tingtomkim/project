@@ -2,6 +2,7 @@ import { SPECIES, speciesById } from '../characters/DinosaurData';
 import type { Mission, SaveData } from '../save/SaveManager';
 import { PER_REGION, PER_THEME, PET_THEME, REGIONS, REGION_BOSS, THEMES, themeName } from './Themes';
 import type { StatId } from '../save/SaveManager';
+import { WORLD1 } from '../config/edition';
 
 type Rnd = () => number;
 /** 수집·보상 밸런스. tests/meta.ts 의 시뮬레이션으로 "하루 5판이면 약 6주(한두 달)에 50종"이 되도록 맞춘 값 */
@@ -68,17 +69,19 @@ export const topRegion = (p: SaveData) => Math.min(REGIONS.length - 1, p.map.bos
 /** 가장 높은 지역에서 지금 도전 중인 테마 (0~9) */
 export const curTheme = (p: SaveData) => Math.min(9, Math.floor((p.map.lv - topRegion(p) * PER_REGION) / PER_THEME));
 export const themeOpen = (p: SaveData, r: number, t: number) => r < topRegion(p) || (r === topRegion(p) && t <= curTheme(p));
+/** 고를 수 있는 가장 높은 지역: 월드 1은 평화의 땅만 (야생의 땅~지옥의 땅 잠금) */
+export const playRegion = (p: SaveData) => WORLD1 ? 0 : topRegion(p);
 export const allClear = (p: SaveData) => p.map.boss >= REGIONS.length;
 export interface HuntPlan { map: import('../save/SaveManager').MapId; name: string; species: string[]; boss: string; bossName: string; lv: number; climb: boolean; regionBoss: boolean; region: number; theme: number }
 /** 고른 지역·테마로 한 판의 설정을 만든다. theme = -1 이면 지역 보스(???) */
 export function planFor(p: SaveData, r: number, t: number, rnd: Rnd = Math.random): HuntPlan {
-  r = Math.min(r, topRegion(p));
+  r = Math.max(0, Math.min(r, playRegion(p)));
   if (t < 0) { const b = REGION_BOSS[r]; return { map: b.map, name: `${REGIONS[r].name} · ???`, species: b.species, boss: b.boss, bossName: b.name, lv: (r + 1) * PER_REGION + 3, climb: false, regionBoss: true, region: r, theme: -1 }; }
   const th = THEMES[t], climb = r === topRegion(p) && t === curTheme(p) && !bossReady(p) && !allClear(p), base = r * PER_REGION + t * PER_THEME;
   return { map: th.map, name: themeName(r, t), species: th.species, boss: th.boss, bossName: (REGIONS[r].pre ? REGIONS[r].pre + ' ' : '') + th.bossName, lv: climb ? p.map.lv + 1 : base + 1 + Math.floor(rnd() * PER_THEME), climb, regionBoss: false, region: r, theme: t };
 }
 /** 메뉴의 "사냥 시작"이 고르는 판: 보스가 열렸으면 보스, 아니면 지금 테마 */
-export const nextPlan = (p: SaveData) => planFor(p, topRegion(p), bossReady(p) ? -1 : curTheme(p));
+export const nextPlan = (p: SaveData) => WORLD1 ? planFor(p, 0, 0) : planFor(p, topRegion(p), bossReady(p) ? -1 : curTheme(p));
 
 // ───────── 보상 ─────────
 export function give(p: SaveData, g: Gift, rnd: Rnd = Math.random): Gift {
@@ -179,7 +182,7 @@ export function buyWild(p: SaveData, now = new Date()) { if (dayKey(now) < p.sho
 export function buyScale(p: SaveData, now = new Date()) { const c = META.shop.scale; if (dayKey(now) < p.shop.day || scaleLeft(p, now) <= 0 || p.coins < c.coins) return false; shopDay(p, now); p.shop.scale++; p.coins -= c.coins; p.mats.scale = (p.mats.scale ?? 0) + c.n; return true; }
 /** 친구와 함께하기: 고른 지형의 첫 테마를 지금 맵 레벨로 (맵 레벨은 오르지 않는다) */
 export function mapPlan(p: SaveData, map: import('../save/SaveManager').MapId): HuntPlan {
-  const r = topRegion(p), t = Math.max(0, THEMES.findIndex(x => x.map === map)), pl = planFor(p, r, t);
+  const r = playRegion(p), t = Math.max(0, THEMES.findIndex(x => x.map === map)), pl = planFor(p, r, t);
   return { ...pl, climb: false, lv: Math.max(1, Math.min(p.map.lv + 1, (r + 1) * PER_REGION)) };
 }
 
